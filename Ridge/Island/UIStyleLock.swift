@@ -7,6 +7,7 @@ enum UIStyleLock {
     /// 与 `test_uiStyleLock_*` 后缀一一对应（camelCase）。
     static let pinnedModuleIDs: [String] = [
         "mediaCompactStandby",
+        "mediaExpandedPanel",
         "flushWingGeometry",
         "focusCountUpButton",
         "focusCompactMetrics",

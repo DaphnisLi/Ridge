@@ -248,6 +248,7 @@ final class MediaNowPlayingModel: ObservableObject {
     @Published var artist: String = L10n.Media.idleArtist
     @Published var artwork: NSImage?
     @Published var appIcon: NSImage?
+    @Published var sourceBundleID: String?
     @Published var isPlaying = false
     @Published var progress: Double = 0
     @Published var elapsedText = "0:00"
@@ -258,6 +259,7 @@ final class MediaNowPlayingModel: ObservableObject {
         artist = L10n.Media.idleArtist
         artwork = nil
         appIcon = nil
+        sourceBundleID = nil
         isPlaying = false
         progress = 0
         elapsedText = "0:00"
@@ -269,6 +271,7 @@ final class MediaNowPlayingModel: ObservableObject {
         artist = snap.artist.isEmpty ? (snap.applicationName ?? L10n.Media.unknownArtist) : snap.artist
         artwork = snap.artwork
         appIcon = snap.appIcon
+        sourceBundleID = snap.bundleIdentifier
         isPlaying = snap.isPlaying
         progress = snap.progress
         elapsedText = Self.formatTime(snap.elapsed)
@@ -303,6 +306,7 @@ private struct MediaNowPlayingLiveView: View {
             progress: model.progress,
             elapsedText: model.elapsedText,
             durationText: model.durationText,
+            sourceBundleID: model.sourceBundleID,
             onTogglePlay: onTogglePlay,
             onPrevious: onPrevious,
             onNext: onNext,

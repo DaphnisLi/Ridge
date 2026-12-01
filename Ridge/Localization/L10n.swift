@@ -1254,6 +1254,13 @@ enum L10n {
         static var nextA11y: String { tr("media.a11y.next", "下一曲") }
         static var shuffleA11y: String { tr("media.a11y.shuffle", "随机播放") }
         static var repeatA11y: String { tr("media.a11y.repeat", "循环播放") }
+        static var queueA11y: String { tr("media.a11y.queue", "播放列表") }
+        static var routeA11y: String { tr("media.a11y.route", "播放设备") }
+        static var queueEmpty: String { tr("media.queue.empty", "暂无可读的播放列表") }
+        static var queueUnsupported: String {
+            tr("media.queue.unsupported", "当前播放源不支持读取列表")
+        }
+        static var routeEmpty: String { tr("media.route.empty", "未发现可用输出设备") }
     }
 
     // MARK: - Projects（控制台：端口 / 进程按项目释放）

@@ -257,6 +257,34 @@ enum IslandNoticePreemption {
     }
 }
 
+/// 冷启动静默：外设 / 网络 / 本机电等环境 tip 在首轮扫描里会连发；启动后一段时间内丢弃投递。
+/// 用户主动操作（取色 / OCR / 已复制）仍放行。
+enum IslandNoticeLaunchQuiet {
+    /// 覆盖蓝牙 / Continuity / 网络 path 首轮稳定（实测常 3–8s，留余量）。
+    static let durationSeconds: TimeInterval = 12
+    /// 外设接入额外宽限：设备列表常晚于静默窗才齐；宽限内只并入已知 id，不弹接入 tip。
+    static let peripheralConnectSettleSeconds: TimeInterval = 30
+
+    static func bypasses(_ payload: IslandNoticePayload) -> Bool {
+        switch payload {
+        case .colorPickTip, .ocrSelectTip:
+            return true
+        case .clipboardCaptureHint(let id, _, _):
+            return LockedInvariants.CopiedNotice.isCopiedTipID(id)
+        default:
+            return false
+        }
+    }
+
+    /// 宽限期内或尚未完成播种：接入 tip 只吞进已知集合。
+    static func shouldAbsorbPeripheralConnect(
+        inSettlePeriod: Bool,
+        connectSeeded: Bool
+    ) -> Bool {
+        inSettlePeriod || !connectSeeded
+    }
+}
+
 /// 瞬时通知中枢：A/B/C 双槽 + 专注待命常驻旗标。
 @MainActor
 final class IslandNoticeCenter: ObservableObject {
@@ -266,6 +294,10 @@ final class IslandNoticeCenter: ObservableObject {
     @Published private(set) var current: IslandNoticePayload?
 
     private var residentObservers: Set<AnyCancellable> = []
+    /// 启动静默截止；`Date()` 之前丢弃环境 tip。
+    private var launchQuietUntil = Date.distantPast
+    /// 冷启动时刻；用于外设接入宽限（可长于静默窗）。
+    private var launchStartedAt: Date?
 
     private init() {
         FocusTimerSession.shared.objectWillChange
@@ -292,7 +324,48 @@ final class IslandNoticeCenter: ObservableObject {
         syncResidents()
     }
 
+    /// App 冷启动调用：在窗口内丢弃环境 tip，避免外设/网络首轮刷屏。
+    func beginLaunchQuietPeriod(
+        seconds: TimeInterval = IslandNoticeLaunchQuiet.durationSeconds
+    ) {
+        let now = Date()
+        launchStartedAt = now
+        let until = now.addingTimeInterval(max(0, seconds))
+        launchQuietUntil = until
+        AppLog.info("IslandNotice", "启动静默期已开始", [
+            "seconds": Int(seconds),
+            "settleSeconds": Int(IslandNoticeLaunchQuiet.peripheralConnectSettleSeconds),
+            "until": ISO8601DateFormatter().string(from: until)
+        ])
+    }
+
+    var isInLaunchQuietPeriod: Bool {
+        Date() < launchQuietUntil
+    }
+
+    /// 外设接入宽限：静默结束后仍吞首轮晚到的蓝牙/Continuity 设备。
+    var isInPeripheralConnectSettlePeriod: Bool {
+        guard let start = launchStartedAt else { return false }
+        return Date().timeIntervalSince(start)
+            < IslandNoticeLaunchQuiet.peripheralConnectSettleSeconds
+    }
+
+    /// 测试用：立刻结束静默与接入宽限。
+    func endLaunchQuietPeriodForTesting() {
+        launchQuietUntil = Date.distantPast
+        launchStartedAt = nil
+    }
+
     func present(_ payload: IslandNoticePayload) {
+        if isInLaunchQuietPeriod, !IslandNoticeLaunchQuiet.bypasses(payload) {
+            AppLog.info("IslandNotice", "启动静默期跳过 tip", [
+                "id": payload.id,
+                "source": payload.sourceTag,
+                "lane": payload.displayLane.rawValue,
+                "remainingMs": Int(launchQuietUntil.timeIntervalSinceNow * 1000)
+            ])
+            return
+        }
         guard let next = IslandNoticeSlotPolicy.applying(incoming: payload, to: slots) else {
             AppLog.info("IslandNotice", "瞬时通知被更高优先级挡住", [
                 "blocked": payload.id,

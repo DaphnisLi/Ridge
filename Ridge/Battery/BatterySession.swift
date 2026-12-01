@@ -18,6 +18,8 @@ final class BatterySession: ObservableObject {
     /// 已见过的外设 id；首轮只播种不弹「接入」，之后出现新 id 才提示。
     private var knownDeviceIDs: Set<String> = []
     private var connectSeeded = false
+    /// 首轮只武装低电/满电，不弹已在线设备的存量告警。
+    private var alertLevelsSeeded = false
     private var isRefreshing = false
     /// 按设备连接先后记录的 id（用于「按设备连接顺序」）。
     private var connectionOrderIDs: [String] = []
@@ -753,6 +755,35 @@ final class BatterySession: ObservableObject {
             return
         }
 
+        // 冷启动宽限 / 首轮：只武装当前低电/满电，不弹存量；宽限内不定稿，避免晚到设备再弹。
+        let inSettle = IslandNoticeCenter.shared.isInPeripheralConnectSettlePeriod
+        if inSettle || !alertLevelsSeeded {
+            for device in devices {
+                guard let percent = device.percent else { continue }
+                if percent <= threshold {
+                    lowAlertArmed.insert(device.id)
+                }
+                if device.isCharging, percent >= 100 {
+                    fullAlertArmed.insert(device.id)
+                }
+            }
+            if !inSettle {
+                alertLevelsSeeded = true
+                AppLog.debug("Battery", "低电/满电已播种", [
+                    "lowArmed": lowAlertArmed.count,
+                    "fullArmed": fullAlertArmed.count,
+                    "devices": devices.count
+                ])
+            } else if !devices.isEmpty {
+                AppLog.debug("Battery", "冷启动宽限武装低电/满电，跳过存量 tip", [
+                    "lowArmed": lowAlertArmed.count,
+                    "fullArmed": fullAlertArmed.count,
+                    "devices": devices.count
+                ])
+            }
+            return
+        }
+
         for device in devices {
             guard let percent = device.percent else { continue }
 
@@ -822,12 +853,29 @@ final class BatterySession: ObservableObject {
         }
     }
 
-    /// 新接入外设瞬时提示；首轮只记录已知 id，避免启动刷屏。
+    /// 新接入外设瞬时提示；冷启动宽限 / 首轮只并入已知 id，避免启动刷屏。
     private func evaluateConnectAlerts(devices: [BatteryDevice], liveIDs: Set<String>, tipOn: Bool) {
-        if !connectSeeded {
-            knownDeviceIDs = liveIDs
+        let inSettle = IslandNoticeCenter.shared.isInPeripheralConnectSettlePeriod
+        if IslandNoticeLaunchQuiet.shouldAbsorbPeripheralConnect(
+            inSettlePeriod: inSettle,
+            connectSeeded: connectSeeded
+        ) {
+            let added = liveIDs.subtracting(knownDeviceIDs)
+            knownDeviceIDs.formUnion(liveIDs)
+            if inSettle {
+                if !added.isEmpty {
+                    AppLog.debug("Battery", "冷启动宽限并入外设，跳过接入 tip", [
+                        "added": added.count,
+                        "known": knownDeviceIDs.count
+                    ])
+                }
+                return
+            }
             connectSeeded = true
-            AppLog.debug("Battery", "接入提示已播种已知设备", ["count": liveIDs.count])
+            AppLog.debug("Battery", "接入提示已播种已知设备", [
+                "count": knownDeviceIDs.count,
+                "added": added.count
+            ])
             return
         }
 

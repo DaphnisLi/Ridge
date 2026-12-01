@@ -128,6 +128,18 @@ enum RecurringRegressionManifest {
                 "test_capsuleIdleEmptyBlack_",
                 "test_multiDisplay_"
             ]
+        ),
+        Entry(
+            id: "media-capsule-expanded-clipped",
+            testNamePrefixes: [
+                "test_uiStyleLock_mediaExpandedPanel"
+            ]
+        ),
+        Entry(
+            id: "launch-quiet-tip-flood",
+            testNamePrefixes: [
+                "test_islandNoticeBehavior_launchQuiet"
+            ]
         )
     ]
 

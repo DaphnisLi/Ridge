@@ -596,7 +596,7 @@ final class IslandController: NSObject {
             }
             return CGSize(
                 width: NotchGeometry.pixelAlign(
-                    max(viewModel.notchWidth * NotchGeometry.compactScale, NotchGeometry.mediaCompactWidth)
+                    max(viewModel.notchWidth * NotchGeometry.compactScale, NotchGeometry.downloadCompactWidth)
                 ),
                 height: NotchGeometry.compactPanelHeight(notchHeight: viewModel.notchHeight)
             )
@@ -1015,14 +1015,47 @@ final class IslandController: NSObject {
         ])
     }
 
+    /// 收起媒体列表/设备内嵌区：强制缩回媒体下限（展开态默认拒大缩高，否则空白区留下）。
+    func collapseMediaExpandedSheetPanel(reason: String) {
+        let page = WidgetRuntime.shared.activeID
+        guard page == MediaNowPlayingWidget.manifest.id || page == LiveIslandGate.mediaID else { return }
+        guard viewModel.isExpanded else { return }
+        let isCapsule = viewModel.usesCapsulePresentation
+        let floor = MediaExpandedContentSize.panelSize(isCapsule: isCapsule)
+        let previous = viewModel.panelSize
+        guard previous.height + 0.5 > floor.height else {
+            viewModel.allowPanelShrink(for: 0.6, reason: reason)
+            AppLog.debug("Island", "媒体内嵌已在下限，跳过强制缩高", [
+                "reason": reason,
+                "h": Int(previous.height),
+                "floorH": Int(floor.height)
+            ])
+            return
+        }
+        // 用短 ease 缩高，避免 morph 弹簧把底边「弹」一下。
+        withAnimation(.easeOut(duration: 0.22)) {
+            viewModel.forcePanelSize(floor, reason: reason)
+        }
+        updateInteractiveFrame(expanded: true)
+        AppLog.info("Island", "媒体内嵌面板已收起并缩回下限", [
+            "reason": reason,
+            "fromW": Int(previous.width),
+            "fromH": Int(previous.height),
+            "toW": Int(floor.width),
+            "toH": Int(floor.height),
+            "capsule": isCapsule
+        ])
+    }
+
     /// 媒体展开页：先写入下限面板，避免可点区仍是小岛高度、底栏三点不中。
     /// 若仍带着控制台等它页大尺寸，必须允许缩回媒体下限（禁止只 max 抬高）。
     private func applyMediaExpandedPanelSizeIfNeeded(reason: String) {
         guard WidgetRuntime.shared.activeID == MediaNowPlayingWidget.manifest.id else { return }
         guard viewModel.isExpanded || reason.hasPrefix("expand:") else { return }
-        let floor = MediaExpandedContentSize.panelSize()
+        let isCapsule = viewModel.usesCapsulePresentation
+        let floor = MediaExpandedContentSize.panelSize(isCapsule: isCapsule)
         let current = viewModel.panelSize
-        let next = MediaExpandedContentSize.resolvedExpandPanelSize(current: current)
+        let next = MediaExpandedContentSize.resolvedExpandPanelSize(current: current, isCapsule: isCapsule)
         let strippedOtherPage =
             next.width + 0.5 < current.width || next.height + 0.5 < current.height
         if strippedOtherPage {
@@ -1045,6 +1078,7 @@ final class IslandController: NSObject {
             "h": Int(next.height),
             "floorW": Int(floor.width),
             "floorH": Int(floor.height),
+            "capsule": isCapsule,
             "stripped": strippedOtherPage
         ])
     }
@@ -3111,10 +3145,18 @@ final class IslandController: NSObject {
                 height: height
             )
         }
-        if MediaCompactPresence.isActive || DownloadCompactPresence.isActive {
+        if DownloadCompactPresence.isActive {
             return CGSize(
                 width: NotchGeometry.pixelAlign(
-                    max(geo.notchWidth * NotchGeometry.compactScale, NotchGeometry.mediaCompactWidth)
+                    max(geo.notchWidth * NotchGeometry.compactScale, NotchGeometry.downloadCompactWidth)
+                ),
+                height: height
+            )
+        }
+        if MediaCompactPresence.isActive {
+            return CGSize(
+                width: NotchGeometry.pixelAlign(
+                    NotchGeometry.mediaCompactPanelWidth(notchWidth: geo.notchWidth)
                 ),
                 height: height
             )

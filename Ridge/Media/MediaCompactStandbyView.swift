@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 播放中常驻小岛：左翼封面+歌名，右翼律动+时长；双槽一侧 flush（音符+时长+律动）。
+/// 播放中常驻小岛：左封面 · 右律动（不展示歌名与时长）；双槽一侧同为封面+律动。
 struct MediaCompactStandbyView: View {
     let title: String
     let artwork: NSImage?
@@ -9,63 +9,46 @@ struct MediaCompactStandbyView: View {
     let isPlaying: Bool
     /// 设置样张可关，避免 TimelineView 拖垮设置窗。
     var animatedEqualizer: Bool = true
-    /// 双槽一侧：左翼内容（音符+时长+律动）。
+    /// 双槽一侧：左翼内容（封面+律动）。
     var flushSide: IslandFlushWingStyle.Side? = nil
     /// 真岛双槽：只画内容，不套黑胶囊（岛壳已黑；再套会叠成下方一条）。
     var bareWingContent: Bool = false
-    /// 设置预览无真刘海时的占位宽。
-    var previewNotchWidth: CGFloat = 110
 
-    @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
-    /// 满岛待命原色 #32D74B；半块 flush 另用 `flushEqGreen`。
-    private let eqGreen = Color(red: 0.196, green: 0.843, blue: 0.294)
-    private let flushEqGreen = IslandFlushWingStyle.accentSuccess
+    /// 律动跟封面主色；切歌封面未到时沿用上一首（粘性，不闪回默认色）。
+    private var artworkAccent: NSColor { MediaArtworkAccent.stickyColor(from: artwork) }
+    private var equalizerTint: Color { Color(nsColor: artworkAccent) }
+    private var artworkAccentToken: Int { MediaArtworkAccent.token(for: artworkAccent) }
 
     private var artworkSide: CGFloat { MediaCompactStandbyMetrics.artworkSide }
-    private var leftClusterSpacing: CGFloat { MediaCompactStandbyMetrics.leftClusterSpacing }
-    private var equalizerElapsedSpacing: CGFloat { MediaCompactStandbyMetrics.equalizerElapsedSpacing }
-
-    private var notchWidth: CGFloat {
-        envNotchWidth > 40 ? envNotchWidth : previewNotchWidth
-    }
 
     var body: some View {
         if flushSide != nil {
             wingLeadContent(bare: bareWingContent)
-        } else if usesCapsulePresentation {
-            capsuleStandbyBody
         } else {
-            notchStandbyBody
+            // 刘海 / 胶囊共用连续排布。禁止 GeometryReader：父级 fixedSize 下易得 0 宽，封面与律动会被裁没。
+            fullStandbyBody
         }
     }
 
     private func wingLeadContent(bare: Bool) -> some View {
-        // 仅双槽半块：音符 | 时长 | 律动。满岛待命仍用 `fullStandbyBody` + `eqGreen`。
         let spacer = bare
             ? IslandFlushWingStyle.bareContentSpacerMin
             : CGFloat(4)
         let row = HStack(spacing: 0) {
-            HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
-                Image(systemName: "music.note")
-                    .font(.system(size: MediaCompactStandbyMetrics.wingNoteFontSize, weight: .semibold))
-                    .foregroundStyle(flushEqGreen)
-                Text(elapsedText)
-                    .font(.system(size: MediaCompactStandbyMetrics.elapsedFontSize, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color.white.opacity(0.92))
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
+            artworkThumb
             Spacer(minLength: spacer)
             MediaCompactEqualizerBars(
                 isPlaying: isPlaying,
-                tint: flushEqGreen,
+                tint: equalizerTint,
                 animated: animatedEqualizer
             )
+            .id(artworkAccentToken)
+            .transaction { $0.animation = nil }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title)，\(elapsedText)")
+        .accessibilityLabel(accessibilityCaption)
 
         if bare {
             return AnyView(row.islandBareFlushWingContent())
@@ -75,110 +58,30 @@ struct MediaCompactStandbyView: View {
         )
     }
 
-    /// 外接胶囊：无硬件刘海，左右连续排布并垂直居中，勿再留中空。
-    /// 不用 GeometryReader：父级 `fixedSize` 下 GR 易得到 0 宽，表现为播着歌却一片空白。
-    private var capsuleStandbyBody: some View {
-        let trailingCluster = 12 + equalizerElapsedSpacing + 48
-        let horizontalPad: CGFloat = 10
-        let total = max(NotchGeometry.mediaCompactWidth - horizontalPad * 2, 1)
-        let titleBudget = max(
-            0,
-            total - artworkSide - leftClusterSpacing - trailingCluster - 8
-        )
-
-        return HStack(spacing: 0) {
-            HStack(spacing: leftClusterSpacing) {
-                artworkThumb
-                IslandCompactTitleMarquee(
-                    text: title.isEmpty ? L10n.Media.widgetName : title,
-                    animated: animatedEqualizer,
-                    visibleWidth: titleBudget,
-                    fontSize: MediaCompactStandbyMetrics.titleFontSize,
-                    fontWeight: .semibold,
-                    logTag: "Media"
-                )
-            }
-            Spacer(minLength: 8)
-            HStack(spacing: equalizerElapsedSpacing) {
-                MediaCompactEqualizerBars(
-                    isPlaying: isPlaying,
-                    tint: eqGreen,
-                    animated: animatedEqualizer
-                )
-                Text(elapsedText)
-                    .font(.system(size: MediaCompactStandbyMetrics.elapsedFontSize, weight: .semibold, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-            }
+    /// 满岛收起：左封面 · 右律动；中间 Spacer 留给刘海/留白。
+    private var fullStandbyBody: some View {
+        HStack(spacing: 0) {
+            artworkThumb
+            Spacer(minLength: MediaCompactStandbyMetrics.leftClusterSpacing)
+            MediaCompactEqualizerBars(
+                isPlaying: isPlaying,
+                tint: equalizerTint,
+                animated: animatedEqualizer
+            )
+            .id(artworkAccentToken)
+            .transaction { $0.animation = nil }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .onAppear {
-            AppLog.debug("Media", "胶囊收起态连续布局", [
-                "total": Int(total),
-                "titleBudget": Int(titleBudget)
+            AppLog.debug("Media", "收起态：封面+律动", [
+                "playing": isPlaying,
+                "hasArtwork": artwork != nil,
+                "capsule": usesCapsulePresentation,
+                "accent": artworkAccentToken
             ])
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title)，\(elapsedText)")
-    }
-
-    /// 刘海屏：中段留给硬件，左右翼等宽；歌名只在左翼可见区内轮播。
-    private var notchStandbyBody: some View {
-        GeometryReader { geo in
-            let total = max(geo.size.width, 1)
-            let notch = min(max(notchWidth, 1), total * 0.72)
-            let wing = max(0, (total - notch) / 2)
-            let titleBudget = max(0, wing - artworkSide - leftClusterSpacing)
-
-            HStack(spacing: 0) {
-                HStack(spacing: leftClusterSpacing) {
-                    artworkThumb
-                    IslandCompactTitleMarquee(
-                        text: title.isEmpty ? L10n.Media.widgetName : title,
-                        animated: animatedEqualizer,
-                        visibleWidth: titleBudget,
-                        fontSize: MediaCompactStandbyMetrics.titleFontSize,
-                        fontWeight: .semibold,
-                        logTag: "Media"
-                    )
-                }
-                .frame(width: wing, alignment: .leading)
-                .clipped()
-
-                Color.clear
-                    .frame(width: notch)
-                    .accessibilityHidden(true)
-
-                HStack(spacing: equalizerElapsedSpacing) {
-                    MediaCompactEqualizerBars(
-                        isPlaying: isPlaying,
-                        tint: eqGreen,
-                        animated: animatedEqualizer
-                    )
-                    Text(elapsedText)
-                        .font(.system(size: MediaCompactStandbyMetrics.elapsedFontSize, weight: .semibold, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                }
-                // 律动+时长作为一组在右翼水平居中（勿再贴右缘）。
-                .frame(width: wing, alignment: .center)
-                .clipped()
-            }
-            .frame(width: total, height: geo.size.height)
-            .onAppear {
-                AppLog.debug("Media", "收起态翼布局", [
-                    "total": Int(total),
-                    "notch": Int(notch),
-                    "wing": Int(wing),
-                    "titleBudget": Int(titleBudget)
-                ])
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title)，\(elapsedText)")
+        .accessibilityLabel(accessibilityCaption)
     }
 
     /// 设置预览用假数据；仅当前选中的「正在播放」Tab 开动画。
@@ -192,23 +95,29 @@ struct MediaCompactStandbyView: View {
         )
     }
 
+    private var accessibilityCaption: String {
+        let name = title.isEmpty ? L10n.Media.widgetName : title
+        return "\(name)，\(elapsedText)"
+    }
+
     private var artworkThumb: some View {
-        ZStack {
+        let side = artworkSide
+        return ZStack {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(Color.white.opacity(0.12))
             if let artwork {
                 Image(nsImage: artwork)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .frame(width: 22, height: 22)
+                    .frame(width: side, height: side)
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             } else {
                 Image(systemName: "music.note")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: max(10, side * 0.45), weight: .semibold))
                     .foregroundStyle(Color.white.opacity(0.7))
             }
         }
-        .frame(width: 22, height: 22)
+        .frame(width: side, height: side)
     }
 
     /// 从快照格式化为 `02:14`（分钟补零）。

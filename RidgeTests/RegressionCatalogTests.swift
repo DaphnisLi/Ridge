@@ -855,6 +855,89 @@ final class RegressionCatalogTests: XCTestCase {
 
     // MARK: - ui-style-drift（修行为时禁止顺手改视觉令牌）
 
+    func test_mediaQueueProvider_onlyAppleMusicSupported() {
+        XCTAssertTrue(MediaQueueProvider.canProvideQueue(bundleIdentifier: "com.apple.Music"))
+        XCTAssertTrue(MediaQueueProvider.canProvideQueue(bundleIdentifier: "com.apple.iTunes"))
+        XCTAssertFalse(MediaQueueProvider.canProvideQueue(bundleIdentifier: "com.spotify.client"))
+        XCTAssertFalse(MediaQueueProvider.canProvideQueue(bundleIdentifier: "com.apple.Safari"))
+        XCTAssertFalse(MediaQueueProvider.canProvideQueue(bundleIdentifier: nil))
+    }
+
+    func test_uiStyleLock_mediaExpandedPanel() {
+        XCTAssertEqual(MediaExpandedMetrics.artworkSide, 56)
+        XCTAssertEqual(MediaExpandedMetrics.titleFontSize, 15)
+        XCTAssertEqual(MediaExpandedMetrics.artistFontSize, 12)
+        XCTAssertEqual(MediaExpandedMetrics.metaSpacing, 10)
+        XCTAssertEqual(MediaExpandedMetrics.stackSpacing, 10)
+        XCTAssertEqual(MediaExpandedMetrics.progressTrackHeight, 4)
+        XCTAssertEqual(MediaExpandedMetrics.progressThumb, 10)
+        XCTAssertEqual(MediaExpandedMetrics.transportDiameter, 36)
+        XCTAssertEqual(MediaExpandedMetrics.skipDiameter, 36)
+        XCTAssertEqual(MediaExpandedMetrics.cornerControlDiameter, 36)
+        XCTAssertEqual(MediaExpandedMetrics.cornerControlCornerRadius, 10)
+        XCTAssertEqual(MediaExpandedMetrics.transportIconPointSize, 16)
+        XCTAssertEqual(MediaExpandedMetrics.skipIconPointSize, 15)
+        XCTAssertEqual(MediaExpandedMetrics.cornerIconPointSize, 15)
+        XCTAssertEqual(MediaExpandedMetrics.secondaryControlAlpha, 0.55, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportClusterSpacing, 26)
+        XCTAssertEqual(MediaExpandedMetrics.sheetMaxHeight, 120)
+        XCTAssertEqual(MediaExpandedMetrics.sheetRowHeight, 36)
+        XCTAssertEqual(MediaExpandedMetrics.sheetRowSpacing, 8)
+        XCTAssertEqual(MediaExpandedMetrics.sheetRowCornerRadius, 12)
+        XCTAssertEqual(MediaExpandedContentSize.minContentHeight, 140)
+        XCTAssertEqual(MediaExpandedContentSize.capsuleMinContentHeight, 148)
+        XCTAssertEqual(
+            MediaExpandedContentSize.panelSize(isCapsule: false).height,
+            MediaExpandedContentSize.topInset
+                + MediaExpandedContentSize.minContentHeight
+                + IslandChrome.contentBottom
+        )
+        // 胶囊面板下限必须跟壳层对称 inset 对齐，禁止再按刘海 topInset+contentBottom 算矮框裁底栏。
+        let capsuleInset = IslandCapsulePresentation.expandedContentInset
+        XCTAssertEqual(
+            MediaExpandedContentSize.panelSize(isCapsule: true).height,
+            capsuleInset
+                + MediaExpandedContentSize.capsuleMinContentHeight
+                + capsuleInset
+        )
+        XCTAssertEqual(
+            MediaExpandedContentSize.panelSize(isCapsule: true).width,
+            MediaExpandedContentSize.contentWidth + capsuleInset * 2
+        )
+        XCTAssertGreaterThan(
+            MediaExpandedContentSize.panelSize(isCapsule: true).height,
+            MediaExpandedContentSize.panelSize(isCapsule: false).height,
+            "胶囊壳 inset 更大，面板下限应高于刘海态"
+        )
+        // 无 chrome 的内容高 Preference 必须抬回面板下限，否则底栏被裁。
+        let contentOnly = CGSize(width: MediaExpandedContentSize.contentWidth, height: 140)
+        let flooredCapsule = MediaExpandedContentSize.resolvedPreferenceSize(
+            contentOnly,
+            isCapsule: true
+        )
+        XCTAssertEqual(
+            flooredCapsule,
+            MediaExpandedContentSize.panelSize(isCapsule: true)
+        )
+        let flooredNotch = MediaExpandedContentSize.resolvedPreferenceSize(
+            contentOnly,
+            isCapsule: false
+        )
+        XCTAssertEqual(
+            flooredNotch,
+            MediaExpandedContentSize.panelSize(isCapsule: false)
+        )
+        // 收起列表/设备后：偏高面板须能缩回下限（对应 collapseMediaExpandedSheetPanel）。
+        let withSheet = CGSize(
+            width: flooredCapsule.width,
+            height: flooredCapsule.height + 120
+        )
+        XCTAssertEqual(
+            MediaExpandedContentSize.resolvedExpandPanelSize(current: withSheet, isCapsule: true),
+            flooredCapsule
+        )
+    }
+
     func test_uiStyleLock_mediaCompactStandby() {
         XCTAssertEqual(MediaCompactStandbyMetrics.artworkSide, 22)
         XCTAssertEqual(MediaCompactStandbyMetrics.leftClusterSpacing, 8)
@@ -867,6 +950,53 @@ final class RegressionCatalogTests: XCTestCase {
             FocusTimerCompactMetrics.progressRingDiameter,
             "封面与专注环须同档，禁只改一边"
         )
+        // 收起仅封面+律动：窄地板；刘海屏再加两侧翼；下载仍 380。
+        XCTAssertEqual(NotchGeometry.mediaCompactWidth, 88)
+        XCTAssertEqual(NotchGeometry.mediaCompactSideExtra, 34)
+        XCTAssertEqual(NotchGeometry.downloadCompactWidth, 380)
+        XCTAssertEqual(
+            NotchGeometry.mediaCompactPanelWidth(notchWidth: 172),
+            172 + 34 * 2,
+            accuracy: 0.5
+        )
+        XCTAssertEqual(
+            NotchGeometry.mediaCompactPanelWidth(notchWidth: 0),
+            NotchGeometry.mediaCompactWidth,
+            accuracy: 0.5
+        )
+    }
+
+    /// 切歌封面暂缺时沿用上一首主色，不闪回 fallback；采样 64 + 中心加权；偏鲜饱和。
+    func test_mediaArtworkAccent_stickyKeepsLastUntilNewArt() {
+        XCTAssertEqual(MediaArtworkAccent.sampleSide, 64)
+        XCTAssertEqual(MediaArtworkAccent.centerWeightRadiusRatio, 0.55, accuracy: 0.001)
+        XCTAssertEqual(MediaArtworkAccent.saturationScoreWeight, 2.4, accuracy: 0.001)
+        XCTAssertEqual(MediaArtworkAccent.preferredLuminance, 0.62, accuracy: 0.001)
+        XCTAssertEqual(MediaArtworkAccent.minSampleLuminance, 0.18, accuracy: 0.001)
+        XCTAssertEqual(MediaArtworkAccent.displayBrightnessFloor, 0.78, accuracy: 0.001)
+        XCTAssertEqual(MediaArtworkAccent.averageBlendTowardAvg, 0.12, accuracy: 0.001)
+        XCTAssertEqual(MediaArtworkAccent.progressSoftWhiteBlend, 0.12, accuracy: 0.001)
+        MediaArtworkAccent.resetStickyAccentForTesting()
+        let blue = NSColor(calibratedRed: 0.1, green: 0.3, blue: 0.9, alpha: 1)
+        // 无图时尚未抽过 → fallback
+        XCTAssertEqual(
+            MediaArtworkAccent.token(for: MediaArtworkAccent.stickyColor(from: nil)),
+            MediaArtworkAccent.token(for: MediaArtworkAccent.fallback)
+        )
+        let swatch = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
+            blue.setFill()
+            rect.fill()
+            return true
+        }
+        let resolved = MediaArtworkAccent.stickyColor(from: swatch)
+        let resolvedToken = MediaArtworkAccent.token(for: resolved)
+        XCTAssertNotEqual(resolvedToken, MediaArtworkAccent.token(for: MediaArtworkAccent.fallback))
+        // 封面变 nil（切歌间隙）→ 仍是上一首
+        XCTAssertEqual(
+            MediaArtworkAccent.token(for: MediaArtworkAccent.stickyColor(from: nil)),
+            resolvedToken
+        )
+        MediaArtworkAccent.resetStickyAccentForTesting()
     }
 
     func test_uiStyleLock_flushWingGeometry() {
@@ -2421,7 +2551,7 @@ final class RegressionCatalogTests: XCTestCase {
     func test_islandFocusSteal_mediaAndControlDeckFloorsAreTallEnoughToClick() {
         let media = MediaExpandedContentSize.panelSize()
         XCTAssertGreaterThan(media.height, NotchGeometry.compactIslandHeight + 80)
-        XCTAssertGreaterThanOrEqual(MediaExpandedContentSize.minContentHeight, 140)
+        XCTAssertGreaterThanOrEqual(MediaExpandedContentSize.minContentHeight, 130)
         XCTAssertEqual(NotchGeometry.controlDeckMinHeight, 300)
         XCTAssertEqual(NotchGeometry.controlDeckPreferredWidth, 660)
         // 控制台展开地板须高于保展开下限，否则仍可能「移一半就收」。
@@ -3204,7 +3334,7 @@ final class RegressionCatalogTests: XCTestCase {
             MediaExpandedContentSize.contentWidth + IslandChrome.horizontalInsetTotal,
             accuracy: 0.5
         )
-        XCTAssertGreaterThanOrEqual(MediaExpandedContentSize.minContentHeight, 140)
+        XCTAssertGreaterThanOrEqual(MediaExpandedContentSize.minContentHeight, 130)
     }
 
     /// 媒体展开不得把控制台等它页残留大尺寸继续 max 抬高（否则保展开热区远大于可见媒体岛）。
@@ -3254,15 +3384,16 @@ final class RegressionCatalogTests: XCTestCase {
         )
     }
 
-    /// 收起态小岛：高度统一，正在播放宽度不得窄于番茄翼。
+    /// 收起态小岛：高度统一；播放收起（封面+律动）应明显窄于番茄待命。
     func test_compactIsland_sharedHeightAndMediaWidth() {
         XCTAssertEqual(NotchGeometry.focusTimerCompactHeight, NotchGeometry.compactIslandHeight)
         XCTAssertEqual(NotchGeometry.mediaCompactHeight, NotchGeometry.compactIslandHeight)
-        XCTAssertGreaterThanOrEqual(
+        XCTAssertLessThan(
             NotchGeometry.mediaCompactWidth,
             NotchGeometry.focusTimerCompactWidth,
-            "播放小岛曾用 300 明显偏窄，至少与番茄翼同宽或更宽"
+            "收起仅封面+律动，地板宽应明显窄于番茄待命"
         )
+        XCTAssertEqual(NotchGeometry.downloadCompactWidth, 380)
         // 顺延 +10m/+15m 比 +5m 加宽，避免待命右簇被裁。
         XCTAssertEqual(
             NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: 5),

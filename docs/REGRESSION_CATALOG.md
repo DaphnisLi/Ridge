@@ -37,6 +37,8 @@
 | `island-notice-behavior` | 免打扰 / 自动收 / 收岛策略漏测 | 2 | 点免打扰 tip 仍挂；改阈值 mute 不失效；悬停空岛 | `shouldDismissNow` 时钟注入 + Center FIFO + 专注待命；`test_islandNoticeBehavior_*` |
 | `ui-style-drift` | 修行为时顺手改样式 | ≥3 | 间距/字号/圆角/写死宽被「微调」；律动-时长距、胶囊宽、圆钮视觉径反复漂 | 令牌进 `*Metrics`/`UIStyleLock`；`test_uiStyleLock_*` 钉死数值 |
 | `capsule-idle-empty-black` | 无刘海空闲仍露出空黑胶囊 / 外接悬停不显 | ≥9 | 外接空黑；跨屏漏收；它屏压坏媒体；**勾选 Combine sink 落后一拍乱套** | `LockedInvariants.MultiDisplay` / `Capsule`；**硬拦截** `LOCKED_AUTH.stamp` + guard 脚本；Policy 只转发；`test_lockedInvariants_*` / `test_multiDisplay_*` |
+| `media-capsule-expanded-clipped` | 媒体展开裁切底栏 / 角钮缺失 | 3 | 底栏裁切；收起列表空白不缩；未点开底空黑过大 | 禁无 chrome report；收起 `collapseMediaExpandedSheetPanel`；内容高 136/144；`test_uiStyleLock_mediaExpandedPanel` |
+| `launch-quiet-tip-flood` | 冷启动刷环境 tip / 晚到接入 tip | 2 | 启动或十余秒内外设接入连弹 | 12s present 静默 + 30s 接入宽限并入已知；`test_islandNoticeBehavior_launchQuiet*` |
 
 ---
 
@@ -602,12 +604,51 @@
 - **相关代码:** `DownloadCompactStandbyView` / `DownloadCompleteSession` / `IslandController.ensureDownloadCompactClickable` / `IslandExpandedPanelPolicy.shouldBlockFocusCompletedSticky`
 - **自动化:** 不强制；`test_downloadComplete_resolveFinalAfterTempRename` / `test_downloadComplete_openSuppressesHoverExpand`
 
+### media-capsule-expanded-clipped — 媒体展开裁切底栏 / 角钮缺失
+
+- **recurring:** true  
+- **occurrences:** 3（2026-12-01：① 裁切底栏；② report 无 chrome 高压矮；③ 收起列表后空白区不收回；未点开时底边空黑过大——内容高下限虚高）  
+- **症状:** 底栏裁切/角钮缺失；点开列表后再点收起，增高区域不缩回；未点开时底边距像被撑大  
+- **根因倾向:** ①② 面板 floor / 无 chrome Preference；③ 展开态拒大缩高，收起 sheet 未 `forcePanelSize` 回下限；内容高下限（152/168）高于真布局，顶对齐留下底空黑  
+- **防护:** 禁内容卡 report；Preference 下限；`collapseMediaExpandedSheetPanel` 收起强制回 floor；内容高贴真布局（136/144）；`test_uiStyleLock_mediaExpandedPanel`  
+- **相关代码:** `MediaExpandedContentSize`、`MediaIslandCardView`、`IslandController.collapseMediaExpandedSheetPanel`  
+- **自动化:** `test_uiStyleLock_mediaExpandedPanel`
+
+### launch-quiet-tip-flood — 冷启动刷一串环境 tip
+
+- **recurring:** true  
+- **occurrences:** 2（2026-12-01：① 刚打开外设/低电连弹；② 静默 12s 后蓝牙晚到仍弹接入）  
+- **症状:** 启动瞬间或启动后十余秒大量瞬时通知排队，用户未操作也刷屏  
+- **根因倾向:** ① 首轮扫描把「已存在」当新事件；② 空列表过早 `connectSeeded`，晚到 Continuity/BT 被当成 newcomers；仅靠 `present` 静默挡不住静默窗之后的接入  
+- **防护:** `IslandNoticeLaunchQuiet`（约 12s present 门闩）+ 外设接入 **30s 宽限**内反复 `formUnion` 已知、不定稿播种；低电/满电宽限内只武装；`shouldAbsorbPeripheralConnect`；`test_islandNoticeBehavior_launchQuiet*`  
+- **相关代码:** `IslandNoticeCenter`、`AppDelegate.beginLaunchQuietPeriod`、`BatterySession.evaluateConnectAlerts`  
+- **自动化:** `test_islandNoticeBehavior_launchQuietSuppressesEnvironmentalTips`
+
 ---
 
 ## 变更日志
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-01 | 封面主色提亮：preferredLum 0.62、brightnessFloor 0.78；`test_mediaArtworkAccent_*` |
+| 2026-12-01 | 封面主色偏鲜：avg 混 0.12、软端混白 0.12、sat 权重 2.4；`test_mediaArtworkAccent_*` |
+| 2026-12-01 | 封面主色 64 采样 + 中心加权；`test_mediaArtworkAccent_*` |
+| 2026-12-01 | 媒体收起宽微调：地板 88、侧翼 34 |
+| 2026-12-01 | 媒体收起再收窄：地板 76、侧翼 28 |
+| 2026-12-01 | 切歌主色粘性：封面未到沿用上一首；到手瞬间切、不插值 |
+| 2026-12-01 | 切歌封面主色瞬间切换：禁 morph 插值（token+transaction） |
+| 2026-12-01 | 媒体展开/收起律动与进度统一封面主色；刘海不再用固定珊瑚 |
+| 2026-12-01 | 媒体收起：禁 GR/maxWidth 零宽裁没封面律动；给 panel 实宽 |
+| 2026-12-01 | 媒体收起窄岛 104 + 刘海侧翼；下载宽与音乐拆分；`test_uiStyleLock_mediaCompactStandby` |
+| 2026-12-01 | 媒体收起仅封面+律动；PRODUCT §5.2 |
+| 2026-12-01 | 媒体底栏：运输/切歌/角钮同径 36；播放去白底改白图标；次级灰 0.55 |
+| 2026-12-01 | 外设接入 30s 宽限 + 不定稿播种；catalog `launch-quiet-tip-flood` recurring |
+| 2026-12-01 | 冷启动 12s 静默环境 tip + 外设低电/满电首轮播种；`test_islandNoticeBehavior_launchQuiet*` |
+| 2026-12-01 | 媒体展开：运输键比例 + 路由圆角方半透；设备半透胶囊行；底出/收回动画 |
+| 2026-12-01 | 媒体展开：右钮改 airplayaudio；内嵌区固定预留高 + 延后缩高，减轻点开跳动 |
+| 2026-12-01 | 媒体展开：收起列表强制缩回下限；内容高下限贴真布局防底空黑；catalog clipped +1 |
+| 2026-12-01 | 媒体展开：禁内容卡 report 无 chrome 高 + Preference 下限；catalog `media-capsule-expanded-clipped` recurring |
+| 2026-12-01 | 胶囊媒体展开面板下限对齐对称 inset；刘海态也加列表/设备角钮；catalog `media-capsule-expanded-clipped` |
 | 2026-11-24 | 录入 `ui-style-drift` recurring：视觉令牌 + `test_uiStyleLock_*` 钉死，防修行为顺手改样 |
 | 2026-11-24 | 选时「正计时」补单测：自适应宽/文案热区/挡媒体/Hosting 优先级；catalog focus-steal +1 |
 | 2026-11-24 | 选时「正计时」：HitView+DirectHit；hosting 按钮优先于可编辑外溢；选时中禁媒体抢页；focus-steal |

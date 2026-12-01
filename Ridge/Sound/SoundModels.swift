@@ -18,6 +18,38 @@ struct SoundOutputDevice: Identifiable, Hashable {
         transport == kAudioDeviceTransportTypeBluetooth
             || transport == kAudioDeviceTransportTypeBluetoothLE
     }
+
+    /// 媒体路由 / 混音台共用的 SF Symbol（本机笔记本、蓝牙耳机、外接音箱等）。
+    var routeSymbolName: String {
+        switch transport {
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE:
+            return "headphones"
+        case kAudioDeviceTransportTypeBuiltIn:
+            let lower = name.lowercased()
+            if lower.contains("headphone") || lower.contains("耳机") {
+                return "headphones"
+            }
+            return "laptopcomputer"
+        case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort,
+             kAudioDeviceTransportTypeAirPlay:
+            return "hifispeaker.fill"
+        case kAudioDeviceTransportTypeUSB, kAudioDeviceTransportTypeThunderbolt:
+            let lower = name.lowercased()
+            if lower.contains("headphone") || lower.contains("airpods") || lower.contains("耳机") {
+                return "headphones"
+            }
+            return "hifispeaker.fill"
+        default:
+            let lower = name.lowercased()
+            if lower.contains("airpods") || lower.contains("headphone") || lower.contains("耳机") {
+                return "headphones"
+            }
+            if lower.contains("display") || lower.contains("hdmi") || lower.contains("外接") {
+                return "hifispeaker.fill"
+            }
+            return "laptopcomputer"
+        }
+    }
 }
 
 struct SoundAppRow: Identifiable, Hashable {

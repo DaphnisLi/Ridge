@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppLog.warn("Overlay", "Ridge 启动", [
             "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         ])
+        // 冷启动先开静默：外设/网络/本机电首轮扫描会连发 tip，约 12s 内不投递（取色/复制仍放行）。
+        IslandNoticeCenter.shared.beginLaunchQuietPeriod()
         // 清掉额度 / 久坐调试常驻，避免挡住正常瞬时通知。
         UserDefaults.standard.removeObject(forKey: "aiUsage.debugStickyWarning")
         UserDefaults.standard.removeObject(forKey: "aiUsage.debugForceWarning")

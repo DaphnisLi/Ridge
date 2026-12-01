@@ -52,11 +52,11 @@ struct MediaWidgetConfigSection: View {
             badge: tab.stageBadge,
             symbol: tab.symbol,
             tint: tab.tint,
-            // 详情宽与番茄统一；真岛仍用 NotchGeometry；库卡另走 290。
+            // 收起预览跟真岛窄地板；展开仍用 standby/expanded 档。
             maxIslandWidth: tab.isCompact
-                ? SettingsIslandPreviewWidth.standby
+                ? NotchGeometry.mediaCompactWidth
                 : SettingsIslandPreviewWidth.expanded,
-            hugsContent: false,
+            hugsContent: tab.isCompact,
             outlineStyle: .panel,
             minStageHeight: tab.isCompact ? 100 : 168,
             compactShell: tab.isCompact

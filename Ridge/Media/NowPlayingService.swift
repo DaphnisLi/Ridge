@@ -231,6 +231,53 @@ final class NowPlayingService: ObservableObject {
         controller.setTime(seconds: clamped)
     }
 
+    /// 播放列表：暂无系统队列 API，先把正在播放的宿主 App 提到前台。
+    func openQueue() {
+        let bundle = snapshot?.bundleIdentifier
+        AppLog.info("Media", "打开播放列表（激活宿主）", ["bundle": bundle ?? "nil"])
+        activateNowPlayingApp()
+    }
+
+    /// 播放设备：打开系统声音设置（AirPlay / 输出设备在此切换）。
+    func openRoutePicker() {
+        AppLog.info("Media", "打开播放设备（系统声音设置）")
+        let candidates = [
+            "x-apple.systempreferences:com.apple.Sound-Settings.extension",
+            "x-apple.systempreferences:com.apple.preference.sound"
+        ]
+        for raw in candidates {
+            if let url = URL(string: raw), NSWorkspace.shared.open(url) {
+                return
+            }
+        }
+        AppLog.warn("Media", "无法打开系统声音设置")
+    }
+
+    private func activateNowPlayingApp() {
+        guard let bundle = snapshot?.bundleIdentifier,
+              !bundle.isEmpty,
+              !bundle.hasPrefix("app.daphnis.Ridge")
+        else {
+            AppLog.debug("Media", "无可用宿主 bundle，跳过激活")
+            return
+        }
+        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
+        if let app = apps.first {
+            _ = app.activate(options: [.activateAllWindows])
+            return
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else {
+            AppLog.warn("Media", "找不到宿主 App", ["bundle": bundle])
+            return
+        }
+        let config = NSWorkspace.OpenConfiguration()
+        NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
+            if let error {
+                AppLog.warn("Media", "打开宿主 App 失败", ["error": error.localizedDescription])
+            }
+        }
+    }
+
     // MARK: - Internals
 
     private func beginListening(reason: String) {

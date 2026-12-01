@@ -6,9 +6,82 @@ import XCTest
 final class IslandNoticeBehaviorTests: XCTestCase {
 
     override func tearDown() {
+        IslandNoticeCenter.shared.endLaunchQuietPeriodForTesting()
         IslandNoticeCenter.shared.dismiss(id: nil)
         ResourceMonitorSettings.shared.clearMute()
         super.tearDown()
+    }
+
+    /// 冷启动静默：环境 tip 丢弃；取色 / 已复制仍放行。
+    func test_islandNoticeBehavior_launchQuietSuppressesEnvironmentalTips() {
+        IslandNoticeCenter.shared.dismiss(id: nil)
+        IslandNoticeCenter.shared.beginLaunchQuietPeriod(seconds: 30)
+        XCTAssertTrue(IslandNoticeCenter.shared.isInLaunchQuietPeriod)
+        XCTAssertEqual(IslandNoticeLaunchQuiet.durationSeconds, 12, accuracy: 0.01)
+        XCTAssertEqual(IslandNoticeLaunchQuiet.peripheralConnectSettleSeconds, 30, accuracy: 0.01)
+        XCTAssertTrue(IslandNoticeCenter.shared.isInPeripheralConnectSettlePeriod)
+        XCTAssertTrue(
+            IslandNoticeLaunchQuiet.shouldAbsorbPeripheralConnect(
+                inSettlePeriod: true,
+                connectSeeded: true
+            )
+        )
+        XCTAssertTrue(
+            IslandNoticeLaunchQuiet.shouldAbsorbPeripheralConnect(
+                inSettlePeriod: false,
+                connectSeeded: false
+            )
+        )
+        XCTAssertFalse(
+            IslandNoticeLaunchQuiet.shouldAbsorbPeripheralConnect(
+                inSettlePeriod: false,
+                connectSeeded: true
+            )
+        )
+
+        let peripheral = BatteryPeripheralNotice(
+            id: "behavior.launch.peripheral",
+            deviceID: "dev-launch",
+            deviceName: "AirPods",
+            kind: .headphones,
+            percent: 12,
+            threshold: 20,
+            detail: "low"
+        )
+        IslandNoticeCenter.shared.present(.peripheralConnected(peripheral))
+        XCTAssertFalse(
+            IslandNoticeCenter.shared.slots.contains(id: peripheral.id),
+            "启动静默期内不得投外设 tip"
+        )
+
+        let ram = ResourceRAMPressureNotice(
+            id: "behavior.launch.ram",
+            ramUsedBytes: 1,
+            ramPercent: 99,
+            topAppName: "X",
+            topAppMemoryBytes: 1
+        )
+        IslandNoticeCenter.shared.present(.ramPressure(ram))
+        XCTAssertFalse(IslandNoticeCenter.shared.slots.contains(id: ram.id))
+
+        IslandNoticeCenter.shared.present(.colorPickTip)
+        XCTAssertTrue(
+            IslandNoticeCenter.shared.slots.contains(id: IslandNoticePayload.colorPickTipID),
+            "取色属用户主动操作，静默期仍应放行"
+        )
+
+        XCTAssertTrue(IslandNoticeLaunchQuiet.bypasses(.colorPickTip))
+        XCTAssertTrue(IslandNoticeLaunchQuiet.bypasses(.ocrSelectTip))
+        XCTAssertFalse(IslandNoticeLaunchQuiet.bypasses(.peripheralConnected(peripheral)))
+
+        IslandNoticeCenter.shared.endLaunchQuietPeriodForTesting()
+        XCTAssertFalse(IslandNoticeCenter.shared.isInLaunchQuietPeriod)
+        IslandNoticeCenter.shared.dismiss(id: nil)
+        IslandNoticeCenter.shared.present(.peripheralConnected(peripheral))
+        XCTAssertTrue(
+            IslandNoticeCenter.shared.slots.contains(id: peripheral.id),
+            "静默结束后应能正常投递"
+        )
     }
 
     // MARK: - 自动收起策略

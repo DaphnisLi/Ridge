@@ -4,15 +4,37 @@ import SwiftUI
 /// 媒体展开面板下限：展开瞬间先写入，避免可点区仍停在小岛高度导致底栏按钮点空。
 enum MediaExpandedContentSize {
     static let contentWidth: CGFloat = 320
-    /// 翼行 + 歌名作者 + 进度 + 控件的内容估算高（不含壳层顶/底距）。
-    static let minContentHeight: CGFloat = 152
-    /// 展开相对顶边的可见空隙（略离开刘海；勿回 0 贴顶，也勿用整段 `expandedTopInset`）。
+    /// 有刘海展开：翼行 + 歌名作者 + 进度 + 底栏角钮（不含壳层顶/底距）。
+    /// 须贴近真实内容高：偏高会在顶对齐后面板底下留空黑，像「底边距被改大」。
+    static let minContentHeight: CGFloat = 140
+    /// 胶囊态展开：大封面旁文案 + 进度 + 底栏角钮（不含壳层对称 inset）。
+    static let capsuleMinContentHeight: CGFloat = 148
+    /// 有刘海展开：相对顶边的可见空隙（略离开刘海；勿回 0 贴顶，也勿用整段 `expandedTopInset`）。
     static let topInset: CGFloat = 4
 
-    static func panelSize() -> CGSize {
-        CGSize(
+    /// 面板下限须与真机壳层 inset 一致：胶囊用对称 `expandedContentInset`，刘海用 topInset + contentBottom。
+    /// 若胶囊仍按刘海 4+7 算高度，底栏运输键/角钮会被圆弧裁掉。
+    static func panelSize(isCapsule: Bool = false) -> CGSize {
+        let contentH = isCapsule ? capsuleMinContentHeight : minContentHeight
+        if isCapsule {
+            let inset = IslandCapsulePresentation.expandedContentInset
+            return CGSize(
+                width: contentWidth + inset * 2,
+                height: inset + contentH + inset
+            )
+        }
+        return CGSize(
             width: contentWidth + IslandChrome.horizontalInsetTotal,
-            height: topInset + minContentHeight + IslandChrome.contentBottom
+            height: topInset + contentH + IslandChrome.contentBottom
+        )
+    }
+
+    /// Preference 上报尺寸不得低于媒体下限（防无 chrome 内容高压矮面板）。
+    static func resolvedPreferenceSize(_ measured: CGSize, isCapsule: Bool) -> CGSize {
+        let floor = panelSize(isCapsule: isCapsule)
+        return CGSize(
+            width: max(measured.width, floor.width),
+            height: max(measured.height, floor.height)
         )
     }
 
@@ -20,10 +42,11 @@ enum MediaExpandedContentSize {
     /// 禁止 `max(current, floor)` 单独抬高——否则 `lastStable`/保展开热区残留 660×300，移出小岛仍像大感应区。
     static func resolvedExpandPanelSize(
         current: CGSize,
+        isCapsule: Bool = false,
         otherPageWidthSlop: CGFloat = 80,
         otherPageHeightSlop: CGFloat = 40
     ) -> CGSize {
-        let floor = panelSize()
+        let floor = panelSize(isCapsule: isCapsule)
         if current.width > floor.width + otherPageWidthSlop
             || current.height > floor.height + otherPageHeightSlop
         {
@@ -53,7 +76,7 @@ enum MediaPreviewChrome {
 }
 
 /// 媒体岛卡：设置预览与岛上真机共用。
-/// 顶行与刘海同高：左封面、右律动；其下歌名左 / 作者右同一行。
+/// 律动 / 进度一律跟封面主色；刘海与胶囊仅歌名·歌手位置不同（刘海在顶行下，胶囊在封面旁）。
 struct MediaIslandCardView: View {
     let title: String
     let artist: String
@@ -63,6 +86,8 @@ struct MediaIslandCardView: View {
     let progress: Double
     let elapsedText: String
     let durationText: String
+    /// 当前 Now Playing 宿主；用于判断能否读播放列表。
+    var sourceBundleID: String? = nil
     var onTogglePlay: (() -> Void)?
     var onPrevious: (() -> Void)?
     var onNext: (() -> Void)?
@@ -75,11 +100,26 @@ struct MediaIslandCardView: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+    @ObservedObject private var soundSession = SoundSession.shared
 
     @State private var isDragging = false
     @State private var dragProgress: Double = 0
     /// 点击后立刻翻转，不等 MediaRemote 回写（否则暂停图标会顿一下）。
     @State private var optimisticPlaying: Bool? = nil
+    @State private var expandedSheet: ExpandedSheet = .none
+    @State private var queueItems: [MediaQueueItem] = []
+    @State private var queueLoading = false
+
+    private enum ExpandedSheet {
+        case none
+        case queue
+        case devices
+    }
+
+    private var canShowQueueButton: Bool {
+        MediaQueueProvider.canProvideQueue(bundleIdentifier: sourceBundleID)
+    }
 
     private var shownProgress: Double {
         isDragging ? dragProgress : min(max(progress, 0), 1)
@@ -97,94 +137,458 @@ struct MediaIslandCardView: View {
         envNotchHeight > 10 ? envNotchHeight : previewNotchHeight
     }
 
-    /// 封面边长贴合刘海高度，避免翼行高于刘海。
-    private var artworkSide: CGFloat {
+    /// 有刘海封面边长贴合刘海高度，避免翼行高于刘海。
+    private var notchArtworkSide: CGFloat {
         min(32, max(26, notchHeight - 4))
     }
 
-    private let coral = Color(red: 1.0, green: 0.42, blue: 0.29) // #ff6b4a
-    private let coralRose = Color(red: 1.0, green: 0.45, blue: 0.26) // #ff7243
-    private let appleMusicRed = Color(red: 0.99, green: 0.24, blue: 0.27) // #fc3c44
+    /// 封面主色：律动/进度共用；切歌封面未到时沿用上一首（粘性）。
+    private var artworkAccent: NSColor { MediaArtworkAccent.stickyColor(from: artwork) }
+    private var artworkAccentColor: Color { Color(nsColor: artworkAccent) }
+    private var artworkAccentSoft: Color {
+        Color(nsColor: MediaArtworkAccent.softProgressColor(from: artworkAccent))
+    }
+
+    /// 切歌换色令牌：配合 `.animation(nil, value:)`，禁止从旧封面色插值过渡。
+    private var artworkAccentToken: Int {
+        MediaArtworkAccent.token(for: artworkAccent)
+    }
+
+    private var progressFill: LinearGradient {
+        LinearGradient(
+            colors: [artworkAccentSoft, artworkAccentColor],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // 与刘海同线：左封面 · 中空刘海宽 · 右律动（固定中空，避免 Spacer 撑破命中框）。
+        Group {
+            if usesCapsulePresentation {
+                capsuleBody
+            } else {
+                notchBody
+            }
+        }
+        .frame(width: MediaExpandedContentSize.contentWidth)
+        // 禁止在此 reportIslandPanelSize：上报的是无 chrome 内容高，会在 allowPanelShrink
+        // 窗口内把面板压矮，IslandBody 仍加 inset → 底栏/角钮被圆弧裁掉。
+        .onAppear {
+            soundSession.start()
+            AppLog.debug("Media", "媒体展开卡已显示", [
+                "capsule": usesCapsulePresentation,
+                "queueButton": canShowQueueButton,
+                "bundle": sourceBundleID ?? "nil"
+            ])
+        }
+        .onChange(of: isPlaying) { _, newValue in
+            if optimisticPlaying == nil { return }
+            optimisticPlaying = nil
+            _ = newValue
+        }
+        .onChange(of: sourceBundleID) { _, _ in
+            if !canShowQueueButton, expandedSheet == .queue {
+                expandedSheet = .none
+                queueItems = []
+                queueLoading = false
+                DispatchQueue.main.async {
+                    IslandController.shared?.collapseMediaExpandedSheetPanel(
+                        reason: "mediaQueueUnsupported"
+                    )
+                }
+                AppLog.info("Media", "播放源不支持列表，已收起列表面板", [
+                    "bundle": sourceBundleID ?? "nil"
+                ])
+            }
+        }
+    }
+
+    /// 有刘海：顶行封面 / 中空 / 律动，歌名·歌手在下一行；进度与律动跟封面色。
+    private var notchBody: some View {
+        VStack(alignment: .leading, spacing: MediaExpandedMetrics.stackSpacing) {
             HStack(alignment: .center, spacing: 0) {
-                artworkView
+                artworkView(side: notchArtworkSide)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Color.clear
                     .frame(width: min(notchWidth, MediaExpandedContentSize.contentWidth * 0.55))
-                MediaAudioEqualizerView(isPlaying: shownPlaying, tint: coral, animated: animatedEqualizer)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .accessibilityHidden(true)
+                MediaAudioEqualizerView(
+                    isPlaying: shownPlaying,
+                    tint: artworkAccentColor,
+                    animated: animatedEqualizer
+                )
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityHidden(true)
+                .id(artworkAccentToken)
+                .transaction { $0.animation = nil }
             }
-            .frame(height: max(artworkSide, 28))
+            .frame(height: max(notchArtworkSide, 28))
 
-            // 歌名左、作者右，同一行。
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(title)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: MediaExpandedMetrics.titleFontSize, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(artist.isEmpty ? " " : artist)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: MediaExpandedMetrics.artistFontSize, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.55))
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
 
-            VStack(spacing: 6) {
-                progressBar
+            progressBar(fill: progressFill, glow: artworkAccentColor)
+                .id(artworkAccentToken)
+                .transaction { $0.animation = nil }
+            transportCluster()
 
-                // AppKit 按钮 + 按下缩放/闪白；播放态乐观翻转。
-                HStack(spacing: 22) {
-                    transportButton(
-                        symbol: "backward.fill",
-                        diameter: 32,
-                        pointSize: 14,
-                        foreground: .white.withAlphaComponent(0.85),
-                        background: .clear,
-                        label: L10n.Media.previousA11y,
-                        action: onPrevious
-                    )
-                    transportButton(
-                        symbol: shownPlaying ? "pause.fill" : "play.fill",
-                        diameter: 36,
-                        pointSize: 15,
-                        foreground: .black,
-                        background: .white,
-                        label: shownPlaying ? L10n.Media.pauseA11y : L10n.Media.playA11y,
-                        action: {
-                            optimisticPlaying = !shownPlaying
-                            AppLog.info("Media", "播放按钮乐观翻转", ["nextPlaying": optimisticPlaying ?? false])
-                            onTogglePlay?()
-                        }
-                    )
-                    transportButton(
-                        symbol: "forward.fill",
-                        diameter: 32,
-                        pointSize: 14,
-                        foreground: .white.withAlphaComponent(0.85),
-                        background: .clear,
-                        label: L10n.Media.nextA11y,
-                        action: onNext
-                    )
-                }
-                .frame(maxWidth: .infinity)
-                .zIndex(2)
+            if expandedSheet != .none {
+                expandedSheetPanel
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .frame(width: MediaExpandedContentSize.contentWidth)
-        .onChange(of: isPlaying) { _, newValue in
-            // 系统态追上乐观态后清掉；若不一致以系统为准。
-            if optimisticPlaying == nil { return }
-            if optimisticPlaying == newValue {
-                optimisticPlaying = nil
-            } else {
-                optimisticPlaying = nil
+    }
+
+    /// 胶囊：封面旁歌名·歌手，右侧律动；进度与律动跟封面色（与刘海仅文案位置不同）。
+    private var capsuleBody: some View {
+        VStack(alignment: .leading, spacing: MediaExpandedMetrics.stackSpacing) {
+            HStack(alignment: .center, spacing: MediaExpandedMetrics.metaSpacing) {
+                artworkView(side: MediaExpandedMetrics.artworkSide)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: MediaExpandedMetrics.titleFontSize, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Text(artist.isEmpty ? " " : artist)
+                        .font(.system(size: MediaExpandedMetrics.artistFontSize, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                MediaAudioEqualizerView(
+                    isPlaying: shownPlaying,
+                    tint: artworkAccentColor,
+                    animated: animatedEqualizer
+                )
+                .accessibilityHidden(true)
+                .id(artworkAccentToken)
+                .transaction { $0.animation = nil }
             }
+
+            progressBar(fill: progressFill, glow: artworkAccentColor)
+                .id(artworkAccentToken)
+                .transaction { $0.animation = nil }
+            transportCluster()
+
+            if expandedSheet != .none {
+                expandedSheetPanel
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+
+    private var expandedSheetPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle()
+                .fill(Color.white.opacity(MediaExpandedMetrics.sheetHairlineOpacity))
+                .frame(height: 1)
+                .padding(.bottom, 10)
+
+            switch expandedSheet {
+            case .queue:
+                queueSheetContent
+            case .devices:
+                devicesSheetContent
+            case .none:
+                EmptyView()
+            }
+        }
+        // 固定预留高度：避免「空态/加载 → 列表」二次撑高。
+        .frame(
+            maxWidth: .infinity,
+            minHeight: MediaExpandedMetrics.sheetMaxHeight,
+            alignment: .topLeading
+        )
+        .padding(.horizontal, 2)
+        .padding(.bottom, 2)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white.opacity(MediaExpandedMetrics.sheetChromeOpacity))
+        )
+    }
+
+    @ViewBuilder
+    private var queueSheetContent: some View {
+        if queueLoading {
+            Text(L10n.Media.queueEmpty)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.45))
+                .padding(.vertical, 8)
+        } else if queueItems.isEmpty {
+            Text(L10n.Media.queueEmpty)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.45))
+                .padding(.vertical, 8)
+        } else {
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: MediaExpandedMetrics.sheetRowSpacing) {
+                    ForEach(queueItems) { item in
+                        Button {
+                            MediaQueueProvider.playQueueItem(
+                                index: item.index,
+                                bundleIdentifier: sourceBundleID
+                            )
+                        } label: {
+                            HStack(spacing: 10) {
+                                Text(item.title)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(item.artist)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(Color.white.opacity(0.45))
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(height: MediaExpandedMetrics.sheetRowHeight)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(
+                                    cornerRadius: MediaExpandedMetrics.sheetRowCornerRadius,
+                                    style: .continuous
+                                )
+                                .fill(Color.white.opacity(MediaExpandedMetrics.sheetRowFillOpacity))
+                            )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxHeight: MediaExpandedMetrics.sheetMaxHeight - 20)
+        }
+    }
+
+    @ViewBuilder
+    private var devicesSheetContent: some View {
+        let devices = soundSession.outputDevices
+        if devices.isEmpty {
+            Text(L10n.Media.routeEmpty)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.45))
+                .padding(.vertical, 8)
+        } else {
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: MediaExpandedMetrics.sheetRowSpacing) {
+                    ForEach(devices) { device in
+                        Button {
+                            soundSession.selectOutput(uid: device.uid)
+                            AppLog.info("Media", "切换输出设备", [
+                                "uid": device.uid,
+                                "capsule": usesCapsulePresentation
+                            ])
+                        } label: {
+                            deviceRouteRow(device)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxHeight: MediaExpandedMetrics.sheetMaxHeight - 20)
+        }
+    }
+
+    private func deviceRouteRow(_ device: SoundOutputDevice) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: device.routeSymbolName)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.92))
+                .frame(width: 22, height: 22)
+            Text(device.name)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            ZStack {
+                Circle()
+                    .strokeBorder(Color.white.opacity(device.isDefault ? 0 : 0.28), lineWidth: 1.5)
+                    .background(
+                        Circle().fill(device.isDefault ? Color.white : Color.clear)
+                    )
+                if device.isDefault {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.black)
+                }
+            }
+            .frame(width: 18, height: 18)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: MediaExpandedMetrics.sheetRowHeight)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(
+                cornerRadius: MediaExpandedMetrics.sheetRowCornerRadius,
+                style: .continuous
+            )
+            .fill(Color.white.opacity(MediaExpandedMetrics.sheetRowFillOpacity))
+        )
+        .contentShape(Rectangle())
+    }
+
+    /// 底栏：左列表（可读时）/ 中运输键 / 右输出设备。刘海与胶囊共用。
+    private func transportCluster() -> some View {
+        HStack(spacing: 0) {
+            if canShowQueueButton {
+                cornerChromeButton(
+                    symbol: "list.bullet",
+                    highlighted: expandedSheet == .queue,
+                    label: L10n.Media.queueA11y,
+                    action: { toggleExpandedSheet(.queue) }
+                )
+                Spacer(minLength: 0)
+            } else {
+                Color.clear.frame(
+                    width: MediaExpandedMetrics.cornerControlDiameter,
+                    height: MediaExpandedMetrics.cornerControlDiameter
+                )
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: MediaExpandedMetrics.transportClusterSpacing) {
+                transportButton(
+                    symbol: "backward.fill",
+                    diameter: MediaExpandedMetrics.skipDiameter,
+                    pointSize: MediaExpandedMetrics.skipIconPointSize,
+                    foreground: .white.withAlphaComponent(MediaExpandedMetrics.secondaryControlAlpha),
+                    background: .clear,
+                    label: L10n.Media.previousA11y,
+                    action: onPrevious
+                )
+                transportButton(
+                    symbol: shownPlaying ? "pause.fill" : "play.fill",
+                    diameter: MediaExpandedMetrics.transportDiameter,
+                    pointSize: MediaExpandedMetrics.transportIconPointSize,
+                    foreground: .white,
+                    background: .clear,
+                    label: shownPlaying ? L10n.Media.pauseA11y : L10n.Media.playA11y,
+                    action: {
+                        optimisticPlaying = !shownPlaying
+                        AppLog.info("Media", "播放按钮乐观翻转", ["nextPlaying": optimisticPlaying ?? false])
+                        onTogglePlay?()
+                    }
+                )
+                transportButton(
+                    symbol: "forward.fill",
+                    diameter: MediaExpandedMetrics.skipDiameter,
+                    pointSize: MediaExpandedMetrics.skipIconPointSize,
+                    foreground: .white.withAlphaComponent(MediaExpandedMetrics.secondaryControlAlpha),
+                    background: .clear,
+                    label: L10n.Media.nextA11y,
+                    action: onNext
+                )
+            }
+            Spacer(minLength: 0)
+            cornerChromeButton(
+                symbol: "airplayaudio",
+                highlighted: expandedSheet == .devices,
+                showsFill: false,
+                label: L10n.Media.routeA11y,
+                action: { toggleExpandedSheet(.devices) }
+            )
+        }
+        .frame(height: max(
+            MediaExpandedMetrics.transportDiameter,
+            MediaExpandedMetrics.cornerControlDiameter
+        ))
+        .zIndex(2)
+    }
+
+    /// 角钮：列表仍用圆角方半透底；设备路由钮无底色，仅图标（固定 AirPlay）。
+    private func cornerChromeButton(
+        symbol: String,
+        highlighted: Bool,
+        showsFill: Bool = true,
+        label: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        let side = MediaExpandedMetrics.cornerControlDiameter
+        return ZStack {
+            if showsFill {
+                RoundedRectangle(
+                    cornerRadius: MediaExpandedMetrics.cornerControlCornerRadius,
+                    style: .continuous
+                )
+                .fill(Color.white.opacity(
+                    highlighted
+                        ? MediaExpandedMetrics.routeButtonFillOpacity
+                        : MediaExpandedMetrics.routeButtonFillOpacity * 0.45
+                ))
+                .frame(width: side, height: side)
+            }
+            transportButton(
+                symbol: symbol,
+                diameter: side,
+                pointSize: MediaExpandedMetrics.cornerIconPointSize,
+                foreground: .white.withAlphaComponent(
+                    highlighted ? 0.92 : MediaExpandedMetrics.secondaryControlAlpha
+                ),
+                background: .clear,
+                label: label,
+                action: action
+            )
+        }
+        .frame(width: side, height: side)
+        .contentShape(
+            RoundedRectangle(
+                cornerRadius: MediaExpandedMetrics.cornerControlCornerRadius,
+                style: .continuous
+            )
+        )
+    }
+
+    private func toggleExpandedSheet(_ sheet: ExpandedSheet) {
+        if expandedSheet == sheet {
+            withAnimation(.easeOut(duration: 0.26)) {
+                expandedSheet = .none
+            }
+            queueItems = []
+            queueLoading = false
+            AppLog.info("Media", "收起媒体内嵌面板", [
+                "sheet": "\(sheet)",
+                "capsule": usesCapsulePresentation
+            ])
+            // 等底出动画收完再缩面板，避免高度与过渡抢帧跳动。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                IslandController.shared?.collapseMediaExpandedSheetPanel(
+                    reason: "mediaSheetDismiss:\(sheet)"
+                )
+            }
+            return
+        }
+        withAnimation(.easeOut(duration: 0.28)) {
+            expandedSheet = sheet
+        }
+        AppLog.info("Media", "展开媒体内嵌面板", [
+            "sheet": "\(sheet)",
+            "bundle": sourceBundleID ?? "nil",
+            "capsule": usesCapsulePresentation
+        ])
+        if sheet == .queue {
+            queueLoading = true
+            queueItems = []
+            Task { @MainActor in
+                let items = await MediaQueueProvider.fetchQueue(bundleIdentifier: sourceBundleID)
+                guard expandedSheet == .queue else { return }
+                queueItems = items
+                queueLoading = false
+                AppLog.debug("Media", "播放列表已载入", ["count": items.count])
+            }
+        } else if sheet == .devices {
+            soundSession.start()
         }
     }
 
@@ -223,8 +627,7 @@ struct MediaIslandCardView: View {
         .contentShape(Circle())
     }
 
-    private var artworkView: some View {
-        let side = artworkSide
+    private func artworkView(side: CGFloat) -> some View {
         let corner = max(6, side * 0.22)
         let badge = max(11, side * 0.36)
         return ZStack(alignment: .bottomTrailing) {
@@ -269,38 +672,34 @@ struct MediaIslandCardView: View {
         .frame(width: side, height: side)
     }
 
-    private var progressBar: some View {
-        VStack(spacing: 4) {
+    private func progressBar(fill: LinearGradient, glow: Color) -> some View {
+        let trackH = MediaExpandedMetrics.progressTrackHeight
+        let thumb = MediaExpandedMetrics.progressThumb
+        return VStack(spacing: 4) {
             GeometryReader { geo in
                 let width = max(geo.size.width, 1)
                 let thumbX = width * shownProgress
                 ZStack(alignment: .leading) {
                     Capsule()
                         .fill(Color.white.opacity(0.20))
-                        .frame(height: 5)
+                        .frame(height: trackH)
 
                     Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [.white, coralRose, appleMusicRed],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(thumbX, shownProgress > 0 ? 5 : 0), height: 5)
-                        .shadow(color: appleMusicRed.opacity(0.40), radius: 3, y: 0)
+                        .fill(fill)
+                        .frame(width: max(thumbX, shownProgress > 0 ? trackH : 0), height: trackH)
+                        .shadow(color: glow.opacity(0.40), radius: 3, y: 0)
 
                     Circle()
                         .fill(Color.white)
-                        .frame(width: 10, height: 10)
-                        .shadow(color: appleMusicRed.opacity(0.65), radius: 4)
+                        .frame(width: thumb, height: thumb)
+                        .shadow(color: glow.opacity(0.65), radius: 4)
                         .shadow(color: Color.white.opacity(0.50), radius: 1.5)
                         .overlay(
                             Circle()
-                                .fill(appleMusicRed)
+                                .fill(glow)
                                 .frame(width: 3, height: 3)
                         )
-                        .offset(x: thumbX - 5)
+                        .offset(x: thumbX - thumb / 2)
                         .opacity(shownProgress > 0.01 || isDragging ? 1 : 0)
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
@@ -598,12 +997,13 @@ private final class MediaTransportNSButton: NSButton {
                 path.line(to: NSPoint(x: ox + w, y: oy + h / 2))
                 path.close()
                 path.fill()
-            case "backward.fill", "forward.fill":
+            case "backward.fill", "forward.fill", "list.bullet", "airplayaudio",
+                 "hifispeaker.fill", "laptopcomputer", "headphones":
                 let config = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
                     .applying(NSImage.SymbolConfiguration(paletteColors: [foreground]))
                 if let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
                     .withSymbolConfiguration(config) {
-                    let side = min(canvas * 0.48, pointSize * 1.25)
+                    let side = min(canvas * 0.52, pointSize * 1.35)
                     let iconRect = NSRect(
                         x: rect.midX - side / 2,
                         y: rect.midY - side / 2,

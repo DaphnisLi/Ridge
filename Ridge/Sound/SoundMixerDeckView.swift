@@ -445,34 +445,7 @@ struct SoundMixerDeckView: View {
     }
 
     private func deviceSymbol(for device: SoundOutputDevice) -> String {
-        switch device.transport {
-        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE:
-            return "headphones"
-        case kAudioDeviceTransportTypeBuiltIn:
-            let lower = device.name.lowercased()
-            if lower.contains("headphone") || lower.contains("耳机") {
-                return "headphones"
-            }
-            return "laptopcomputer"
-        case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort,
-             kAudioDeviceTransportTypeAirPlay:
-            return "hifispeaker.fill"
-        case kAudioDeviceTransportTypeUSB, kAudioDeviceTransportTypeThunderbolt:
-            let lower = device.name.lowercased()
-            if lower.contains("headphone") || lower.contains("airpods") || lower.contains("耳机") {
-                return "headphones"
-            }
-            return "hifispeaker.fill"
-        default:
-            let lower = device.name.lowercased()
-            if lower.contains("airpods") || lower.contains("headphone") || lower.contains("耳机") {
-                return "headphones"
-            }
-            if lower.contains("display") || lower.contains("hdmi") || lower.contains("外接") {
-                return "hifispeaker.fill"
-            }
-            return "laptopcomputer"
-        }
+        device.routeSymbolName
     }
 }
 

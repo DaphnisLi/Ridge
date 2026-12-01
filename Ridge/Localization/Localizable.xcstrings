@@ -3554,6 +3554,61 @@
         }
       }
     },
+    "media.a11y.queue": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放列表"
+          }
+        }
+      }
+    },
+    "media.a11y.route": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放设备"
+          }
+        }
+      }
+    },
+    "media.queue.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无可读的播放列表"
+          }
+        }
+      }
+    },
+    "media.queue.unsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前播放源不支持读取列表"
+          }
+        }
+      }
+    },
+    "media.route.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未发现可用输出设备"
+          }
+        }
+      }
+    },
     "media.a11y.pause": {
       "extractionState": "manual",
       "localizations": {

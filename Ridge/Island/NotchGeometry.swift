@@ -62,9 +62,18 @@ struct NotchGeometry: Equatable {
             ? focusTimerCountUpClockMinWidthHHMMSS
             : focusTimerCountUpClockMinWidthMMSS
     }
-    /// 正在播放常驻小岛：左封面歌名、右律动条+时长（略宽于番茄，避免歌名挤）。
-    static let mediaCompactWidth: CGFloat = 380
+    /// 正在播放收起地板宽（仅封面+律动；胶囊态直接用此宽）。
+    static let mediaCompactWidth: CGFloat = 88
+    /// 刘海屏左右各留一翼放下封面 / 律动（总宽 = 刘海 + 2×本值）。
+    static let mediaCompactSideExtra: CGFloat = 34
     static var mediaCompactHeight: CGFloat { compactIslandHeight }
+    /// 下载收起待命宽（文件名+进度，仍用旧档，勿与音乐窄岛混用）。
+    static let downloadCompactWidth: CGFloat = 380
+
+    /// 播放收起面板宽：胶囊用地板；刘海屏 = 硬件宽 + 两侧翼。
+    static func mediaCompactPanelWidth(notchWidth: CGFloat) -> CGFloat {
+        max(mediaCompactWidth, notchWidth + mediaCompactSideExtra * 2)
+    }
 
     /// 收起态面板高：与刘海同高。窗体贴顶时底边与刘海底齐平，禁止再抬高「掉出」刘海。
     static func compactPanelHeight(notchHeight: CGFloat) -> CGFloat {

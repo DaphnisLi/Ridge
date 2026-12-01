@@ -132,11 +132,19 @@ struct IslandContentView: View {
                 height: height
             )
         }
-        // 仅音乐 / 仅下载：全岛待命宽。
-        if showsMediaCompactStandby || showsDownloadCompactStandby {
+        // 仅音乐：窄岛（封面+律动）；仅下载：仍用下载宽档。
+        if showsDownloadCompactStandby {
             return CGSize(
                 width: NotchGeometry.pixelAlign(
-                    max(overlayNotchWidth * NotchGeometry.compactScale, NotchGeometry.mediaCompactWidth)
+                    max(overlayNotchWidth * NotchGeometry.compactScale, NotchGeometry.downloadCompactWidth)
+                ),
+                height: height
+            )
+        }
+        if showsMediaCompactStandby {
+            return CGSize(
+                width: NotchGeometry.pixelAlign(
+                    NotchGeometry.mediaCompactPanelWidth(notchWidth: overlayNotchWidth)
                 ),
                 height: height
             )
@@ -393,6 +401,7 @@ struct IslandContentView: View {
                     IslandBody(
                         isExpanded: isExpandedHere,
                         notchHeight: overlayNotchHeight,
+                        notchWidth: overlayNotchWidth,
                         runtime: runtime
                     )
                     // 按内容固有尺寸布局，再上报给 ViewModel；勿先铺满面板。
@@ -549,6 +558,27 @@ struct IslandContentView: View {
                     )
                 }
             }
+            // 媒体：Preference 若报到无 chrome 内容高，会在 shrink 窗口压矮面板并裁底栏/角钮。
+            if runtime.activeID == MediaNowPlayingWidget.manifest.id
+                || runtime.activeID == LiveIslandGate.mediaID
+            {
+                let floored = MediaExpandedContentSize.resolvedPreferenceSize(
+                    resolved,
+                    isCapsule: overlayUsesCapsule
+                )
+                if floored.height + 0.5 > resolved.height
+                    || floored.width + 0.5 > resolved.width
+                {
+                    AppLog.warn("Island", "媒体 Preference 已按下限校正", [
+                        "prefW": Int(resolved.width),
+                        "prefH": Int(resolved.height),
+                        "floorW": Int(floored.width),
+                        "floorH": Int(floored.height),
+                        "capsule": overlayUsesCapsule
+                    ])
+                    resolved = floored
+                }
+            }
             viewModel.applyMeasuredPanelSize(resolved)
         }
         .onAppear {
@@ -682,6 +712,7 @@ struct IslandContentView: View {
 private struct IslandBody: View {
     let isExpanded: Bool
     let notchHeight: CGFloat
+    let notchWidth: CGFloat
     @ObservedObject var runtime: WidgetRuntime
     @ObservedObject private var focusTimer = FocusTimerSession.shared
     @ObservedObject private var focusTimerSettings = FocusTimerSettings.shared
@@ -828,8 +859,9 @@ private struct IslandBody: View {
                     isPlaying: snap.isPlaying
                 )
                 .padding(.horizontal, 10)
+                // 必须给实宽：父级 fixedSize 下 maxWidth/GeometryReader 易得 0，封面与律动会消失。
                 .frame(
-                    width: NotchGeometry.mediaCompactWidth,
+                    width: NotchGeometry.mediaCompactPanelWidth(notchWidth: notchWidth),
                     height: compactContentHeight
                 )
                 // 悬停展开由 IslandController；点按保留给辅助功能。
@@ -962,7 +994,7 @@ private struct IslandBody: View {
             DownloadCompactStandbyView(item: item)
                 .padding(.horizontal, 10)
                 .frame(
-                    width: NotchGeometry.mediaCompactWidth,
+                    width: NotchGeometry.downloadCompactWidth,
                     height: compactContentHeight
                 )
         }
