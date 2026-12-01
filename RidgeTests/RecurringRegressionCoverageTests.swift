@@ -108,6 +108,25 @@ final class RecurringRegressionCoverageTests: XCTestCase {
         )
     }
 
+    /// 多屏勾选乱套：同步挂窗 + displaySelection 跳过 reconcile（Coverage 闸门再钉一刀）。
+    func test_multiDisplay_displaySelectionAppliesSynchronously() {
+        XCTAssertTrue(IslandDisplayPolicy.displaySelectionAppliesSynchronously)
+        XCTAssertFalse(
+            IslandDisplayPolicy.shouldReconcileSelectedDisplays(onRelayoutReason: "displaySelection")
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.reconcileSelection(current: [3, 1], online: [1, 3]),
+            .unchanged
+        )
+        XCTAssertFalse(
+            IslandDisplayPolicy.shouldInitiallyHideCapsuleIdle(
+                isCapsule: true,
+                hasNotice: false,
+                hasCompactResident: true
+            )
+        )
+    }
+
     // MARK: - tip-outline-panel 补强
 
     func test_tipOutlinePanel_outlineShapeKeepsSquareTopCorners() {

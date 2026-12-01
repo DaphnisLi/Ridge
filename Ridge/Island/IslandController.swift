@@ -2363,7 +2363,7 @@ final class IslandController: NSObject {
     /// 按设置选中屏创建 / 回收浮层，并安装 Hosting。
     private func syncOverlays(reason: String) {
         // 用户点选挂窗时勿再 reconcile 回写 selectedDisplayIDs，否则会连环 sink → 反复建拆浮层。
-        if reason != "displaySelection" {
+        if IslandDisplayPolicy.shouldReconcileSelectedDisplays(onRelayoutReason: reason) {
             settings.reconcileSelectedDisplaysWithOnline()
         }
         let targets = IslandDisplayPolicy.resolveTargets(
@@ -2386,7 +2386,7 @@ final class IslandController: NSObject {
             || DownloadCompactPresence.isActive
         let hasNotice = IslandNoticeCenter.shared.slots.hasNoticePayload
         // tip 共享展开：加回的屏应跟已展开兄弟同态，避免勾选后外接还是收起空岛。
-        let inheritExpanded = hasNotice && overlays.contains(where: \.isExpanded)
+        let anySiblingExpanded = overlays.contains(where: \.isExpanded)
         let inheritPanel = overlays.first(where: { $0.isExpanded && $0.panelSize.width > 1 })?.panelSize
             ?? (hasCompactResident || hasNotice ? viewModel.panelSize : nil)
 
@@ -2404,7 +2404,10 @@ final class IslandController: NSObject {
                 session.geometry = geometry
                 // 已有浮层：勾选只改集合时几何通常不变，禁止无意义 refreshRoot 闪一下。
                 // 其它 reason（屏参 / 主题等）仍刷新。
-                if geometryChanged || reason != "displaySelection" {
+                if IslandDisplayPolicy.shouldRefreshExistingOverlayRoot(
+                    reason: reason,
+                    geometryChanged: geometryChanged
+                ) {
                     session.refreshRoot(
                         viewModel: viewModel,
                         settings: settings,
@@ -2420,7 +2423,10 @@ final class IslandController: NSObject {
                     hasCompactResident: hasCompactResident
                 )
                 session.hidesIdleVisual = initialHide
-                if inheritExpanded {
+                if IslandDisplayPolicy.shouldInheritExpandedOnNewOverlay(
+                    hasNotice: hasNotice,
+                    anySiblingExpanded: anySiblingExpanded
+                ) {
                     session.isExpanded = true
                 }
                 if let inheritPanel, inheritPanel.width > 1, inheritPanel.height > 1 {

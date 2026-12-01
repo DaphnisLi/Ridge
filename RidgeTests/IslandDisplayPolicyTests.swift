@@ -75,6 +75,125 @@ final class IslandDisplayPolicyTests: XCTestCase {
         )
     }
 
+    /// 连点开关最终集合正确；中间态不得「至少一块」被误清。
+    func test_multiDisplay_rapidToggleSequenceEndsCorrect() {
+        let connected: [CGDirectDisplayID] = [1, 3]
+        var current: [CGDirectDisplayID] = [1, 3]
+        current = IslandDisplayPolicy.selectionAfterToggle(
+            displayID: 3, current: current, connected: connected
+        )
+        XCTAssertEqual(current, [1])
+        current = IslandDisplayPolicy.selectionAfterToggle(
+            displayID: 3, current: current, connected: connected
+        )
+        XCTAssertEqual(current, [1, 3])
+        current = IslandDisplayPolicy.selectionAfterToggle(
+            displayID: 1, current: current, connected: connected
+        )
+        XCTAssertEqual(current, [3])
+        current = IslandDisplayPolicy.selectionAfterToggle(
+            displayID: 1, current: current, connected: connected
+        )
+        XCTAssertEqual(current, [3, 1])
+        // 取消最后一块无效。
+        current = IslandDisplayPolicy.selectionAfterToggle(
+            displayID: 3, current: [3], connected: connected
+        )
+        XCTAssertEqual(current, [3])
+    }
+
+    /// 勾选必须同步挂窗，禁止再靠 Combine `$selectedDisplayIDs` 排队。
+    func test_multiDisplay_displaySelectionAppliesSynchronously() {
+        XCTAssertTrue(IslandDisplayPolicy.displaySelectionAppliesSynchronously)
+    }
+
+    /// displaySelection 路径禁止 reconcile，避免回写连环建拆。
+    func test_multiDisplay_displaySelectionSkipsReconcile() {
+        XCTAssertFalse(
+            IslandDisplayPolicy.shouldReconcileSelectedDisplays(onRelayoutReason: "displaySelection")
+        )
+        XCTAssertTrue(
+            IslandDisplayPolicy.shouldReconcileSelectedDisplays(onRelayoutReason: "start")
+        )
+        XCTAssertTrue(
+            IslandDisplayPolicy.shouldReconcileSelectedDisplays(onRelayoutReason: "screenParams")
+        )
+    }
+
+    /// 勾选且几何未变：跳过 refreshRoot；屏参变更仍刷新。
+    func test_multiDisplay_skipRefreshRootWhenSelectionOnly() {
+        XCTAssertFalse(
+            IslandDisplayPolicy.shouldRefreshExistingOverlayRoot(
+                reason: "displaySelection",
+                geometryChanged: false
+            )
+        )
+        XCTAssertTrue(
+            IslandDisplayPolicy.shouldRefreshExistingOverlayRoot(
+                reason: "displaySelection",
+                geometryChanged: true
+            )
+        )
+        XCTAssertTrue(
+            IslandDisplayPolicy.shouldRefreshExistingOverlayRoot(
+                reason: "screenParams",
+                geometryChanged: false
+            )
+        )
+    }
+
+    /// 顺序不同视为同一勾选；reconcile 不得因此写回。
+    func test_multiDisplay_selectionSetsEqualIgnoresOrder() {
+        XCTAssertTrue(
+            IslandDisplayPolicy.selectionSetsEqual([1, 3], [3, 1])
+        )
+        XCTAssertFalse(
+            IslandDisplayPolicy.selectionSetsEqual([1], [1, 3])
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.reconcileSelection(current: [3, 1], online: [1, 3]),
+            .unchanged
+        )
+    }
+
+    /// 拔插：丢掉断开；全空回退全选。
+    func test_multiDisplay_reconcileDropsDisconnectedAndFallbackAll() {
+        XCTAssertEqual(
+            IslandDisplayPolicy.reconcileSelection(current: [1, 9], online: [1, 3]),
+            .replace([1])
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.reconcileSelection(current: [9, 8], online: [1, 3]),
+            .fallbackAllOnline([1, 3])
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.reconcileSelection(current: [1, 3], online: [1, 3]),
+            .unchanged
+        )
+    }
+
+    /// tip 共享时新屏继承展开；无 tip / 兄弟未展则不继承。
+    func test_multiDisplay_inheritExpandedOnlyForSharedNotice() {
+        XCTAssertTrue(
+            IslandDisplayPolicy.shouldInheritExpandedOnNewOverlay(
+                hasNotice: true,
+                anySiblingExpanded: true
+            )
+        )
+        XCTAssertFalse(
+            IslandDisplayPolicy.shouldInheritExpandedOnNewOverlay(
+                hasNotice: true,
+                anySiblingExpanded: false
+            )
+        )
+        XCTAssertFalse(
+            IslandDisplayPolicy.shouldInheritExpandedOnNewOverlay(
+                hasNotice: false,
+                anySiblingExpanded: true
+            )
+        )
+    }
+
     /// 多屏：默认任何展开按屏独立；仅 tip（islandNotice / noticeSticky）共享。
     func test_multiDisplay_perDisplayExpandReasons() {
         // 按屏：悬停 / 媒体 / liveOpen（曾误共享导致外接跟着展）/ 货架 / 设置 / 终局。

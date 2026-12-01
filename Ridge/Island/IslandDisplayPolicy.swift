@@ -215,6 +215,59 @@ enum IslandDisplayPolicy {
         isCapsule && !hasNotice && !hasCompactResident
     }
 
+    /// 勾选变更必须同步 `applySelectedDisplays()`；禁止再挂 `$selectedDisplayIDs` Combine sink（会落后一拍乱套）。
+    static let displaySelectionAppliesSynchronously = true
+
+    /// `relayout` 是否还要对勾选做拔插 reconcile。勾选路径禁止，否则回写再挂窗连环建拆。
+    static func shouldReconcileSelectedDisplays(onRelayoutReason reason: String) -> Bool {
+        reason != "displaySelection"
+    }
+
+    /// 已有浮层是否因本次挂窗刷新 SwiftUI root。勾选且几何未变时跳过，减少闪一下。
+    static func shouldRefreshExistingOverlayRoot(
+        reason: String,
+        geometryChanged: Bool
+    ) -> Bool {
+        geometryChanged || reason != "displaySelection"
+    }
+
+    /// 两份勾选是否等价（只认集合，忽略顺序）——避免顺序抖动触发无意义挂窗。
+    static func selectionSetsEqual(
+        _ a: [CGDirectDisplayID],
+        _ b: [CGDirectDisplayID]
+    ) -> Bool {
+        Set(a) == Set(b)
+    }
+
+    /// tip 共享展开时，新加回的屏是否继承兄弟展开态。
+    static func shouldInheritExpandedOnNewOverlay(
+        hasNotice: Bool,
+        anySiblingExpanded: Bool
+    ) -> Bool {
+        hasNotice && anySiblingExpanded
+    }
+
+    /// 拔插 reconcile 纯判定：顺序不同不写回；全空则回退全选。
+    enum ReconcileSelectionResult: Equatable {
+        case unchanged
+        case replace([CGDirectDisplayID])
+        case fallbackAllOnline([CGDirectDisplayID])
+    }
+
+    static func reconcileSelection(
+        current: [CGDirectDisplayID],
+        online: [CGDirectDisplayID]
+    ) -> ReconcileSelectionResult {
+        let sanitized = sanitizedSelection(current, connected: online)
+        if sanitized.isEmpty, !online.isEmpty {
+            return .fallbackAllOnline(online)
+        }
+        if !selectionSetsEqual(sanitized, current) {
+            return .replace(sanitized)
+        }
+        return .unchanged
+    }
+
     private static func nsScreen(for displayID: CGDirectDisplayID) -> NSScreen? {
         NSScreen.screens.first { $0.displayID == displayID }
     }

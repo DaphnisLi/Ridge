@@ -199,19 +199,20 @@ final class IslandSettings: ObservableObject {
     /// 拔插屏后：丢掉已断开；若勾选被清空则回退全选，避免岛消失。
     func reconcileSelectedDisplaysWithOnline() {
         let online = IslandDisplayPolicy.onlineDisplayIDs()
-        let sanitized = IslandDisplayPolicy.sanitizedSelection(selectedDisplayIDs, connected: online)
-        // 用集合比较，避免仅顺序不同就写回触发连环挂窗。
-        if sanitized.isEmpty, !online.isEmpty {
-            selectedDisplayIDs = online
+        switch IslandDisplayPolicy.reconcileSelection(current: selectedDisplayIDs, online: online) {
+        case .unchanged:
+            break
+        case .fallbackAllOnline(let ids):
+            selectedDisplayIDs = ids
             AppLog.warn("Settings", "显示器选择已回退为全选", [
-                "count": online.count,
-                "ids": online.map { Int($0) }
+                "count": ids.count,
+                "ids": ids.map { Int($0) }
             ])
-        } else if Set(sanitized) != Set(selectedDisplayIDs) {
-            selectedDisplayIDs = sanitized
+        case .replace(let ids):
+            selectedDisplayIDs = ids
             AppLog.warn("Settings", "显示器选择已去掉断开屏", [
-                "count": sanitized.count,
-                "ids": sanitized.map { Int($0) }
+                "count": ids.count,
+                "ids": ids.map { Int($0) }
             ])
         }
     }
