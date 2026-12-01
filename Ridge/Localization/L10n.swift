@@ -104,7 +104,7 @@ enum L10n {
         static var displaysSubtitle: String {
             tr(
                 "settings.island.displays_subtitle",
-                "勾选才显示灵动岛，可多选，至少保留一块。有刘海贴合刘海，无刘海用胶囊；镜像时共用画面只显示一座"
+                "勾选显示，至少留一块。无刘海时自动展示胶囊态"
             )
         }
         static var displaysMainBadge: String {

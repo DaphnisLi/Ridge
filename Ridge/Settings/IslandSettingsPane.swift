@@ -112,8 +112,14 @@ struct IslandSettingsPane: View {
                 .foregroundStyle(SettingsChrome.onSurfaceVariant)
                 .fixedSize(horizontal: false, vertical: true)
 
-            // 与主题卡同款：横向长卡片 + 顶部示意条；默认全选，可多选调整。
-            HStack(alignment: .top, spacing: 10) {
+            // 与主题卡同款芯片；屏数变多时自适应换行，避免挤成一排。
+            LazyVGrid(
+                columns: [
+                    GridItem(.adaptive(minimum: 168), spacing: 10, alignment: .top)
+                ],
+                alignment: .leading,
+                spacing: 10
+            ) {
                 ForEach(connectedScreens) { screen in
                     IslandDisplayChip(
                         title: screen.name,
