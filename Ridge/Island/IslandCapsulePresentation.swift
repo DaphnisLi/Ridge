@@ -3,13 +3,15 @@ import Foundation
 
 /// 无硬件刘海屏幕上的胶囊态：顶留白、四角圆、合成收起热区。
 /// 刘海检测走系统 API（`safeAreaInsets` + `auxiliaryTop*Area`）；有刘海永远不启用。
+///
+/// **空闲藏条 / 是否胶囊**等判决转发 `LockedInvariants.Capsule`；禁止在此再抄分支。
 enum IslandCapsulePresentation {
     /// 胶囊顶边与屏幕顶的空隙（pt）。
-    static let topGap: CGFloat = 12
+    static let topGap = LockedInvariants.Capsule.topGap
     /// 合成收起热区宽（外接无真实刘海）。
-    static let syntheticNotchWidth: CGFloat = 200
+    static let syntheticNotchWidth = LockedInvariants.Capsule.syntheticNotchWidth
     /// 合成收起热区高（与常驻小岛同量级）。
-    static let syntheticNotchHeight: CGFloat = 36
+    static let syntheticNotchHeight = LockedInvariants.Capsule.syntheticNotchHeight
     /// 展开 / 普通 tip：内容相对胶囊壳的边距（上下左右同值）。
     /// 比刘海态 `contentBottom`（7）更大，避免贴圆弧显得挤、切角。
     static let expandedContentInset: CGFloat = 16
@@ -20,7 +22,7 @@ enum IslandCapsulePresentation {
     static let idleHoverOutsetY: CGFloat = 10
 
     static func isActive(hasHardwareNotch: Bool) -> Bool {
-        !hasHardwareNotch
+        LockedInvariants.Capsule.isActive(hasHardwareNotch: hasHardwareNotch)
     }
 
     /// 悬停 / 可点判定用的热区（胶囊略外扩；刘海原样）。
@@ -49,11 +51,13 @@ enum IslandCapsulePresentation {
         pointerOverIsland: Bool,
         settingsLivePreview: Bool
     ) -> Bool {
-        _ = hasNotice
-        _ = hasCompactResident
-        _ = pointerOverIsland
-        _ = settingsLivePreview
-        return isExpanded
+        LockedInvariants.Capsule.effectiveExpandedForIdleHide(
+            isExpanded: isExpanded,
+            hasNotice: hasNotice,
+            hasCompactResident: hasCompactResident,
+            pointerOverIsland: pointerOverIsland,
+            settingsLivePreview: settingsLivePreview
+        )
     }
 
     /// 胶囊收起且无 tip / 无媒体·下载·计时待命时：隐藏空黑胶囊。
@@ -64,9 +68,12 @@ enum IslandCapsulePresentation {
         hasNotice: Bool,
         hasCompactResident: Bool
     ) -> Bool {
-        guard isCapsule, !isExpanded else { return false }
-        if hasNotice || hasCompactResident { return false }
-        return true
+        LockedInvariants.Capsule.shouldHideIdleVisual(
+            isCapsule: isCapsule,
+            isExpanded: isExpanded,
+            hasNotice: hasNotice,
+            hasCompactResident: hasCompactResident
+        )
     }
 
     /// 无刘海屏上的合成几何：热区贴在顶留白下方、水平居中。

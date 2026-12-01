@@ -11,6 +11,7 @@ alwaysApply: true
 
 - **仅在用户明确要求时**才 commit；未要求不要主动提交
 - 不改 git config；不用 `--no-verify` / force push（除非用户明确要求）
+- **LockedInvariants**：pre-commit / recurring 会跑硬拦截；改锁定文件须同批 `LOCKED_AUTH.stamp`，禁止用 `--no-verify` 绕过（除非用户点名要求）
 - 不用 `-i` 交互 magit；commit 信息用 HEREDOC
 - **标题/正文中文**（conventional type 英文：`fix:` / `feat:` …），说清为什么
 - 不提交密钥、`.env`、credentials（本机密钥文件**不要删**，对话里标明未纳入即可）

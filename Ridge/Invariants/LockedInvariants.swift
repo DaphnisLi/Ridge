@@ -15,7 +15,7 @@ import Foundation
 /// **禁止**在调用方再抄一套同义分支，否则锁会失效。
 enum LockedInvariants {
     /// 文件身份；测试钉死，防止整文件被换皮却漏测。扩分区须 bump。
-    static let lockID = "ridge.locked-invariants.v2"
+    static let lockID = "ridge.locked-invariants.v3"
 
     // MARK: - island-hover-retention / media-compact / shelf-magnetic
 
@@ -596,5 +596,179 @@ enum LockedInvariants {
     enum Download {
         /// 点打开 / 访达后禁止悬停立刻掀面板。
         static let postOpenHoverSuppress: TimeInterval = 1.6
+    }
+
+    // MARK: - capsule-idle-empty-black / 多屏勾选（通用判决；调用方只转发）
+
+    /// 无刘海胶囊：空闲藏黑条、合成热区几何。实现须与 `IslandCapsulePresentation` 转发一致。
+    enum Capsule {
+        static let topGap: CGFloat = 12
+        static let syntheticNotchWidth: CGFloat = 200
+        static let syntheticNotchHeight: CGFloat = 36
+
+        /// 无硬件刘海 → 胶囊态（有刘海永远不启用）。
+        static func isActive(hasHardwareNotch: Bool) -> Bool {
+            !hasHardwareNotch
+        }
+
+        /// 空闲隐藏结算是否按展开：展开中一律视为展开，禁止用指针旗再藏回去。
+        static func effectiveExpandedForIdleHide(
+            isExpanded: Bool,
+            hasNotice: Bool,
+            hasCompactResident: Bool,
+            pointerOverIsland: Bool,
+            settingsLivePreview: Bool
+        ) -> Bool {
+            _ = hasNotice
+            _ = hasCompactResident
+            _ = pointerOverIsland
+            _ = settingsLivePreview
+            return isExpanded
+        }
+
+        /// 胶囊收起且无 tip / 无待命 → 藏空黑条；展开或有内容则不藏。
+        static func shouldHideIdleVisual(
+            isCapsule: Bool,
+            isExpanded: Bool,
+            hasNotice: Bool,
+            hasCompactResident: Bool
+        ) -> Bool {
+            guard isCapsule, !isExpanded else { return false }
+            if hasNotice || hasCompactResident { return false }
+            return true
+        }
+    }
+
+    /// 多屏挂岛 / 勾选 / 按屏展开。实现须与 `IslandDisplayPolicy` 转发一致。
+    enum MultiDisplay {
+        /// 勾选变更必须同步 `applySelectedDisplays()`；禁止 `$selectedDisplayIDs` Combine sink。
+        static let displaySelectionAppliesSynchronously = true
+        /// 至少保留一块屏挂岛。
+        static let minimumSelectedDisplayCount = 1
+
+        /// 各屏一起展开：仅瞬时 / 会议 tip。
+        static func isSharedAcrossDisplaysExpandReason(_ reason: String) -> Bool {
+            if reason.contains("islandNotice") { return true }
+            if reason.hasPrefix("noticeSticky") { return true }
+            if reason.hasPrefix("expandAlready:islandNotice") { return true }
+            if reason.hasPrefix("expandAlready:noticeSticky") { return true }
+            return false
+        }
+
+        /// 展开是否只针对指针所在屏（默认 true；仅 tip 为 false）。
+        static func isPerDisplayExpandReason(_ reason: String) -> Bool {
+            !isSharedAcrossDisplaysExpandReason(reason)
+        }
+
+        /// 已展开且指针不在该屏保展开区 → 应收（外接在上不得漏收）。
+        static func shouldCollapseExpandedOverlayMissingPointer(
+            isExpanded: Bool,
+            pointerInRetention: Bool,
+            keepsExpandedWithoutHover: Bool
+        ) -> Bool {
+            guard isExpanded, !keepsExpandedWithoutHover else { return false }
+            return !pointerInRetention
+        }
+
+        /// 它屏展开时禁止收起屏写共享 panelSize（否则媒体大面板被压碎）。
+        static func shouldWriteCompactSizeToSharedViewModel(
+            overlayIsExpanded: Bool,
+            anySharedExpanded: Bool
+        ) -> Bool {
+            !overlayIsExpanded && !anySharedExpanded
+        }
+
+        /// 新建胶囊：仅空闲才 initialHide；tip / 待命时禁止 alpha=0 起步。
+        static func shouldInitiallyHideCapsuleIdle(
+            isCapsule: Bool,
+            hasNotice: Bool,
+            hasCompactResident: Bool
+        ) -> Bool {
+            isCapsule && !hasNotice && !hasCompactResident
+        }
+
+        /// displaySelection 路径禁止 reconcile，避免回写连环建拆。
+        static func shouldReconcileSelectedDisplays(onRelayoutReason reason: String) -> Bool {
+            reason != "displaySelection"
+        }
+
+        /// 勾选且几何未变：跳过 refreshRoot。
+        static func shouldRefreshExistingOverlayRoot(
+            reason: String,
+            geometryChanged: Bool
+        ) -> Bool {
+            geometryChanged || reason != "displaySelection"
+        }
+
+        /// 勾选等价：只认集合，忽略顺序。
+        static func selectionSetsEqual(
+            _ a: [CGDirectDisplayID],
+            _ b: [CGDirectDisplayID]
+        ) -> Bool {
+            Set(a) == Set(b)
+        }
+
+        /// tip 共享展开时，新加回的屏继承兄弟展开态。
+        static func shouldInheritExpandedOnNewOverlay(
+            hasNotice: Bool,
+            anySiblingExpanded: Bool
+        ) -> Bool {
+            hasNotice && anySiblingExpanded
+        }
+
+        /// 规范化：去重、去掉已断开（保序）。
+        static func sanitizedSelection(
+            _ ids: [CGDirectDisplayID],
+            connected: [CGDirectDisplayID]
+        ) -> [CGDirectDisplayID] {
+            let connectedSet = Set(connected)
+            var seen = Set<CGDirectDisplayID>()
+            var out: [CGDirectDisplayID] = []
+            for id in ids {
+                guard connectedSet.contains(id), !seen.contains(id) else { continue }
+                seen.insert(id)
+                out.append(id)
+            }
+            return out
+        }
+
+        /// 切换勾选：可多选；取消最后一块无效。
+        static func selectionAfterToggle(
+            displayID: CGDirectDisplayID,
+            current: [CGDirectDisplayID],
+            connected: [CGDirectDisplayID]
+        ) -> [CGDirectDisplayID] {
+            var next = current
+            if let idx = next.firstIndex(of: displayID) {
+                guard next.count > minimumSelectedDisplayCount else {
+                    return sanitizedSelection(current, connected: connected)
+                }
+                next.remove(at: idx)
+            } else {
+                next.append(displayID)
+            }
+            return sanitizedSelection(next, connected: connected)
+        }
+
+        /// 拔插 reconcile：顺序不同不写回；全空回退全选。
+        enum ReconcileSelectionResult: Equatable {
+            case unchanged
+            case replace([CGDirectDisplayID])
+            case fallbackAllOnline([CGDirectDisplayID])
+        }
+
+        static func reconcileSelection(
+            current: [CGDirectDisplayID],
+            online: [CGDirectDisplayID]
+        ) -> ReconcileSelectionResult {
+            let sanitized = sanitizedSelection(current, connected: online)
+            if sanitized.isEmpty, !online.isEmpty {
+                return .fallbackAllOnline(online)
+            }
+            if !selectionSetsEqual(sanitized, current) {
+                return .replace(sanitized)
+            }
+            return .unchanged
+        }
     }
 }

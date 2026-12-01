@@ -1,0 +1,42 @@
+name: LockedInvariants guard
+
+on:
+  pull_request:
+    paths:
+      - "Ridge/Invariants/LockedInvariants.swift"
+      - "Ridge/Invariants/LOCKED_AUTH.stamp"
+      - "scripts/check-locked-invariants-guard.sh"
+  push:
+    branches: [master, main]
+    paths:
+      - "Ridge/Invariants/LockedInvariants.swift"
+      - "Ridge/Invariants/LOCKED_AUTH.stamp"
+      - "scripts/check-locked-invariants-guard.sh"
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install ripgrep
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
+      - name: Hard gate vs base
+        run: |
+          chmod +x scripts/check-locked-invariants-guard.sh
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            BASE="origin/${{ github.base_ref }}"
+            git fetch origin "${{ github.base_ref }}" --depth=0 || git fetch origin "${{ github.base_ref }}"
+            ./scripts/check-locked-invariants-guard.sh --against "$BASE"
+          else
+            # push：相对上一提交；若本推送未改锁定文件则脚本直接 OK
+            if git rev-parse HEAD~1 >/dev/null 2>&1; then
+              ./scripts/check-locked-invariants-guard.sh --against HEAD~1
+            else
+              ./scripts/check-locked-invariants-guard.sh
+            fi
+          fi

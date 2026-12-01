@@ -4,7 +4,7 @@ import XCTest
 /// 钉死 `LockedInvariants`：未授权改锁定文件时，数值漂移会红。
 final class LockedInvariantsTests: XCTestCase {
     func test_lockedInvariants_lockIDStable() {
-        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v2")
+        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v3")
     }
 
     func test_lockedInvariants_hoverRetentionFloorAndPads() {
@@ -253,6 +253,203 @@ final class LockedInvariantsTests: XCTestCase {
             IslandExpandedPanelPolicy.postDownloadOpenHoverSuppress,
             LockedInvariants.Download.postOpenHoverSuppress,
             accuracy: 0.01
+        )
+    }
+
+    // MARK: - Capsule / MultiDisplay（授权扩分区；Policy 必须只转发）
+
+    func test_lockedInvariants_capsuleIdleContracts() {
+        XCTAssertEqual(LockedInvariants.Capsule.topGap, 12, accuracy: 0.01)
+        XCTAssertEqual(LockedInvariants.Capsule.syntheticNotchWidth, 200, accuracy: 0.01)
+        XCTAssertEqual(LockedInvariants.Capsule.syntheticNotchHeight, 36, accuracy: 0.01)
+        XCTAssertTrue(LockedInvariants.Capsule.isActive(hasHardwareNotch: false))
+        XCTAssertFalse(LockedInvariants.Capsule.isActive(hasHardwareNotch: true))
+        XCTAssertTrue(
+            LockedInvariants.Capsule.shouldHideIdleVisual(
+                isCapsule: true,
+                isExpanded: false,
+                hasNotice: false,
+                hasCompactResident: false
+            )
+        )
+        XCTAssertFalse(
+            LockedInvariants.Capsule.shouldHideIdleVisual(
+                isCapsule: true,
+                isExpanded: true,
+                hasNotice: false,
+                hasCompactResident: false
+            )
+        )
+        XCTAssertFalse(
+            LockedInvariants.Capsule.shouldHideIdleVisual(
+                isCapsule: true,
+                isExpanded: false,
+                hasNotice: false,
+                hasCompactResident: true
+            )
+        )
+        XCTAssertTrue(
+            LockedInvariants.Capsule.effectiveExpandedForIdleHide(
+                isExpanded: true,
+                hasNotice: false,
+                hasCompactResident: false,
+                pointerOverIsland: false,
+                settingsLivePreview: false
+            )
+        )
+        // 转发一致。
+        XCTAssertEqual(
+            IslandCapsulePresentation.topGap,
+            LockedInvariants.Capsule.topGap,
+            accuracy: 0.01
+        )
+        XCTAssertEqual(
+            IslandCapsulePresentation.shouldHideIdleVisual(
+                isCapsule: true,
+                isExpanded: false,
+                hasNotice: false,
+                hasCompactResident: false
+            ),
+            LockedInvariants.Capsule.shouldHideIdleVisual(
+                isCapsule: true,
+                isExpanded: false,
+                hasNotice: false,
+                hasCompactResident: false
+            )
+        )
+    }
+
+    func test_lockedInvariants_multiDisplayContracts() {
+        XCTAssertTrue(LockedInvariants.MultiDisplay.displaySelectionAppliesSynchronously)
+        XCTAssertEqual(LockedInvariants.MultiDisplay.minimumSelectedDisplayCount, 1)
+
+        XCTAssertTrue(
+            LockedInvariants.MultiDisplay.isSharedAcrossDisplaysExpandReason("islandNotice")
+        )
+        XCTAssertTrue(
+            LockedInvariants.MultiDisplay.isSharedAcrossDisplaysExpandReason("noticeSticky:meeting")
+        )
+        XCTAssertFalse(
+            LockedInvariants.MultiDisplay.isSharedAcrossDisplaysExpandReason("liveOpen:builtin.media")
+        )
+        XCTAssertTrue(
+            LockedInvariants.MultiDisplay.isPerDisplayExpandReason("hover")
+        )
+        XCTAssertFalse(
+            LockedInvariants.MultiDisplay.isPerDisplayExpandReason("islandNotice")
+        )
+
+        XCTAssertTrue(
+            LockedInvariants.MultiDisplay.shouldCollapseExpandedOverlayMissingPointer(
+                isExpanded: true,
+                pointerInRetention: false,
+                keepsExpandedWithoutHover: false
+            )
+        )
+        XCTAssertFalse(
+            LockedInvariants.MultiDisplay.shouldWriteCompactSizeToSharedViewModel(
+                overlayIsExpanded: false,
+                anySharedExpanded: true
+            )
+        )
+        XCTAssertFalse(
+            LockedInvariants.MultiDisplay.shouldInitiallyHideCapsuleIdle(
+                isCapsule: true,
+                hasNotice: false,
+                hasCompactResident: true
+            )
+        )
+        XCTAssertFalse(
+            LockedInvariants.MultiDisplay.shouldReconcileSelectedDisplays(
+                onRelayoutReason: "displaySelection"
+            )
+        )
+        XCTAssertTrue(
+            LockedInvariants.MultiDisplay.shouldReconcileSelectedDisplays(
+                onRelayoutReason: "screenParams"
+            )
+        )
+        XCTAssertFalse(
+            LockedInvariants.MultiDisplay.shouldRefreshExistingOverlayRoot(
+                reason: "displaySelection",
+                geometryChanged: false
+            )
+        )
+        XCTAssertTrue(
+            LockedInvariants.MultiDisplay.selectionSetsEqual([1, 3], [3, 1])
+        )
+        XCTAssertTrue(
+            LockedInvariants.MultiDisplay.shouldInheritExpandedOnNewOverlay(
+                hasNotice: true,
+                anySiblingExpanded: true
+            )
+        )
+        XCTAssertEqual(
+            LockedInvariants.MultiDisplay.selectionAfterToggle(
+                displayID: 1,
+                current: [1],
+                connected: [1, 3]
+            ),
+            [1]
+        )
+        XCTAssertEqual(
+            LockedInvariants.MultiDisplay.reconcileSelection(current: [3, 1], online: [1, 3]),
+            .unchanged
+        )
+        XCTAssertEqual(
+            LockedInvariants.MultiDisplay.reconcileSelection(current: [9], online: [1, 3]),
+            .fallbackAllOnline([1, 3])
+        )
+    }
+
+    func test_lockedInvariants_policyForwardsMultiDisplay() {
+        XCTAssertEqual(
+            IslandDisplayPolicy.displaySelectionAppliesSynchronously,
+            LockedInvariants.MultiDisplay.displaySelectionAppliesSynchronously
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.isSharedAcrossDisplaysExpandReason("islandNotice"),
+            LockedInvariants.MultiDisplay.isSharedAcrossDisplaysExpandReason("islandNotice")
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.isPerDisplayExpandReason("liveOpen:builtin.media"),
+            LockedInvariants.MultiDisplay.isPerDisplayExpandReason("liveOpen:builtin.media")
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.shouldReconcileSelectedDisplays(onRelayoutReason: "displaySelection"),
+            LockedInvariants.MultiDisplay.shouldReconcileSelectedDisplays(
+                onRelayoutReason: "displaySelection"
+            )
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.shouldWriteCompactSizeToSharedViewModel(
+                overlayIsExpanded: false,
+                anySharedExpanded: true
+            ),
+            LockedInvariants.MultiDisplay.shouldWriteCompactSizeToSharedViewModel(
+                overlayIsExpanded: false,
+                anySharedExpanded: true
+            )
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.selectionAfterToggle(
+                displayID: 3,
+                current: [1, 3],
+                connected: [1, 3]
+            ),
+            LockedInvariants.MultiDisplay.selectionAfterToggle(
+                displayID: 3,
+                current: [1, 3],
+                connected: [1, 3]
+            )
+        )
+        XCTAssertEqual(
+            IslandDisplayPolicy.reconcileSelection(current: [1, 9], online: [1, 3]),
+            LockedInvariants.MultiDisplay.reconcileSelection(current: [1, 9], online: [1, 3])
+        )
+        XCTAssertEqual(
+            IslandCapsulePresentation.isActive(hasHardwareNotch: false),
+            LockedInvariants.Capsule.isActive(hasHardwareNotch: false)
         )
     }
 }

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# 提交前硬拦截：未同批更新 LOCKED_AUTH.stamp 则禁止提交 LockedInvariants 变更。
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+exec "$ROOT/scripts/check-locked-invariants-guard.sh"

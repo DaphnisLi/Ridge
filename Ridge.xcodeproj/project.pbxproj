@@ -224,6 +224,7 @@
 		D206341C8F877895151A8C55 /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5E5749E20E05BB84808D3ED8 /* CoreBluetooth.framework */; };
 		D3131253CE98D17A73798553 /* SoundDeviceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95BFECE714321CB884F2A555 /* SoundDeviceService.swift */; };
 		D563D2FFC57D226D6206CC82 /* HotKeyConflict.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3B8FFAAB032AC98A4B6B28 /* HotKeyConflict.swift */; };
+		D7B57FE147068657631C77C0 /* LOCKED_AUTH.stamp in Resources */ = {isa = PBXBuildFile; fileRef = 10C63BF463DABBE64850EF0B /* LOCKED_AUTH.stamp */; };
 		D83C0E7A4A203CD44A9F6052 /* NetworkLinkTipPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BD01905B9970891134F871A /* NetworkLinkTipPolicy.swift */; };
 		D8C8960AA34DD8FC30696AED /* FocusTimerIslandViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220E996D902FB3662CB9524B /* FocusTimerIslandViews.swift */; };
 		D977A2C2EEF06F3B273EDD72 /* NetworkLinkTipWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C39D419102205FD56979E8D5 /* NetworkLinkTipWidget.swift */; };
@@ -310,6 +311,7 @@
 		0DED1FE914E22C6B0AE949B4 /* IslandFocusPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandFocusPolicy.swift; sourceTree = "<group>"; };
 		0FCC45D78F6B0A15A446663A /* ProjectCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCatalog.swift; sourceTree = "<group>"; };
 		1073E52F82BA9EE649BA7890 /* IslandController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandController.swift; sourceTree = "<group>"; };
+		10C63BF463DABBE64850EF0B /* LOCKED_AUTH.stamp */ = {isa = PBXFileReference; path = LOCKED_AUTH.stamp; sourceTree = "<group>"; };
 		11948404DA855E5880642096 /* WidgetRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetRuntime.swift; sourceTree = "<group>"; };
 		11ACC1E6A8FDF457FF84CD5E /* BatteryDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryDeckView.swift; sourceTree = "<group>"; };
 		1742ACEEC5D563B0420C7326 /* LoginItemService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemService.swift; sourceTree = "<group>"; };
@@ -803,6 +805,7 @@
 		61898BEC1F16E58CEE3AC8FE /* Invariants */ = {
 			isa = PBXGroup;
 			children = (
+				10C63BF463DABBE64850EF0B /* LOCKED_AUTH.stamp */,
 				63052F884A08C05026B49EE9 /* LockedInvariants.swift */,
 			);
 			path = Invariants;
@@ -1204,6 +1207,7 @@
 			files = (
 				E683FAF97EBD4CB2E7C952AB /* Assets.xcassets in Resources */,
 				31BA601698C7254D9D844E7E /* InfoPlist.xcstrings in Resources */,
+				D7B57FE147068657631C77C0 /* LOCKED_AUTH.stamp in Resources */,
 				9B26C663744628D461A931A4 /* Legal in Resources */,
 				85CE7DB86C06246FCAFDC350 /* Localizable.xcstrings in Resources */,
 				0FE86EFE95B06DA31554FAD6 /* Onboarding in Resources */,

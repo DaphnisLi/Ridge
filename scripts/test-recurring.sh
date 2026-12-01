@@ -10,6 +10,10 @@ RESULT="${RIDGE_RECURRING_RESULT:-/tmp/ridge-recurring-tests.xcresult}"
 LOG="${RIDGE_RECURRING_LOG:-/tmp/ridge-recurring-tests.log}"
 rm -rf "$RESULT"
 
+# 硬拦截：改 LockedInvariants 必须同批 stamp；不过则整套 recurring 直接失败。
+chmod +x "$ROOT/scripts/check-locked-invariants-guard.sh"
+"$ROOT/scripts/check-locked-invariants-guard.sh"
+
 echo "==> Recurring regression tests (RidgeTests)"
 echo "    Manifest: RidgeTests/RecurringRegressionManifest.swift"
 echo "    Catalog:  docs/REGRESSION_CATALOG.md 「重复出现问题」"

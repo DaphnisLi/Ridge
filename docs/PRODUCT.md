@@ -514,6 +514,9 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-01 | `LockedInvariants` 硬拦截：改锁定文件须同批 `LOCKED_AUTH.stamp`；recurring / pre-commit / CI 校验 |
+| 2026-12-01 | `LockedInvariants` v3：`MultiDisplay` / `Capsule` 锁定多屏勾选与胶囊空闲判决；Policy 只转发，未授权禁改 |
+| 2026-12-01 | 多屏：每勾选屏挂岛、按屏独立展开（仅 tip 共享）、设置勾选即时建拆 |
 | 2026-12-01 | 外接无刘海屏胶囊态（四角圆、顶留白、居中扩散）；设置默认开；有刘海仍贴合 |
 | 2026-11-27 | `LockedInvariants` v2：Copied/Media/FocusTimer/Meeting/LayoutMatrix/Preview 等常翻车契约分区；未授权禁改 |
 | 2026-11-27 | 固定契约收拢 `LockedInvariants.swift`；未获用户授权 Agent 禁止改该文件 |

@@ -5,6 +5,8 @@ import Foundation
 /// 灵动岛可上屏的显示器选择：多选；默认全选在线物理屏。
 /// 枚举用 `CGGetOnlineDisplayList`：镜像时 `NSScreen.screens` 往往只剩 1 块，物理屏仍应全部列出。
 /// 有刘海 → 贴合刘海；无刘海 → 胶囊（系统 `safeAreaInsets` / `auxiliaryTop*Area` 判定）。
+///
+/// **判决类契约**一律转发 `LockedInvariants.MultiDisplay`；本类型只做屏枚举 / 挂窗解析等 I/O 与壳。
 enum IslandDisplayPolicy {
     /// 连接中的屏（稳定 id + 可读名）。
     struct ScreenInfo: Equatable, Identifiable {
@@ -18,6 +20,8 @@ enum IslandDisplayPolicy {
         /// 是否能单独挂 NSWindow（镜像从屏通常没有独立 `NSScreen`）。
         let canHostWindow: Bool
     }
+
+    typealias ReconcileSelectionResult = LockedInvariants.MultiDisplay.ReconcileSelectionResult
 
     static func connectedScreens() -> [ScreenInfo] {
         let onlineIDs = onlineDisplayIDs()
@@ -138,134 +142,109 @@ enum IslandDisplayPolicy {
         return result
     }
 
-    /// 规范化持久化列表：去重、去掉已断开。
+    // MARK: - LockedInvariants.MultiDisplay 转发（禁止在此再抄判决）
+
     static func sanitizedSelection(
         _ ids: [CGDirectDisplayID],
         connected: [CGDirectDisplayID]
     ) -> [CGDirectDisplayID] {
-        let connectedSet = Set(connected)
-        var seen = Set<CGDirectDisplayID>()
-        var out: [CGDirectDisplayID] = []
-        for id in ids {
-            guard connectedSet.contains(id), !seen.contains(id) else { continue }
-            seen.insert(id)
-            out.append(id)
-        }
-        return out
+        LockedInvariants.MultiDisplay.sanitizedSelection(ids, connected: connected)
     }
 
-    /// 切换勾选：可多选；取消时若会清空则保持原选（至少一块屏挂岛）。
     static func selectionAfterToggle(
         displayID: CGDirectDisplayID,
         current: [CGDirectDisplayID],
         connected: [CGDirectDisplayID]
     ) -> [CGDirectDisplayID] {
-        var next = current
-        if let idx = next.firstIndex(of: displayID) {
-            guard next.count > 1 else { return sanitizedSelection(current, connected: connected) }
-            next.remove(at: idx)
-        } else {
-            next.append(displayID)
-        }
-        return sanitizedSelection(next, connected: connected)
+        LockedInvariants.MultiDisplay.selectionAfterToggle(
+            displayID: displayID,
+            current: current,
+            connected: connected
+        )
     }
 
-    /// 各屏一起展开：仅瞬时 / 会议等 tip（`islandNotice` / `noticeSticky`）。
-    /// 其余一律按屏独立——悬停、媒体大面板、`liveOpen`、控制台、货架、设置预览、终局等。
-    /// 收起待命（音乐 / 下载 / 计时）内容本身跨屏共享，不依赖本判定。
     static func isSharedAcrossDisplaysExpandReason(_ reason: String) -> Bool {
-        if reason.contains("islandNotice") { return true }
-        if reason.hasPrefix("noticeSticky") { return true }
-        if reason.hasPrefix("expandAlready:islandNotice") { return true }
-        if reason.hasPrefix("expandAlready:noticeSticky") { return true }
-        return false
+        LockedInvariants.MultiDisplay.isSharedAcrossDisplaysExpandReason(reason)
     }
 
-    /// 展开是否只针对指针所在屏（默认 true；仅 tip 为 false）。
     static func isPerDisplayExpandReason(_ reason: String) -> Bool {
-        !isSharedAcrossDisplaysExpandReason(reason)
+        LockedInvariants.MultiDisplay.isPerDisplayExpandReason(reason)
     }
 
-    /// 悬停收起：已展开且指针不在该屏保展开区 → 应收（外接在内置上方时，焦点已切走也不得漏收）。
     static func shouldCollapseExpandedOverlayMissingPointer(
         isExpanded: Bool,
         pointerInRetention: Bool,
         keepsExpandedWithoutHover: Bool
     ) -> Bool {
-        guard isExpanded, !keepsExpandedWithoutHover else { return false }
-        return !pointerInRetention
+        LockedInvariants.MultiDisplay.shouldCollapseExpandedOverlayMissingPointer(
+            isExpanded: isExpanded,
+            pointerInRetention: pointerInRetention,
+            keepsExpandedWithoutHover: keepsExpandedWithoutHover
+        )
     }
 
-    /// 收起屏可否把待命尺寸写入共享 `viewModel.panelSize`。
-    /// 它屏展开时禁止写入——否则外接待命会把内置媒体展开高压回刘海，音乐大面板碎掉。
     static func shouldWriteCompactSizeToSharedViewModel(
         overlayIsExpanded: Bool,
         anySharedExpanded: Bool
     ) -> Bool {
-        !overlayIsExpanded && !anySharedExpanded
+        LockedInvariants.MultiDisplay.shouldWriteCompactSizeToSharedViewModel(
+            overlayIsExpanded: overlayIsExpanded,
+            anySharedExpanded: anySharedExpanded
+        )
     }
 
-    /// 新建胶囊浮层是否先藏空闲黑条。
-    /// 已有 tip / 待命内容时禁止初始 `alpha=0`，否则勾选加回外接屏会「岛失踪」一截。
     static func shouldInitiallyHideCapsuleIdle(
         isCapsule: Bool,
         hasNotice: Bool,
         hasCompactResident: Bool
     ) -> Bool {
-        isCapsule && !hasNotice && !hasCompactResident
+        LockedInvariants.MultiDisplay.shouldInitiallyHideCapsuleIdle(
+            isCapsule: isCapsule,
+            hasNotice: hasNotice,
+            hasCompactResident: hasCompactResident
+        )
     }
 
-    /// 勾选变更必须同步 `applySelectedDisplays()`；禁止再挂 `$selectedDisplayIDs` Combine sink（会落后一拍乱套）。
-    static let displaySelectionAppliesSynchronously = true
+    static var displaySelectionAppliesSynchronously: Bool {
+        LockedInvariants.MultiDisplay.displaySelectionAppliesSynchronously
+    }
 
-    /// `relayout` 是否还要对勾选做拔插 reconcile。勾选路径禁止，否则回写再挂窗连环建拆。
     static func shouldReconcileSelectedDisplays(onRelayoutReason reason: String) -> Bool {
-        reason != "displaySelection"
+        LockedInvariants.MultiDisplay.shouldReconcileSelectedDisplays(onRelayoutReason: reason)
     }
 
-    /// 已有浮层是否因本次挂窗刷新 SwiftUI root。勾选且几何未变时跳过，减少闪一下。
     static func shouldRefreshExistingOverlayRoot(
         reason: String,
         geometryChanged: Bool
     ) -> Bool {
-        geometryChanged || reason != "displaySelection"
+        LockedInvariants.MultiDisplay.shouldRefreshExistingOverlayRoot(
+            reason: reason,
+            geometryChanged: geometryChanged
+        )
     }
 
-    /// 两份勾选是否等价（只认集合，忽略顺序）——避免顺序抖动触发无意义挂窗。
     static func selectionSetsEqual(
         _ a: [CGDirectDisplayID],
         _ b: [CGDirectDisplayID]
     ) -> Bool {
-        Set(a) == Set(b)
+        LockedInvariants.MultiDisplay.selectionSetsEqual(a, b)
     }
 
-    /// tip 共享展开时，新加回的屏是否继承兄弟展开态。
     static func shouldInheritExpandedOnNewOverlay(
         hasNotice: Bool,
         anySiblingExpanded: Bool
     ) -> Bool {
-        hasNotice && anySiblingExpanded
-    }
-
-    /// 拔插 reconcile 纯判定：顺序不同不写回；全空则回退全选。
-    enum ReconcileSelectionResult: Equatable {
-        case unchanged
-        case replace([CGDirectDisplayID])
-        case fallbackAllOnline([CGDirectDisplayID])
+        LockedInvariants.MultiDisplay.shouldInheritExpandedOnNewOverlay(
+            hasNotice: hasNotice,
+            anySiblingExpanded: anySiblingExpanded
+        )
     }
 
     static func reconcileSelection(
         current: [CGDirectDisplayID],
         online: [CGDirectDisplayID]
     ) -> ReconcileSelectionResult {
-        let sanitized = sanitizedSelection(current, connected: online)
-        if sanitized.isEmpty, !online.isEmpty {
-            return .fallbackAllOnline(online)
-        }
-        if !selectionSetsEqual(sanitized, current) {
-            return .replace(sanitized)
-        }
-        return .unchanged
+        LockedInvariants.MultiDisplay.reconcileSelection(current: current, online: online)
     }
 
     private static func nsScreen(for displayID: CGDirectDisplayID) -> NSScreen? {

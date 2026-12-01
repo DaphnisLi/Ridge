@@ -18,7 +18,7 @@ alwaysApply: true
 
 锁的是**判定、门闩、令牌、状态机必须/禁止**；不锁整份 Controller / 整份 View 排版。
 
-分区示例（随 catalog 扩充）：`HoverRetention` · `Notice` · `Focus` · `Chrome` · `LayoutMatrix` · `Media` · `FocusTimer` · `Meeting` · `CopiedNotice` · `Download` · `Battery` · `Preview` · …
+分区示例（随 catalog 扩充）：`HoverRetention` · `Notice` · `Focus` · `Chrome` · `LayoutMatrix` · `Media` · `FocusTimer` · `Meeting` · `CopiedNotice` · `Download` · `Battery` · `Preview` · `MultiDisplay` · `Capsule` · …
 
 ## 绝对禁止（默认）
 
@@ -29,14 +29,39 @@ alwaysApply: true
 
 调用方只允许**转发**到 `LockedInvariants`。
 
+## 硬拦截（技术闸门）
+
+仅靠规则不够。改 `LockedInvariants.swift` **必须**同批更新：
+
+`Ridge/Invariants/LOCKED_AUTH.stamp`
+
+| 闸门 | 行为 |
+|---|---|
+| `scripts/check-locked-invariants-guard.sh` | 改 Locked 却未改 stamp / stamp 非法 → **exit 1** |
+| `scripts/test-recurring.sh` | 开头先跑 guard，不过则 recurring 整套失败 |
+| `.githooks/pre-commit` | 提交时跑 guard（`./scripts/install-git-hooks.sh` 启用） |
+| `.github/workflows/locked-invariants-guard.yml` | PR / push 改锁定文件时 CI 跑 guard |
+
+stamp 格式（首行固定）：
+
+```
+AUTHORIZED
+authorized-at: <ISO8601>
+reason: <本对话授权原因>
+lock-id: <与 LockedInvariants.lockID 完全一致>
+```
+
+**禁止**设置任何 bypass 环境变量；无用户授权不得写 stamp。
+
 ## 若必须改锁定文件
 
 1. **先停手**，向用户说明：要改的符号 / 要新增的组件分区、原因、用户可感影响  
 2. 明确问句，例如：  
    「需要改 / 扩写 `LockedInvariants.Media`（右翼禁开媒体），原因是…，是否授权修改锁定文件？」  
 3. **仅当本对话用户明确回复授权**（如「授权」「可以改 LockedInvariants」）后，才可编辑该文件  
-4. 改完：同步钉死 `test_lockedInvariants_*`（按分区）→ 跑 `./scripts/test-recurring.sh` → `dev-relaunch`  
-5. 更新 `docs/REGRESSION_CATALOG.md` / `docs/PRODUCT.md` 若行为对用户可感  
+4. **先写 / 更新 `LOCKED_AUTH.stamp`**（reason 写清授权事由，`lock-id` 对齐源码），再改 `LockedInvariants.swift`  
+5. 同步钉死 `test_lockedInvariants_*`（按分区）→ 跑 `./scripts/test-recurring.sh`（含硬拦截）→ `dev-relaunch`  
+6. 更新 `docs/REGRESSION_CATALOG.md` / `docs/PRODUCT.md` 若行为对用户可感  
 
 用户只说「修 hover / 修媒体 / 修 tip」**不等于**授权改锁定文件；未点名 `LockedInvariants` 或「锁定文件」则视为未授权。
 

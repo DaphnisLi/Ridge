@@ -36,7 +36,7 @@
 | `island-notice-layout-matrix` | 岛展示权重 / 左右组合漏测 | 2 | 音乐×专注、C 盖右翼专注、会议盖播放等组合易漏改 | 真值表 32 格 + 全 C 盖专注 + 翼宽 + 权重阶梯；`test_islandNoticeLayoutMatrix_*` |
 | `island-notice-behavior` | 免打扰 / 自动收 / 收岛策略漏测 | 2 | 点免打扰 tip 仍挂；改阈值 mute 不失效；悬停空岛 | `shouldDismissNow` 时钟注入 + Center FIFO + 专注待命；`test_islandNoticeBehavior_*` |
 | `ui-style-drift` | 修行为时顺手改样式 | ≥3 | 间距/字号/圆角/写死宽被「微调」；律动-时长距、胶囊宽、圆钮视觉径反复漂 | 令牌进 `*Metrics`/`UIStyleLock`；`test_uiStyleLock_*` 钉死数值 |
-| `capsule-idle-empty-black` | 无刘海空闲仍露出空黑胶囊 / 外接悬停不显 | ≥9 | 外接空黑；跨屏漏收；它屏压坏媒体；**勾选 Combine sink 落后一拍乱套** | 勾选同步 `applySelectedDisplays`；勿 `$selectedDisplayIDs` sink；`test_multiDisplay_*` |
+| `capsule-idle-empty-black` | 无刘海空闲仍露出空黑胶囊 / 外接悬停不显 | ≥9 | 外接空黑；跨屏漏收；它屏压坏媒体；**勾选 Combine sink 落后一拍乱套** | `LockedInvariants.MultiDisplay` / `Capsule`；**硬拦截** `LOCKED_AUTH.stamp` + guard 脚本；Policy 只转发；`test_lockedInvariants_*` / `test_multiDisplay_*` |
 
 ---
 
@@ -48,8 +48,8 @@
 - **occurrences:** 9+（…；**同日：显示器勾选连环 `displaySelection` 建拆；Combine `$selectedDisplayIDs` 回调落后一拍，sink ids 与 live selected 错位**）  
 - **症状:** …；**勾选显示器乱套 / 岛闪没**  
 - **根因倾向:** …；**勾选走 Combine sink 异步/排队，日志见「已更新 [1]」后却「重新挂窗 [1,3]」**  
-- **防护:** …；**勾选/恢复默认同步调用 `applySelectedDisplays()`，禁止再用 `$selectedDisplayIDs` sink 挂窗**；displaySelection 跳过 reconcile；新建胶囊在 tip/待命时勿 initialHide；勾选契约进 `IslandDisplayPolicy`  
-- **自动化:** `test_capsuleIdleEmptyBlack_*`；`test_multiDisplay_*`（含 sync apply / skip reconcile / reconcile 集合相等 / rapid toggle / inherit tip 展开 / initialHide） 
+- **防护:** …；**勾选/恢复默认同步调用 `applySelectedDisplays()`，禁止再用 `$selectedDisplayIDs` sink 挂窗**；判决进 `LockedInvariants.MultiDisplay` / `Capsule`，`IslandDisplayPolicy` / `IslandCapsulePresentation` 只转发  
+- **自动化:** `test_lockedInvariants_multiDisplay*` / `test_lockedInvariants_capsule*`；`test_capsuleIdleEmptyBlack_*`；`test_multiDisplay_*`
 - **日志锚点:** `胶囊展开揭显`；`本屏展开` / `本屏收起`；`胶囊空闲可视结算`；`浮层可见性更新`
 
 ### island-hover-retention — 岛悬停热区退化
