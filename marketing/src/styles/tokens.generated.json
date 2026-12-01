@@ -1,0 +1,39 @@
+{
+  "chrome": {
+    "contentHorizontal": 7,
+    "preparedWingWidth": 98,
+    "dualFlushLeftWingWidth": 120,
+    "dualFlushNotchUnderlap": 16,
+    "notchRightOrbDiameter": 32,
+    "notchRightOrbGap": 2
+  },
+  "capsule": {
+    "topGap": 4,
+    "dualWingCenterGap": 2
+  },
+  "motion": {
+    "expandResponseAt1x": 0.54,
+    "expandDamping": 0.94,
+    "morphResponseAt1x": 0.74,
+    "morphDamping": 0.98,
+    "contentFadeAt1x": 0.32
+  },
+  "media": {
+    "compactWidth": 380,
+    "contentWidth": 320,
+    "minContentHeight": 152,
+    "topInset": 4
+  },
+  "theme": {
+    "fill": "#000000",
+    "title": "rgba(255,255,255,0.9)",
+    "secondary": "rgba(255,255,255,0.4)",
+    "icon": "rgba(255,255,255,0.85)",
+    "accentFill": "rgba(255,255,255,0.92)",
+    "accentForeground": "rgba(0,0,0,0.85)"
+  },
+  "geometry": {
+    "notchWidth": 172,
+    "notchHeight": 32
+  }
+}
