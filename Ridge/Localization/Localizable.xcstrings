@@ -7553,7 +7553,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "浮在菜单栏下方（由「外接显示器使用胶囊态」开关控制）"
+            "value": "无硬件刘海时四周圆角并与顶部留白"
           }
         }
       }
@@ -7576,6 +7576,127 @@
           "stringUnit": {
             "state": "translated",
             "value": "无刘海屏幕四周圆角并与顶部留白；有刘海时仍贴合刘海"
+          }
+        }
+      }
+    },
+    "settings.island.displays_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示在哪些显示器"
+          }
+        }
+      }
+    },
+    "settings.island.displays_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勾选才显示灵动岛，可多选，至少保留一块。有刘海贴合刘海，无刘海用胶囊；镜像时共用画面只显示一座"
+          }
+        }
+      }
+    },
+    "settings.island.displays_automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
+    "settings.island.displays_automatic_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先刘海"
+          }
+        }
+      }
+    },
+    "settings.island.displays_main_badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主屏"
+          }
+        }
+      }
+    },
+    "settings.island.displays_notch_badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刘海"
+          }
+        }
+      }
+    },
+    "settings.island.displays_capsule_badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "胶囊"
+          }
+        }
+      }
+    },
+    "settings.island.displays_mirror_badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "镜像"
+          }
+        }
+      }
+    },
+    "settings.island.displays_builtin_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内置显示器"
+          }
+        }
+      }
+    },
+    "settings.island.displays_external_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外接显示器"
+          }
+        }
+      }
+    },
+    "settings.island.displays_in_use": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中"
           }
         }
       }

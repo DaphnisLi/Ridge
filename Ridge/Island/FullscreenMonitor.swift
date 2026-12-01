@@ -5,11 +5,14 @@ import Foundation
 /// 监测前台原生全屏，以及系统 Apps / Siri 启动台遮罩（不依赖辅助功能权限）。
 @MainActor
 final class FullscreenMonitor {
-    /// `fullscreen`：绿钮全屏 Space；`systemOverlay`：Apps / Siri 等系统遮罩（岛必须让路）。
-    var onChange: ((_ fullscreen: Bool, _ systemOverlay: Bool) -> Void)?
+    /// `fullscreenDisplayIDs`：前台 App 窗铺满的屏；`systemOverlay`：Apps / Siri 等（岛必须让路）。
+    var onChange: ((_ fullscreenDisplayIDs: Set<CGDirectDisplayID>, _ systemOverlay: Bool) -> Void)?
 
-    private(set) var isFullscreenActive = false
+    private(set) var fullscreenDisplayIDs: Set<CGDirectDisplayID> = []
     private(set) var isSystemOverlayActive = false
+    /// 兼容旧读法：任一块屏被铺满。
+    var isFullscreenActive: Bool { !fullscreenDisplayIDs.isEmpty }
+
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
     private var debounceWork: DispatchWorkItem?
@@ -87,43 +90,47 @@ final class FullscreenMonitor {
     }
 
     private func evaluate(reason: String) {
-        let fullscreen = Self.detectFrontmostFullscreen()
+        let covered = Self.detectFrontmostFullscreenDisplayIDs()
         let overlay = Self.detectSystemOverlay()
-        guard fullscreen != isFullscreenActive || overlay != isSystemOverlayActive else { return }
-        isFullscreenActive = fullscreen
+        guard covered != fullscreenDisplayIDs || overlay != isSystemOverlayActive else { return }
+        fullscreenDisplayIDs = covered
         isSystemOverlayActive = overlay
         let frontName = NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"
         let frontID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
         AppLog.warn("Overlay", "桌面遮罩状态变化", [
-            "fullscreen": fullscreen,
+            "fullscreen": !covered.isEmpty,
+            "displays": covered.map { Int($0) },
             "systemOverlay": overlay,
             "reason": reason,
             "app": frontName,
             "bundle": frontID
         ])
-        onChange?(fullscreen, overlay)
+        onChange?(covered, overlay)
     }
 
-    /// 前台 App 是否有窗口铺满某块屏（约等于绿钮原生全屏）。
-    private static func detectFrontmostFullscreen() -> Bool {
-        guard let front = NSWorkspace.shared.frontmostApplication else { return false }
+    /// 前台 App 铺满了哪些物理屏（窗矩形与 `CGDisplayBounds` 相交且几乎盖满）。
+    /// 禁止只比宽高：大窗在笔记本上会被误判成也盖住较小的外接屏。
+    private static func detectFrontmostFullscreenDisplayIDs() -> Set<CGDirectDisplayID> {
+        guard let front = NSWorkspace.shared.frontmostApplication else { return [] }
         let frontPID = front.processIdentifier
 
         if front.bundleIdentifier == Bundle.main.bundleIdentifier {
-            return false
+            return []
         }
 
         guard let infoList = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements],
             kCGNullWindowID
         ) as? [[String: Any]] else {
-            return false
+            return []
         }
 
-        for screen in NSScreen.screens {
-            let screenW = screen.frame.width
-            let screenH = screen.frame.height
-            guard screenW > 0, screenH > 0 else { continue }
+        var covered = Set<CGDirectDisplayID>()
+        let screens = NSScreen.screens
+        for screen in screens {
+            let displayID = screen.displayID
+            let displayBounds = CGDisplayBounds(displayID)
+            guard displayBounds.width > 0, displayBounds.height > 0 else { continue }
 
             for info in infoList {
                 guard let ownerPID = info[kCGWindowOwnerPID as String] as? pid_t,
@@ -140,24 +147,22 @@ final class FullscreenMonitor {
                 guard let boundsDict = info[kCGWindowBounds as String] as? [String: CGFloat]
                 else { continue }
 
-                let width = boundsDict["Width"] ?? 0
-                let height = boundsDict["Height"] ?? 0
-
-                let fillsWidth = width >= screenW - 4
-                let fillsHeight = height >= screenH - 4
-                if fillsWidth && fillsHeight {
-                    return true
-                }
-
-                let coversMost =
-                    width >= screenW * 0.98
-                    && height >= screenH * 0.96
-                if coversMost {
-                    return true
+                let winRect = CGRect(
+                    x: boundsDict["X"] ?? 0,
+                    y: boundsDict["Y"] ?? 0,
+                    width: boundsDict["Width"] ?? 0,
+                    height: boundsDict["Height"] ?? 0
+                )
+                if IslandFullscreenHidePolicy.windowCoversDisplay(
+                    windowBounds: winRect,
+                    displayBounds: displayBounds
+                ) {
+                    covered.insert(displayID)
+                    break
                 }
             }
         }
-        return false
+        return covered
     }
 
     /// Dock「App」启动台：经 Siri / Apps.launcher 铺大遮罩；Ridge 层级更高时会盖住导致「打不开」。
@@ -187,9 +192,9 @@ final class FullscreenMonitor {
         }
 
         for screen in NSScreen.screens {
-            let screenW = screen.frame.width
-            let screenH = screen.frame.height
-            guard screenW > 0, screenH > 0 else { continue }
+            let displayID = screen.displayID
+            let displayBounds = CGDisplayBounds(displayID)
+            guard displayBounds.width > 0, displayBounds.height > 0 else { continue }
 
             for info in infoList {
                 guard let ownerPID = info[kCGWindowOwnerPID as String] as? pid_t,
@@ -205,12 +210,18 @@ final class FullscreenMonitor {
 
                 guard let boundsDict = info[kCGWindowBounds as String] as? [String: CGFloat]
                 else { continue }
-                let width = boundsDict["Width"] ?? 0
-                let height = boundsDict["Height"] ?? 0
+                let winRect = CGRect(
+                    x: boundsDict["X"] ?? 0,
+                    y: boundsDict["Y"] ?? 0,
+                    width: boundsDict["Width"] ?? 0,
+                    height: boundsDict["Height"] ?? 0
+                )
+                let overlap = winRect.intersection(displayBounds)
+                guard !overlap.isNull else { continue }
                 // 启动台首帧接近全屏，随后可能收到中间态大面板。
                 let coversMost =
-                    width >= screenW * 0.55
-                    && height >= screenH * 0.55
+                    overlap.width >= displayBounds.width * 0.55
+                    && overlap.height >= displayBounds.height * 0.55
                 if coversMost {
                     return true
                 }

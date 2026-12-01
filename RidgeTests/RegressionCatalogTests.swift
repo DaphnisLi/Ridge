@@ -918,6 +918,23 @@ final class RegressionCatalogTests: XCTestCase {
         )
     }
 
+    func test_uiStyleLock_capsulePresentation() {
+        XCTAssertEqual(IslandCapsulePresentation.topGap, 12, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.expandedContentInset, 16, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.cornerRadiusFloor, 28, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.syntheticNotchHeight, 36, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.idleHoverOutsetX, 28, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.idleHoverOutsetY, 10, accuracy: 0.01)
+        XCTAssertGreaterThan(
+            IslandCapsulePresentation.expandedContentInset,
+            IslandChrome.contentBottom
+        )
+        XCTAssertGreaterThan(
+            IslandCapsulePresentation.cornerRadiusFloor,
+            CGFloat(IslandSettings.Defaults.bottomCornerRadius)
+        )
+    }
+
     // MARK: - island-chrome-double-padding
 
     func test_islandChromeDoublePadding_contentBottomMatchesHorizontal() {
@@ -925,6 +942,35 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(IslandChrome.contentBottom, IslandChrome.contentHorizontal)
         XCTAssertEqual(IslandChrome.horizontalInsetTotal, IslandChrome.contentHorizontal * 2)
         XCTAssertGreaterThan(IslandChrome.contentBottom, 0)
+    }
+
+    /// 展开 hugs：live VM 优先于 overlay 快照，避免媒体黑底卡在预备下限留下大块下边空。
+    func test_islandChromeDoublePadding_expandedBodySizePrefersLiveViewModel() {
+        let live = CGSize(width: 334, height: 128)
+        let staleFloor = MediaExpandedContentSize.panelSize()
+        XCTAssertGreaterThan(staleFloor.height, live.height)
+        let resolved = IslandPanelSizing.resolvedExpandedBodySize(
+            livePanelSize: live,
+            overlaySnapshot: staleFloor
+        )
+        XCTAssertEqual(resolved, live)
+        // 媒体展开底距必须等于通用 contentBottom（非胶囊大边距）。
+        XCTAssertEqual(MediaPreviewChrome.expandedBottom, IslandChrome.contentBottom)
+        XCTAssertEqual(
+            MediaExpandedContentSize.panelSize().height,
+            MediaExpandedContentSize.topInset
+                + MediaExpandedContentSize.minContentHeight
+                + IslandChrome.contentBottom,
+            accuracy: 0.5
+        )
+        // Preference 未到时才回退快照。
+        XCTAssertEqual(
+            IslandPanelSizing.resolvedExpandedBodySize(
+                livePanelSize: .zero,
+                overlaySnapshot: staleFloor
+            ),
+            staleFloor
+        )
     }
 
     func test_islandChromeDoublePadding_tokensAreFixed() {
@@ -2848,6 +2894,47 @@ final class RegressionCatalogTests: XCTestCase {
                 appFullscreen: false,
                 systemOverlay: false,
                 hideInFullscreenSetting: true
+            )
+        )
+    }
+
+    /// 多屏：只藏被铺满的那块；笔记本全屏不得带走外接岛。
+    func test_islandFullscreenHide_perDisplayOnlyCoveredScreen() {
+        XCTAssertTrue(
+            IslandFullscreenHidePolicy.shouldHideOverlay(
+                displayIsFullscreenCovered: true,
+                systemOverlay: false,
+                hideInFullscreenSetting: true
+            )
+        )
+        XCTAssertFalse(
+            IslandFullscreenHidePolicy.shouldHideOverlay(
+                displayIsFullscreenCovered: false,
+                systemOverlay: false,
+                hideInFullscreenSetting: true
+            )
+        )
+        XCTAssertTrue(
+            IslandFullscreenHidePolicy.shouldHideOverlay(
+                displayIsFullscreenCovered: false,
+                systemOverlay: true,
+                hideInFullscreenSetting: false
+            )
+        )
+        // 窗在笔记本上铺满：不得因「宽高够大」误判盖住另一块屏。
+        let laptop = CGRect(x: 0, y: 0, width: 1728, height: 1117)
+        let external = CGRect(x: 1728, y: 0, width: 1920, height: 1080)
+        let cursorOnLaptop = CGRect(x: 0, y: 0, width: 1728, height: 1117)
+        XCTAssertTrue(
+            IslandFullscreenHidePolicy.windowCoversDisplay(
+                windowBounds: cursorOnLaptop,
+                displayBounds: laptop
+            )
+        )
+        XCTAssertFalse(
+            IslandFullscreenHidePolicy.windowCoversDisplay(
+                windowBounds: cursorOnLaptop,
+                displayBounds: external
             )
         )
     }

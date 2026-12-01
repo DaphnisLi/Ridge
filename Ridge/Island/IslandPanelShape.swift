@@ -17,20 +17,25 @@ enum IslandBottomRadiusPolicy {
         min(max(0, preferred), panelHeight / 2, panelWidth / 2)
     }
 
-    /// 真岛应用半径：圆岛固定；控制台有下限；其余跟设置。
+    /// 真岛应用半径：圆岛固定；控制台有下限；胶囊有更圆润下限；其余跟设置。
     static func applied(
         settingsRadius: CGFloat,
         isNotchRightOrb: Bool,
         isControlDeckPage: Bool,
         panelWidth: CGFloat,
-        panelHeight: CGFloat
+        panelHeight: CGFloat,
+        isCapsulePresentation: Bool = false
     ) -> CGFloat {
         if isNotchRightOrb {
             return IslandChrome.notchRightOrbDiameter / 2
         }
-        let preferred = isControlDeckPage
-            ? max(settingsRadius, controlDeckFloor)
-            : settingsRadius
+        var preferred = settingsRadius
+        if isControlDeckPage {
+            preferred = max(preferred, controlDeckFloor)
+        }
+        if isCapsulePresentation {
+            preferred = max(preferred, IslandCapsulePresentation.cornerRadiusFloor)
+        }
         return clamped(preferred: preferred, panelWidth: panelWidth, panelHeight: panelHeight)
     }
 }
@@ -98,8 +103,8 @@ struct IslandPanelShape: Shape {
     }
 }
 
-/// 四角等弧度圆角矩形（瞬时提示 / 会议）：半径与原先面板下圆角同一套令牌。
-/// 用手动画弧，保证 AppKit `CAShapeLayer` 与 SwiftUI clip 一致，避免 continuous roundedRect 转 cgPath 丢上角。
+/// 四角圆角矩形（外接胶囊态）：用 **continuous** 曲率，避免圆形四分弧在切点发「切割感」。
+/// SwiftUI `Path` → `cgPath` 可供 AppKit `CAShapeLayer` 与 clip 共用。
 struct IslandCapsuleShape: Shape {
     var cornerRadius: CGFloat
 
@@ -112,48 +117,7 @@ struct IslandCapsuleShape: Shape {
         if r < 0.5 {
             return Path(rect)
         }
-
-        var path = Path()
-        // 顶边（左上弧终点 → 右上弧起点）
-        path.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
-        // 右上
-        path.addArc(
-            center: CGPoint(x: rect.maxX - r, y: rect.minY + r),
-            radius: r,
-            startAngle: .degrees(-90),
-            endAngle: .degrees(0),
-            clockwise: false
-        )
-        // 右下
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
-        path.addArc(
-            center: CGPoint(x: rect.maxX - r, y: rect.maxY - r),
-            radius: r,
-            startAngle: .degrees(0),
-            endAngle: .degrees(90),
-            clockwise: false
-        )
-        // 左下
-        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
-        path.addArc(
-            center: CGPoint(x: rect.minX + r, y: rect.maxY - r),
-            radius: r,
-            startAngle: .degrees(90),
-            endAngle: .degrees(180),
-            clockwise: false
-        )
-        // 左上
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
-        path.addArc(
-            center: CGPoint(x: rect.minX + r, y: rect.minY + r),
-            radius: r,
-            startAngle: .degrees(180),
-            endAngle: .degrees(270),
-            clockwise: false
-        )
-        path.closeSubpath()
-        return path
+        return Path(roundedRect: rect, cornerRadius: r, style: .continuous)
     }
 }
 

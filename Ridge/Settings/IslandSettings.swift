@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import CoreGraphics
 import Foundation
@@ -57,8 +58,6 @@ final class IslandSettings: ObservableObject {
         static let expandedWidth: Double = 400
         static let theme = IslandTheme.midnight
         static let displayStyle = IslandDisplayStyle.notch
-        /// 外接（无刘海）屏默认使用胶囊态。
-        static let capsuleOnExternalDisplay = true
     }
 
     /// 设置滑块范围（pt）；运行时还会按屏幕再钳制。
@@ -73,7 +72,9 @@ final class IslandSettings: ObservableObject {
         static let hapticIntensity = "island.hapticIntensity"
         static let hapticFeedbackLegacy = "island.hapticFeedback"
         static let displayStyle = "island.displayStyle"
-        static let capsuleOnExternalDisplay = "island.capsuleOnExternalDisplay"
+        static let selectedDisplayIDs = "island.selectedDisplayIDs"
+        /// 一次性：空选（旧「自动」）与首装默认改为全选在线屏。
+        static let displaySelectionAllDefault = "island.displaySelectionAllDefault.v1"
         static let bottomCornerRadius = "island.bottomCornerRadius"
         static let expandedWidth = "island.expandedWidth"
         static let theme = "island.theme"
@@ -133,14 +134,16 @@ final class IslandSettings: ObservableObject {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: Key.theme) }
     }
 
-    /// 展示形态：刘海 / 菜单栏下方胶囊（历史字段；外接胶囊改走 `capsuleOnExternalDisplay`）。
+    /// 展示形态：刘海 / 菜单栏下方胶囊（历史字段；形态现由各屏是否有硬件刘海决定）。
     @Published var displayStyle: IslandDisplayStyle {
         didSet { UserDefaults.standard.set(displayStyle.rawValue, forKey: Key.displayStyle) }
     }
 
-    /// 外接无刘海屏使用胶囊态（四周圆角、顶留白、居中扩散）；默认开启。有刘海时仍贴合刘海。
-    @Published var capsuleOnExternalDisplay: Bool {
-        didSet { UserDefaults.standard.set(capsuleOnExternalDisplay, forKey: Key.capsuleOnExternalDisplay) }
+    /// 灵动岛出现在哪些显示器；默认全选在线物理屏。可多选，每块选中屏各挂一座。
+    @Published var selectedDisplayIDs: [UInt32] {
+        didSet {
+            UserDefaults.standard.set(selectedDisplayIDs.map { Int($0) }, forKey: Key.selectedDisplayIDs)
+        }
     }
 
     /// 弹簧 response：默认约 0.16s（1.5×），旧默认约 0.35s。
@@ -159,8 +162,58 @@ final class IslandSettings: ObservableObject {
         expandedWidth = Defaults.expandedWidth
         theme = Defaults.theme
         displayStyle = Defaults.displayStyle
-        capsuleOnExternalDisplay = Defaults.capsuleOnExternalDisplay
-        AppLog.info("Settings", "已恢复默认设置")
+        selectedDisplayIDs = IslandDisplayPolicy.defaultSelectedDisplayIDs()
+        AppLog.info("Settings", "已恢复默认设置", [
+            "displayCount": selectedDisplayIDs.count
+        ])
+        // 恢复默认也要立刻按新勾选挂窗（不再依赖 Combine sink）。
+        IslandController.shared?.applySelectedDisplays()
+    }
+
+    func toggleDisplaySelection(_ displayID: CGDirectDisplayID) {
+        let connected = IslandDisplayPolicy.onlineDisplayIDs()
+        let before = selectedDisplayIDs
+        let next = IslandDisplayPolicy.selectionAfterToggle(
+            displayID: displayID,
+            current: before,
+            connected: connected
+        )
+        guard next != before else {
+            AppLog.warn("Settings", "岛显示器选择保持至少一块", [
+                "id": Int(displayID),
+                "count": before.count,
+                "ids": before.map { Int($0) }
+            ])
+            return
+        }
+        selectedDisplayIDs = next
+        AppLog.warn("Settings", "岛显示器选择已更新", [
+            "count": next.count,
+            "ids": next.map { Int($0) },
+            "toggled": Int(displayID)
+        ])
+        // 同步挂窗：勾选开岛、取消关岛；禁止走 Combine 异步回调（会落后一拍乱套）。
+        IslandController.shared?.applySelectedDisplays()
+    }
+
+    /// 拔插屏后：丢掉已断开；若勾选被清空则回退全选，避免岛消失。
+    func reconcileSelectedDisplaysWithOnline() {
+        let online = IslandDisplayPolicy.onlineDisplayIDs()
+        let sanitized = IslandDisplayPolicy.sanitizedSelection(selectedDisplayIDs, connected: online)
+        // 用集合比较，避免仅顺序不同就写回触发连环挂窗。
+        if sanitized.isEmpty, !online.isEmpty {
+            selectedDisplayIDs = online
+            AppLog.warn("Settings", "显示器选择已回退为全选", [
+                "count": online.count,
+                "ids": online.map { Int($0) }
+            ])
+        } else if Set(sanitized) != Set(selectedDisplayIDs) {
+            selectedDisplayIDs = sanitized
+            AppLog.warn("Settings", "显示器选择已去掉断开屏", [
+                "count": sanitized.count,
+                "ids": sanitized.map { Int($0) }
+            ])
+        }
     }
 
     private init() {
@@ -195,8 +248,11 @@ final class IslandSettings: ObservableObject {
         if defaults.object(forKey: Key.displayStyle) == nil {
             defaults.set(Defaults.displayStyle.rawValue, forKey: Key.displayStyle)
         }
-        if defaults.object(forKey: Key.capsuleOnExternalDisplay) == nil {
-            defaults.set(Defaults.capsuleOnExternalDisplay, forKey: Key.capsuleOnExternalDisplay)
+        // 旧「外接胶囊」开关已废弃：无刘海屏一律胶囊。
+        defaults.removeObject(forKey: "island.capsuleOnExternalDisplay")
+        if defaults.object(forKey: Key.selectedDisplayIDs) == nil {
+            let all = IslandDisplayPolicy.defaultSelectedDisplayIDs()
+            defaults.set(all.map { Int($0) }, forKey: Key.selectedDisplayIDs)
         }
         // 旧版「截屏可见」开关已废弃：岛窗口固定可被截屏/录屏捕获。
         defaults.removeObject(forKey: "island.showInScreenRecordings")
@@ -284,8 +340,24 @@ final class IslandSettings: ObservableObject {
         theme = IslandTheme(rawValue: themeRaw) ?? Defaults.theme
         let styleRaw = defaults.string(forKey: Key.displayStyle) ?? Defaults.displayStyle.rawValue
         displayStyle = IslandDisplayStyle(rawValue: styleRaw) ?? Defaults.displayStyle
-        capsuleOnExternalDisplay = defaults.object(forKey: Key.capsuleOnExternalDisplay) as? Bool
-            ?? Defaults.capsuleOnExternalDisplay
+        if let rawIDs = defaults.array(forKey: Key.selectedDisplayIDs) as? [Int] {
+            selectedDisplayIDs = rawIDs.map { UInt32(truncatingIfNeeded: $0) }
+        } else if let rawIDs = defaults.array(forKey: Key.selectedDisplayIDs) as? [UInt32] {
+            selectedDisplayIDs = rawIDs
+        } else {
+            selectedDisplayIDs = IslandDisplayPolicy.defaultSelectedDisplayIDs()
+        }
+        // 旧空选 =「自动」：一次性改为全选在线屏。
+        if defaults.object(forKey: Key.displaySelectionAllDefault) == nil {
+            if selectedDisplayIDs.isEmpty {
+                selectedDisplayIDs = IslandDisplayPolicy.defaultSelectedDisplayIDs()
+                AppLog.info("Settings", "显示器选择已从自动迁移为全选", [
+                    "count": selectedDisplayIDs.count
+                ])
+            }
+            defaults.set(true, forKey: Key.displaySelectionAllDefault)
+        }
+        reconcileSelectedDisplaysWithOnline()
 
         if migratedSpeed {
             AppLog.info("Settings", "动画速度已迁移为更干脆的默认", [
@@ -301,7 +373,7 @@ final class IslandSettings: ObservableObject {
             "theme": theme.rawValue,
             "heightScale": Self.fixedExpandedHeightScale,
             "style": displayStyle.rawValue,
-            "capsuleExternal": capsuleOnExternalDisplay
+            "displayCount": selectedDisplayIDs.count
         ])
     }
 }

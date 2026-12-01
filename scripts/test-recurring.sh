@@ -36,6 +36,7 @@ xcodebuild test \
   -only-testing:RidgeTests/IslandNoticeLayoutMatrixTests \
   -only-testing:RidgeTests/IslandNoticeBehaviorTests \
   -only-testing:RidgeTests/LockedInvariantsTests \
+  -only-testing:RidgeTests/IslandDisplayPolicyTests \
   >"$LOG" 2>&1 &
 XCODE_PID=$!
 set -e

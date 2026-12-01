@@ -276,10 +276,15 @@ final class IslandNoticeWidget: IslandWidget {
             task.cancel()
         }
         dismissTasks.removeAll()
-        context.withdrawDisplay()
         // 通知是程序主动 expand 的；指针不在岛上时悬停轮询不会 scheduleCollapse
         //（over 与 isPointerOverIsland 同为 false），必须显式收岛，否则会闪一下空态/其它页。
         let hovering = IslandController.shared?.isHoveringIsland == true
+        // 非悬停：先收岛再撤页，避免 pageIDs / transient 回调时仍 expanded 露出空黑胶囊。
+        if !hovering {
+            IslandController.shared?.collapse(reason: "islandNoticeEnd")
+            AppLog.warn("IslandNotice", "通知结束先收岛再撤页", ["hovering": false])
+        }
+        context.withdrawDisplay()
         // allowsHoverExpand 在「仍是瞬时通知页 / current 未清」时也会 true；
         // 若照单保展开，免打扰后悬停会留下空双翼岛。仅通知真正撤干净且仍有面板/实况才保。
         let noticeGone = IslandNoticeEndCollapsePolicy.isNoticeFullyGone(
@@ -292,8 +297,10 @@ final class IslandNoticeWidget: IslandWidget {
             allowsHoverExpand: WidgetRuntime.shared.allowsHoverExpand
         )
         if !keepExpanded {
-            IslandController.shared?.collapse(reason: "islandNoticeEnd")
-            AppLog.info("IslandNotice", "通知结束已收起灵动岛", [
+            if hovering {
+                IslandController.shared?.collapse(reason: "islandNoticeEnd")
+            }
+            AppLog.warn("IslandNotice", "通知结束已收起灵动岛", [
                 "hovering": hovering,
                 "noticeGone": noticeGone,
                 "allowHover": WidgetRuntime.shared.allowsHoverExpand,

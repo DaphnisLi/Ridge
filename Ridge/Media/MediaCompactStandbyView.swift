@@ -17,6 +17,7 @@ struct MediaCompactStandbyView: View {
     var previewNotchWidth: CGFloat = 110
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     /// 满岛待命原色 #32D74B；半块 flush 另用 `flushEqGreen`。
     private let eqGreen = Color(red: 0.196, green: 0.843, blue: 0.294)
@@ -33,8 +34,10 @@ struct MediaCompactStandbyView: View {
     var body: some View {
         if flushSide != nil {
             wingLeadContent(bare: bareWingContent)
+        } else if usesCapsulePresentation {
+            capsuleStandbyBody
         } else {
-            fullStandbyBody
+            notchStandbyBody
         }
     }
 
@@ -72,10 +75,58 @@ struct MediaCompactStandbyView: View {
         )
     }
 
-    private var fullStandbyBody: some View {
+    /// 外接胶囊：无硬件刘海，左右连续排布并垂直居中，勿再留中空。
+    /// 不用 GeometryReader：父级 `fixedSize` 下 GR 易得到 0 宽，表现为播着歌却一片空白。
+    private var capsuleStandbyBody: some View {
+        let trailingCluster = 12 + equalizerElapsedSpacing + 48
+        let horizontalPad: CGFloat = 10
+        let total = max(NotchGeometry.mediaCompactWidth - horizontalPad * 2, 1)
+        let titleBudget = max(
+            0,
+            total - artworkSide - leftClusterSpacing - trailingCluster - 8
+        )
+
+        return HStack(spacing: 0) {
+            HStack(spacing: leftClusterSpacing) {
+                artworkThumb
+                IslandCompactTitleMarquee(
+                    text: title.isEmpty ? L10n.Media.widgetName : title,
+                    animated: animatedEqualizer,
+                    visibleWidth: titleBudget,
+                    fontSize: MediaCompactStandbyMetrics.titleFontSize,
+                    fontWeight: .semibold,
+                    logTag: "Media"
+                )
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: equalizerElapsedSpacing) {
+                MediaCompactEqualizerBars(
+                    isPlaying: isPlaying,
+                    tint: eqGreen,
+                    animated: animatedEqualizer
+                )
+                Text(elapsedText)
+                    .font(.system(size: MediaCompactStandbyMetrics.elapsedFontSize, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .onAppear {
+            AppLog.debug("Media", "胶囊收起态连续布局", [
+                "total": Int(total),
+                "titleBudget": Int(titleBudget)
+            ])
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title)，\(elapsedText)")
+    }
+
+    /// 刘海屏：中段留给硬件，左右翼等宽；歌名只在左翼可见区内轮播。
+    private var notchStandbyBody: some View {
         GeometryReader { geo in
             let total = max(geo.size.width, 1)
-            // 中段留给刘海，左右翼等宽；歌名只在左翼可见区内轮播。
             let notch = min(max(notchWidth, 1), total * 0.72)
             let wing = max(0, (total - notch) / 2)
             let titleBudget = max(0, wing - artworkSide - leftClusterSpacing)

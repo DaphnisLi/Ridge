@@ -288,15 +288,14 @@ enum NotchGeometryResolver {
         }
     }
 
-    /// 优先真刘海；否则在「外接胶囊」开关开启时用无刘海屏合成几何。
-    static func preferred(capsuleOnExternal: Bool = true) -> (NSScreen, NotchGeometry)? {
+    /// 优先真刘海；否则用无刘海屏合成胶囊几何。
+    static func preferred() -> (NSScreen, NotchGeometry)? {
         if let main = NSScreen.main, let geometry = resolve(screen: main) {
             return (main, geometry)
         }
         if let notched = notchScreens().first {
             return notched
         }
-        guard capsuleOnExternal else { return nil }
         if let main = NSScreen.main {
             let geometry = IslandCapsulePresentation.makeGeometry(
                 screenID: main.displayID,
@@ -312,6 +311,11 @@ enum NotchGeometryResolver {
             return (screen, geometry)
         }
         return nil
+    }
+
+    /// 系统公开 API：顶安全区 + 左右 accessory 区间，用于判定硬件刘海。
+    static func hasHardwareNotch(screen: NSScreen) -> Bool {
+        resolve(screen: screen) != nil
     }
 }
 

@@ -181,6 +181,23 @@ enum MediaCompactPresence {
         }
     }
 
+    /// 收起态：正在播放即可悬停/点按展开（不卡在 slots 布局竞态）。
+    /// 展开态停在其它页时仍要求画面上正露媒体翼，避免抢专注选时。
+    @MainActor
+    static var canOpenExpandedFromPointer: Bool {
+        guard isActive, IslandNoticeCenter.shared.current == nil else { return false }
+        if MediaFocusPickingGate.shouldBlockMediaExpand(
+            focusPhase: FocusTimerSession.shared.phase,
+            activePageID: WidgetRuntime.shared.activeID
+        ) {
+            return false
+        }
+        if IslandController.shared?.viewModel.isExpanded == true {
+            return isVisiblyShowingCompact
+        }
+        return true
+    }
+
     /// 准入大面板并展开（悬停小岛 / 点按 / 按住刘海）。
     /// - Returns: 已处理（开了媒体或已在媒体页）；调用方勿再裸 `expand` 以免落到空态。
     @discardableResult
@@ -196,10 +213,12 @@ enum MediaCompactPresence {
             ])
             return false
         }
-        guard isVisiblyShowingCompact else {
-            AppLog.debug("Media", "展开大面板跳过：当前不是播放小岛", [
+        guard canOpenExpandedFromPointer else {
+            AppLog.debug("Media", "展开大面板跳过：当前不可从指针打开", [
                 "reason": reason,
                 "active": isActive,
+                "visibleCompact": isVisiblyShowingCompact,
+                "expanded": IslandController.shared?.viewModel.isExpanded ?? false,
                 "notice": IslandNoticeCenter.shared.current?.id ?? ""
             ])
             return false

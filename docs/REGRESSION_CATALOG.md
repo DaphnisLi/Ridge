@@ -21,7 +21,7 @@
 |---|---|---|---|---|
 | `island-hover-retention` | 岛悬停热区退化 | ≥11 | 展开后热区缩成刘海/短 tip；下移/拖一半就收；**选时 447×73+stable0 不抬 floor**；**tip 压矮后悬停不恢复**；选时更宽右侧出热区 | `LockedInvariants` v2（Hover+组件分区；未授权禁改）；`test_lockedInvariants_*` |
 | `media-compact-not-resident` | 播放大面板不得常驻 / 右计时翼 morph 误收 | ≥9 | 有曲目即大面板；双翼右翼误开媒体；**未出岛 morph 已收**；**点时长无效**；**离岛 morph 不恢复数字** | 右翼禁开媒体；Controller 钉 morph；离岛清 hover；整翼热区；`test_mediaCompactNotResident_*` |
-| `island-chrome-double-padding` | 岛边距叠两层 | ≥6 | 内容根再加 padding / tip 误用大底距；**外设翼 tip 叠 bare / 右翼欠宽居中**；**新 tip 翼宽 ≠ preparedWingWidth** | `IslandChrome.insets`；`test_islandChromeDoublePadding_*`（含 wingTipCardsMatchPrepared） |
+| `island-chrome-double-padding` | 岛边距叠两层 | ≥7 | 内容根再加 padding / tip 误用大底距；外设翼叠距；**媒体展开黑底死盯 overlay 快照留下大块下边空** | `IslandChrome.insets`；展开 hugs live VM；`test_islandChromeDoublePadding_*` |
 | `settings-preview-live-data` | 设置预览用真数据 | ≥2 | 库卡/详情拉实时源；空数据/网络抖时预览难看 | `test_settingsPreviewLiveData_*`：媒体/会议/电量假样张非空 + 股票固定两卡 |
 | `shelf-copied-notice-miss` | 复制成功提示看不见 / 闪一下就没 / 触控板连震 / 音乐时整岛黑 | ≥10 | 取色/框选后看不见；关货架不上岛；hoverEnd 秒收；设置页连震；**播放中复制 DualNotchWingRow+GeoReader 空黑**；**库 sticky 误跳过投递** | 显式双翼宽高；`Surface.dualFlush` 零 inset；sticky 仍投递 copy；同指纹去抖；`test_shelfCopiedNoticeMiss_*` / dualSlots |
 | `tip-outline-panel` | tip 上角圆/直角反复改 | ≥2 | 会议等 tip 上角与贴顶直角期望不一致 | 真岛/预览一律 `.panel`；`test_islandOutline_panelKeepsSquareTopCorners` |
@@ -36,10 +36,21 @@
 | `island-notice-layout-matrix` | 岛展示权重 / 左右组合漏测 | 2 | 音乐×专注、C 盖右翼专注、会议盖播放等组合易漏改 | 真值表 32 格 + 全 C 盖专注 + 翼宽 + 权重阶梯；`test_islandNoticeLayoutMatrix_*` |
 | `island-notice-behavior` | 免打扰 / 自动收 / 收岛策略漏测 | 2 | 点免打扰 tip 仍挂；改阈值 mute 不失效；悬停空岛 | `shouldDismissNow` 时钟注入 + Center FIFO + 专注待命；`test_islandNoticeBehavior_*` |
 | `ui-style-drift` | 修行为时顺手改样式 | ≥3 | 间距/字号/圆角/写死宽被「微调」；律动-时长距、胶囊宽、圆钮视觉径反复漂 | 令牌进 `*Metrics`/`UIStyleLock`；`test_uiStyleLock_*` 钉死数值 |
+| `capsule-idle-empty-black` | 无刘海空闲仍露出空黑胶囊 / 外接悬停不显 | ≥9 | 外接空黑；跨屏漏收；它屏压坏媒体；**勾选 Combine sink 落后一拍乱套** | 勾选同步 `applySelectedDisplays`；勿 `$selectedDisplayIDs` sink；`test_multiDisplay_*` |
 
 ---
 
 ## 已记录问题（全量）
+
+### capsule-idle-empty-black — 无刘海空闲仍露出空黑胶囊 / 外接悬停不显
+
+- **recurring:** true  
+- **occurrences:** 9+（…；**同日：显示器勾选连环 `displaySelection` 建拆；Combine `$selectedDisplayIDs` 回调落后一拍，sink ids 与 live selected 错位**）  
+- **症状:** …；**勾选显示器乱套 / 岛闪没**  
+- **根因倾向:** …；**勾选走 Combine sink 异步/排队，日志见「已更新 [1]」后却「重新挂窗 [1,3]」**  
+- **防护:** …；**勾选/恢复默认同步调用 `applySelectedDisplays()`，禁止再用 `$selectedDisplayIDs` sink 挂窗**；displaySelection 跳过 reconcile；新建胶囊在 tip/待命时勿 initialHide  
+- **自动化:** `test_capsuleIdleEmptyBlack_*`；`test_multiDisplay_*`  
+- **日志锚点:** `胶囊展开揭显`；`本屏展开` / `本屏收起`；`胶囊空闲可视结算`；`浮层可见性更新`
 
 ### island-hover-retention — 岛悬停热区退化
 
@@ -55,11 +66,11 @@
 ### island-chrome-double-padding — 岛边距叠两层
 
 - **recurring:** true  
-- **occurrences:** 6+（通知卡 / 多 widget 反复翻车；2026-11-10 会前提示 tip 根上再叠 nudge；**2026-11-23 外设满岛 tip 卡内再叠 bareContentLeading**；**同日右翼 fixedSize 欠宽，HStack+.frame 居中，左右外缘空一大截**；**同日网络 tip 翼宽硬编码 104 ≠ 壳层预备 98**）  
-- **症状:** 下边距过大，左右离岛边过宽，或 tip 误用展开页大底距  
-- **根因倾向:** 根视图 `.padding(.vertical/.horizontal)` / HTML `px/py` / 翼 tip `nudgeInward` / **满岛翼卡再叠 `bareContentLeading`** 叠 `IslandChrome`；**右翼不占满 `wingWidth` 导致整条居中**；**内容翼宽与 `preparedWingWidth` 不一致**；或未标 `usesNotchWingChrome` 退回 `contentBottom`  
-- **防护:** 左右/底只走 `IslandChrome.insets(for:)`；widget/通知卡根视图只排内容；满岛 tip `liveWingWidth == preparedWingWidth`（或外设 `preparedPeripheralWingWidth`）；左右翼各 `frame(width: wingWidth)`；`bareContentLeading` 仅 dualFlush bare  
-- **自动化:** `RegressionCatalogTests.test_islandChromeDoublePadding_*`（令牌 + surface inset + `peripheralWingTipOuterInsetIsChromeOnly` + `wingTipCardsMatchPreparedWingWidth`）
+- **occurrences:** 7+（通知卡 / 多 widget 反复翻车；2026-11-10 会前提示 tip 根上再叠 nudge；**2026-11-23 外设满岛 tip 卡内再叠 bareContentLeading**；**同日右翼 fixedSize 欠宽，HStack+.frame 居中，左右外缘空一大截**；**同日网络 tip 翼宽硬编码 104 ≠ 壳层预备 98**；**2026-12-01 多屏后媒体展开黑底死盯 overlay 快照，Preference 已缩高仍留下大块下边空**）  
+- **症状:** 下边距过大，左右离岛边过宽，或 tip 误用展开页大底距；**媒体展开控件下大块空黑**  
+- **根因倾向:** 根视图 `.padding(.vertical/.horizontal)` / HTML `px/py` / 翼 tip `nudgeInward` / **满岛翼卡再叠 `bareContentLeading`** 叠 `IslandChrome`；**右翼不占满 `wingWidth` 导致整条居中**；**内容翼宽与 `preparedWingWidth` 不一致**；或未标 `usesNotchWingChrome` 退回 `contentBottom`；**展开 `bodySize` 优先 `overlayPanelSize` 快照而非 live `viewModel.panelSize`**  
+- **防护:** 左右/底只走 `IslandChrome.insets(for:)`；媒体底=`contentBottom`；展开 hugs 跟 Preference/VM；widget/通知卡根视图只排内容；满岛 tip `liveWingWidth == preparedWingWidth`；`bareContentLeading` 仅 dualFlush bare  
+- **自动化:** `RegressionCatalogTests.test_islandChromeDoublePadding_*`（令牌 + surface inset + `peripheralWingTipOuterInsetIsChromeOnly` + `wingTipCardsMatchPreparedWingWidth` + `expandedBodySizePrefersLiveViewModel`）
 
 ### settings-preview-live-data — 设置预览用真数据
 
@@ -550,6 +561,16 @@
 - **防护:** `IslandFullscreenHidePolicy`：`systemOverlay` **一律**隐藏并 `orderOut`；普通绿钮全屏仍跟设置；启动台 activate 立即重算；窗主 PID 须落在 Apps/Siri/Launchpad bundle  
 - **相关代码:** `FullscreenMonitor` / `IslandFullscreenHidePolicy` / `IslandController.applyFullscreen`  
 - **自动化:** 不强制（occurrences=1）；`test_islandFullscreenHide_systemOverlayAlwaysHides`
+
+### multi-display-fullscreen-hides-all — 一屏全屏两屏岛全没
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-01：外接 iPhone 镜像 + 笔记本 Cursor；指针移到外接后两屏岛都没）  
+- **症状:** 鼠标焦点到外接屏后，外接与内置灵动岛一起消失；外接岛无法使用  
+- **根因倾向:** `detectFrontmostFullscreen` 只比窗宽高与各屏尺寸，大窗误匹配多屏；`isHiddenForFullscreen` 全局 `orderOut` 所有浮层；悬停命中按主屏优先  
+- **防护:** 按 `CGDisplayBounds` 相交判定每屏是否被盖满；`hidesForFullscreen` 按浮层独立；系统遮罩仍全局藏；命中优先指针所在屏  
+- **相关代码:** `FullscreenMonitor` / `IslandFullscreenHidePolicy.windowCoversDisplay` / `IslandOverlaySession.hidesForFullscreen`  
+- **自动化:** `test_islandFullscreenHide_perDisplayOnlyCoveredScreen`（occurrences=1 不强制 recurring）
 
 ### download-complete-phase-stuck — 下载完成后仍停在「下载中」
 

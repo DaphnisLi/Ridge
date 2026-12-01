@@ -283,6 +283,21 @@ enum IslandPanelSizing {
             height: NotchGeometry.pixelAlign(height)
         )
     }
+
+    /// 展开态可见面板：优先 live Preference/`viewModel.panelSize`，禁止死盯 refreshRoot 快照。
+    /// 否则媒体等 hugs 缩高后黑底仍停在预备下限，控件下留下大块空边。
+    static func resolvedExpandedBodySize(
+        livePanelSize: CGSize,
+        overlaySnapshot: CGSize
+    ) -> CGSize? {
+        if livePanelSize.width > 1, livePanelSize.height > 1 {
+            return livePanelSize
+        }
+        if overlaySnapshot.width > 1, overlaySnapshot.height > 1 {
+            return overlaySnapshot
+        }
+        return nil
+    }
 }
 
 /// 当前屏刘海高度，供控制台等内容按 chrome 反推画布高。
@@ -294,6 +309,10 @@ private struct IslandNotchWidthKey: EnvironmentKey {
     static let defaultValue: CGFloat = 160
 }
 
+private struct IslandUsesCapsulePresentationKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     var islandNotchHeight: CGFloat {
         get { self[IslandNotchHeightKey.self] }
@@ -303,5 +322,11 @@ extension EnvironmentValues {
     var islandNotchWidth: CGFloat {
         get { self[IslandNotchWidthKey.self] }
         set { self[IslandNotchWidthKey.self] = newValue }
+    }
+
+    /// 外接胶囊态：内容应垂直居中，媒体待命勿再为刘海留中空。
+    var islandUsesCapsulePresentation: Bool {
+        get { self[IslandUsesCapsulePresentationKey.self] }
+        set { self[IslandUsesCapsulePresentationKey.self] = newValue }
     }
 }

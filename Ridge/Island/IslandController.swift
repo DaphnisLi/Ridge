@@ -10,11 +10,39 @@ final class IslandController: NSObject {
 
     let viewModel = IslandViewModel()
     private let settings = IslandSettings.shared
-    private let window = IslandWindow.make()
-    private let hitTestView = IslandHitTestView()
-    private var hostingView: IslandHostingView<IslandContentView>?
-    private var geometry: NotchGeometry?
-    private var targetScreen: NSScreen?
+    /// 每块选中屏一座浮层；共享 `viewModel`。
+    private var overlays: [IslandOverlaySession] = []
+    /// 指针最近命中的屏（键盘/穿透优先跟此窗）。
+    private var pointerFocusDisplayID: CGDirectDisplayID?
+    private var geometry: NotchGeometry? {
+        focusedOverlay?.geometry ?? overlays.first?.geometry
+    }
+    private var targetScreen: NSScreen? {
+        focusedOverlay?.screen ?? overlays.first?.screen
+    }
+    /// 无浮层时的占位窗（测试收尾 / 短暂空选）；正式路径应很快被 `syncOverlays` 填上。
+    private lazy var placeholderOverlay = IslandOverlaySession(displayID: 0)
+
+    private var window: IslandWindow {
+        (focusedOverlay ?? overlays.first ?? placeholderOverlay).window
+    }
+    private var hitTestView: IslandHitTestView {
+        (focusedOverlay ?? overlays.first ?? placeholderOverlay).hitTestView
+    }
+    private var hostingView: IslandHostingView<IslandContentView>? {
+        get { focusedOverlay?.hostingView ?? overlays.first?.hostingView }
+        set {
+            if let overlay = focusedOverlay ?? overlays.first {
+                overlay.hostingView = newValue
+            }
+        }
+    }
+    private var focusedOverlay: IslandOverlaySession? {
+        if let id = pointerFocusDisplayID {
+            return overlays.first { $0.displayID == id }
+        }
+        return overlays.first
+    }
 
     private let fullscreenMonitor = FullscreenMonitor()
     private let displayMonitor = DisplayMonitor()
@@ -70,8 +98,6 @@ final class IslandController: NSObject {
     var isShelfDragSessionActive: Bool {
         isShelfFileDragPinned || isShelfDropTargeted
     }
-    private lazy var islandRestingLevel = window.level
-    private var pagePanRecognizer: NSPanGestureRecognizer?
     /// 触控板横滑：nonactivating Panel 上的 scrollWheel 常被系统送给下层 App，用监视器兜底。
     private var scrollLocalMonitor: Any?
     private var scrollGlobalMonitor: Any?
@@ -90,19 +116,25 @@ final class IslandController: NSObject {
     private var settingsPreferLivePreview = true
     /// 展开触感节流：sticky↔收起互殴时禁止连震。
     private var lastExpandHapticAt: Date = .distantPast
+    private var islandRestingLevelStorage: NSWindow.Level?
+
+    private var islandRestingLevel: NSWindow.Level {
+        get { islandRestingLevelStorage ?? window.level }
+        set { islandRestingLevelStorage = newValue }
+    }
 
     func start() {
         Self.shared = self
         WidgetRuntime.shared.start()
-        installContent()
+        syncOverlays(reason: "start")
 
         displayMonitor.onScreensChanged = { [weak self] in
             self?.relayout(reason: "screenParams")
         }
         displayMonitor.start()
 
-        fullscreenMonitor.onChange = { [weak self] fullscreen, systemOverlay in
-            self?.applyFullscreen(appFullscreen: fullscreen, systemOverlay: systemOverlay)
+        fullscreenMonitor.onChange = { [weak self] coveredIDs, systemOverlay in
+            self?.applyFullscreen(coveredDisplayIDs: coveredIDs, systemOverlay: systemOverlay)
         }
         fullscreenMonitor.start()
 
@@ -110,6 +142,7 @@ final class IslandController: NSObject {
             .removeDuplicates()
             .sink { [weak self] appearance in
                 self?.handleAppearanceChange(appearance)
+                self?.refreshCapsuleIdleVisual(reason: "appearance")
             }
 
         viewModel.$panelSize
@@ -120,6 +153,7 @@ final class IslandController: NSObject {
                     "w": size.width,
                     "h": size.height
                 ])
+                self?.propagatePanelSizeToExpandedOverlays(size)
                 self?.updateInteractiveFrame()
             }
             .store(in: &settingsObservers)
@@ -132,7 +166,7 @@ final class IslandController: NSObject {
                 self?.fullscreenMonitor.refresh(reason: "setting")
                 guard let self else { return }
                 self.applyFullscreen(
-                    appFullscreen: self.fullscreenMonitor.isFullscreenActive,
+                    coveredDisplayIDs: self.fullscreenMonitor.fullscreenDisplayIDs,
                     systemOverlay: self.fullscreenMonitor.isSystemOverlayActive
                 )
             }
@@ -152,14 +186,9 @@ final class IslandController: NSObject {
             }
             .store(in: &settingsObservers)
 
-        settings.$capsuleOnExternalDisplay
-            .removeDuplicates()
-            .dropFirst()
-            .sink { [weak self] enabled in
-                AppLog.info("Settings", "外接胶囊态开关变更，重新对齐几何", ["enabled": enabled])
-                self?.relayout(reason: "capsuleSetting")
-            }
-            .store(in: &settingsObservers)
+        // 显示器勾选不走 Combine：连点时 $selectedDisplayIDs 回调会落后一拍，
+        // sink 里的 ids 与 settings.selectedDisplayIDs 错位 → 建拆乱套。
+        // 改由 IslandSettings.toggle / restoreDefaults 同步调用 applySelectedDisplays()。
 
         WidgetRuntime.shared.$isComboPage
             .removeDuplicates()
@@ -209,6 +238,47 @@ final class IslandController: NSObject {
                 self?.updatePagePanEnabled()
                 self?.updateInteractiveFrame()
                 self?.applyWindowFrame(animated: false)
+                self?.refreshCapsuleIdleVisual(reason: "transientPage")
+            }
+            .store(in: &settingsObservers)
+
+        IslandNoticeCenter.shared.$slots
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.refreshCapsuleIdleVisual(reason: "noticeSlots")
+            }
+            .store(in: &settingsObservers)
+
+        // 必须跟「正在播放」走：仅 `snapshot != nil` 会漏掉暂停→播放，胶囊一直藏着。
+        NowPlayingService.shared.$snapshot
+            .map { snap in
+                snap?.hasTrack == true && snap?.isPlaying == true
+            }
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] playingResident in
+                AppLog.info("Island", "媒体播放常驻变更，刷新胶囊可视", [
+                    "playingResident": playingResident
+                ])
+                self?.refreshCapsuleIdleVisual(reason: "mediaPlaying")
+                self?.updateInteractiveFrame()
+            }
+            .store(in: &settingsObservers)
+
+        WidgetSettings.shared.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.refreshCapsuleIdleVisual(reason: "widgetSettings")
+            }
+            .store(in: &settingsObservers)
+
+        DownloadCompleteSession.shared.$pending
+            .map { $0 != nil }
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.refreshCapsuleIdleVisual(reason: "download")
             }
             .store(in: &settingsObservers)
 
@@ -226,6 +296,7 @@ final class IslandController: NSObject {
                 self?.applyFocusTimerPanelSizeIfNeeded(phase: phase, reason: "phase")
                 self?.updateInteractiveFrame()
                 self?.applyWindowFrame(animated: true)
+                self?.refreshCapsuleIdleVisual(reason: "focusPhase")
             }
             .store(in: &settingsObservers)
 
@@ -246,11 +317,11 @@ final class IslandController: NSObject {
             .store(in: &settingsObservers)
 
         WidgetRuntime.shared.$pageIDs
-            .map(\.count)
             .removeDuplicates()
             .dropFirst()
             .sink { [weak self] _ in
                 self?.updatePagePanEnabled()
+                self?.refreshCapsuleIdleVisual(reason: "pageIDs")
             }
             .store(in: &settingsObservers)
 
@@ -272,10 +343,23 @@ final class IslandController: NSObject {
         appearanceObserver?.cancel()
         settingsObservers.removeAll()
         WidgetRuntime.shared.stop()
-        window.orderOut(nil)
+        for overlay in overlays {
+            overlay.tearDown()
+        }
+        overlays.removeAll()
         if Self.shared === self {
             Self.shared = nil
         }
+    }
+
+    /// 设置页勾选显示器后立刻按当前 `selectedDisplayIDs` 建/拆浮层（同步、可重入安全）。
+    func applySelectedDisplays() {
+        let selected = settings.selectedDisplayIDs
+        AppLog.warn("Island", "按勾选同步挂窗", [
+            "count": selected.count,
+            "ids": selected.map { Int($0) }
+        ])
+        relayout(reason: "displaySelection")
     }
 
     /// 设置窗打开且钉住展开真岛（仅显式需要实时预览时调用；默认开设置用 `beginSettingsSessionCollapsed`）。
@@ -299,10 +383,10 @@ final class IslandController: NSObject {
         // OCR / 货架拖入会把岛抬到 screenSaver/popUpMenu，盖住设置红灯且未穿透时整窗假死。
         resetTransientWindowElevation(reason: "settingsOpen")
         setClickThrough(true, reason: "settingsOpen")
-        if viewModel.isExpanded {
-            viewModel.collapse()
+        if anyOverlayExpanded || viewModel.isExpanded {
+            // 须清各屏 isExpanded，禁止只 collapse VM 留下本屏展开态。
+            collapse(reason: "settingsOpen")
             applyWindowFrame(animated: true)
-            updateInteractiveFrame()
         }
         AppLog.warn("Island", "设置会话：保持收起", [
             "expanded": false,
@@ -542,10 +626,118 @@ final class IslandController: NSObject {
         updateInteractiveFrame(expanded: false)
     }
 
+    /// 默认按屏独立；仅 tip 共享展开（见 `IslandDisplayPolicy`）。
+    private static func isPerDisplayExpandReason(_ reason: String) -> Bool {
+        IslandDisplayPolicy.isPerDisplayExpandReason(reason)
+    }
+
+    private var anyOverlayExpanded: Bool {
+        overlays.contains(where: \.isExpanded)
+    }
+
+    private func expandTargetOverlays(for reason: String) -> [IslandOverlaySession] {
+        if Self.isPerDisplayExpandReason(reason) {
+            if let focused = focusedOverlay { return [focused] }
+            if let id = pointerFocusDisplayID,
+               let match = overlays.first(where: { $0.displayID == id })
+            {
+                return [match]
+            }
+            return overlays.first.map { [$0] } ?? []
+        }
+        return overlays
+    }
+
+    private func setOverlayExpanded(
+        _ overlay: IslandOverlaySession,
+        expanded: Bool,
+        reason: String
+    ) {
+        let was = overlay.isExpanded
+        overlay.isExpanded = expanded
+        if expanded {
+            if viewModel.panelSize.width > 1, viewModel.panelSize.height > 1 {
+                overlay.panelSize = viewModel.panelSize
+            } else if let geo = overlay.geometry {
+                overlay.panelSize = geo.compactSize
+            }
+        } else if let geo = overlay.geometry {
+            overlay.panelSize = geo.compactSize
+        }
+        if was != expanded || expanded {
+            overlay.refreshRoot(
+                viewModel: viewModel,
+                settings: settings,
+                runtime: WidgetRuntime.shared
+            )
+        }
+        if was != expanded {
+            AppLog.warn("Island", expanded ? "本屏展开" : "本屏收起", [
+                "id": Int(overlay.displayID),
+                "capsule": overlay.geometry?.isCapsulePresentation == true,
+                "reason": reason,
+                "perDisplay": Self.isPerDisplayExpandReason(reason)
+            ])
+        }
+    }
+
+    private func syncViewModelAppearanceFromOverlays() {
+        if anyOverlayExpanded {
+            if !viewModel.isExpanded { viewModel.expand() }
+        } else if viewModel.isExpanded {
+            viewModel.collapse()
+        }
+    }
+
+    private func propagatePanelSizeToExpandedOverlays(_ size: CGSize) {
+        guard size.width > 1, size.height > 1 else { return }
+        for overlay in overlays where overlay.isExpanded {
+            guard abs(overlay.panelSize.width - size.width) > 0.5
+                || abs(overlay.panelSize.height - size.height) > 0.5
+            else { continue }
+            overlay.panelSize = size
+            overlay.refreshRoot(
+                viewModel: viewModel,
+                settings: settings,
+                runtime: WidgetRuntime.shared
+            )
+        }
+    }
+
+    private func revealCapsuleOverlays(
+        _ targets: [IslandOverlaySession],
+        reason: String
+    ) {
+        var revealed = 0
+        for overlay in targets {
+            guard overlay.geometry?.isCapsulePresentation == true, overlay.hidesIdleVisual else {
+                continue
+            }
+            overlay.hidesIdleVisual = false
+            overlay.refreshRoot(
+                viewModel: viewModel,
+                settings: settings,
+                runtime: WidgetRuntime.shared
+            )
+            overlay.window.alphaValue = 1
+            revealed += 1
+        }
+        if revealed > 0 {
+            viewModel.hidesCapsuleIdleVisual = overlays.contains { $0.hidesIdleVisual }
+            AppLog.warn("Island", "胶囊展开揭显", [
+                "reason": reason,
+                "revealed": revealed,
+                "targets": targets.map { Int($0.displayID) }
+            ])
+        }
+    }
+
     func expand(reason: String) {
         let shelfDropExpand = Self.isShelfDropExpandReason(reason)
         let noticeExpand = Self.isNoticeExpandReason(reason)
         let settingsExpand = reason.hasPrefix("settings")
+        let perDisplay = Self.isPerDisplayExpandReason(reason)
+        let targets = expandTargetOverlays(for: reason)
         // 下载常驻（打开钮）期间禁止番茄/悬停等把岛展开盖住；会议/通知 tip / 货架 / 设置预览除外。
         if DownloadCompactPresence.isActive,
            !noticeExpand,
@@ -570,8 +762,10 @@ final class IslandController: NSObject {
             ])
             return
         }
+        let already = targets.allSatisfy(\.isExpanded) && !targets.isEmpty
         // 已展开时仍要刷番茄画布：进行中→终局不会再走展开，否则 Preference 矮框会一直压住备注热区。
-        if viewModel.isExpanded {
+        if already {
+            revealCapsuleOverlays(targets, reason: "expandAlready:\(reason)")
             // 短提示替换（取色/OCR →「已复制」圆岛等）：必须允许缩宽，否则卡在上一翼尺寸看不见。
             if noticeExpand {
                 viewModel.allowPanelShrink(for: 0.8, reason: "expandAlready:\(reason)")
@@ -585,6 +779,7 @@ final class IslandController: NSObject {
                 applyControlDeckExpandedPanelSizeIfNeeded(reason: "expandAlready:\(reason)")
                 applyMediaExpandedPanelSizeIfNeeded(reason: "expandAlready:\(reason)")
             }
+            propagatePanelSizeToExpandedOverlays(viewModel.panelSize)
             updateInteractiveFrame(expanded: true)
             // 展开不抢前台（见 IslandFocusPolicy）；文本框点击时再 prepare。
             if IslandFocusPolicy.shouldActivateAppOnExpand {
@@ -598,15 +793,21 @@ final class IslandController: NSObject {
             }
             return
         }
-        AppLog.info("Island", "展开灵动岛", [
+        AppLog.warn("Island", "展开灵动岛", [
             "reason": reason,
             "expanded": true,
+            "perDisplay": perDisplay,
+            "targets": targets.map { Int($0.displayID) },
             "settingsSession": isSettingsSessionActive,
             "settingsPreview": isSettingsLivePreview,
-            "prevKey": Self.describeKeyWindow(),
             "active": WidgetRuntime.shared.activeID ?? "nil"
         ])
-        viewModel.expand()
+        for overlay in targets {
+            setOverlayExpanded(overlay, expanded: true, reason: reason)
+        }
+        syncViewModelAppearanceFromOverlays()
+        // 胶囊空闲曾 alpha=0：展开当帧必须显形，否则外接屏悬停「展开了但看不见」随即误收。
+        revealCapsuleOverlays(targets, reason: "expand:\(reason)")
         // 通知 tip 必须先套圆岛/翼尺寸；勿走控制台/媒体画布把 Ø32 盖掉。
         if noticeExpand {
             applyNoticeTipPanelSizeIfNeeded(reason: "expand:\(reason)")
@@ -620,6 +821,7 @@ final class IslandController: NSObject {
             applyControlDeckExpandedPanelSizeIfNeeded(reason: "expand:\(reason)")
             applyMediaExpandedPanelSizeIfNeeded(reason: "expand:\(reason)")
         }
+        propagatePanelSizeToExpandedOverlays(viewModel.panelSize)
         // 不依赖 Combine 时序：展开后立刻把可点区扩到面板，否则仍是刘海 171×30，控制台点全落空。
         updateInteractiveFrame(expanded: true)
         if IslandFocusPolicy.shouldActivateAppOnExpand {
@@ -990,12 +1192,20 @@ final class IslandController: NSObject {
             before: nil
         )
         let mouse = NSEvent.mouseLocation
+        let pointerScreen = overlays.first { $0.screen?.frame.contains(mouse) == true }
         let over: Bool
-        if let geometry {
+        if let overlay = pointerScreen, let geo = overlay.geometry {
+            over = pointerIslandHit(
+                mouse: mouse,
+                geometry: geo,
+                expanded: overlay.isExpanded,
+                panelSizeOverride: overlay.panelSize
+            ).interactive
+        } else if let geometry {
             over = pointerIslandHit(
                 mouse: mouse,
                 geometry: geometry,
-                expanded: viewModel.isExpanded
+                expanded: anyOverlayExpanded
             ).interactive
         } else {
             over = false
@@ -1003,7 +1213,7 @@ final class IslandController: NSObject {
         if !over {
             isPointerOverIsland = false
             setClickThrough(true, reason: "endExternalTool:\(reason)")
-            if window.isKeyWindow, !viewModel.isExpanded {
+            if window.isKeyWindow, !anyOverlayExpanded {
                 window.resignKey()
                 demoteIslandInteractionIfNeeded(reason: "endExternalTool:\(reason)")
             }
@@ -1011,13 +1221,13 @@ final class IslandController: NSObject {
         AppLog.warn("Overlay", "外部指针工具结束", [
             "reason": reason,
             "overInteractive": over,
-            "expanded": viewModel.isExpanded,
+            "anyExpanded": anyOverlayExpanded,
             "clickThrough": window.ignoresMouseEvents
         ])
     }
 
     func collapse(reason: String) {
-        guard viewModel.isExpanded else { return }
+        guard anyOverlayExpanded || viewModel.isExpanded else { return }
         pointerDragHoldingExpand = false
         isMouseDownInIsland = false
         if isSettingsLivePreview, reason != "settingsPreviewEnd" {
@@ -1048,36 +1258,58 @@ final class IslandController: NSObject {
             _ = window.makeFirstResponder(nil)
             AppLog.warn("Island", "指针离开，已结束文本编辑并继续收起")
         }
-        AppLog.info("Island", "收起灵动岛", [
+        // hoverEnd：收「指针已不在保展开区」的展开屏（勿只收当前焦点——外接在上时焦点已切走会漏收内置）。
+        // pointerOverSettings / tip 结束等：各屏已展开的一并收。
+        let orphanHoverCollapse = reason == "hoverEnd"
+        let targets: [IslandOverlaySession] = {
+            if orphanHoverCollapse {
+                return expandedOverlaysMissingPointerRetention(mouse: NSEvent.mouseLocation)
+            }
+            return overlays.filter(\.isExpanded)
+        }()
+        guard !targets.isEmpty else {
+            AppLog.debug("Island", "收起跳过：无目标屏", ["reason": reason])
+            return
+        }
+        AppLog.warn("Island", "收起灵动岛", [
             "reason": reason,
             "expanded": false,
-            "wasKey": window.isKeyWindow,
-            "key": Self.describeKeyWindow()
+            "orphanHover": orphanHoverCollapse,
+            "targets": targets.map { Int($0.displayID) },
+            "wasKey": window.isKeyWindow
         ])
         // 非 hover 收起（设置关闭等）：终局不丢已入库记录，回到选时。
-        if FocusTimerSession.shared.phase == .completed {
+        if !orphanHoverCollapse, FocusTimerSession.shared.phase == .completed {
             FocusTimerSession.shared.dismissCompletion()
         }
-        viewModel.collapse()
-        updateInteractiveFrame(expanded: false)
-        stopScrollPagingMonitors()
-        scrollAccumX = 0
-        // 媒体大面板非常驻：收岛即撤出分页，回到仅小岛（若仍在播放）。
+        for overlay in targets {
+            setOverlayExpanded(overlay, expanded: false, reason: reason)
+        }
+        syncViewModelAppearanceFromOverlays()
+        updateInteractiveFrame(expanded: anyOverlayExpanded)
+        if !anyOverlayExpanded {
+            stopScrollPagingMonitors()
+            scrollAccumX = 0
+        }
+        // 媒体大面板非常驻：本屏收起且无其它屏仍展开时，撤出分页。
         if reason != "settingsPreviewEnd",
+           !anyOverlayExpanded,
            LiveIslandGate.shared.isOpened(LiveIslandGate.mediaID)
         {
             LiveIslandGate.shared.close(LiveIslandGate.mediaID, reason: "collapse:\(reason)")
             AppLog.info("Media", "收岛已撤出媒体大面板", ["reason": reason])
         }
-        // 媒体自动抢页不写「上次浏览」；收岛后拨回用户手势停留页，下次悬停仍进该页。
-        if reason != "settingsPreviewEnd" {
+        // 媒体自动抢页不写「上次浏览」；全部收起后拨回用户手势停留页。
+        if reason != "settingsPreviewEnd", !anyOverlayExpanded {
             WidgetRuntime.shared.restoreRememberedBrowseAfterCollapse(reason: reason)
         }
-        if window.isKeyWindow {
+        if window.isKeyWindow, !anyOverlayExpanded {
             window.resignKey()
             AppLog.debug("Island", "收起后 resignKey", ["key": Self.describeKeyWindow()])
         }
         demoteIslandInteractionIfNeeded(reason: "collapse:\(reason)")
+        // 收起后立刻结算胶囊空闲可视，禁止留下空黑条。
+        refreshCapsuleIdleVisual(reason: "collapse:\(reason)")
     }
 
     private static func describeKeyWindow() -> String {
@@ -1106,13 +1338,19 @@ final class IslandController: NSObject {
     }
 
     private func pollPointer() {
-        guard viewModel.isVisibleOnDisplay, !viewModel.isHiddenForFullscreen else {
+        guard viewModel.isVisibleOnDisplay else {
             // 隐藏时仍可能占着展开窗框，必须穿透，否则挡下方点击。
             setClickThrough(true, reason: "hidden")
             return
         }
-        guard let geometry else {
-            setClickThrough(true, reason: "noGeometry")
+        // 系统遮罩 / 全部屏被铺满：全局藏。仅部分屏全屏时继续轮询未藏的屏。
+        let anyOverlayInteractive = overlays.contains { !$0.hidesForFullscreen }
+        guard anyOverlayInteractive else {
+            setClickThrough(true, reason: "fullscreenHidden")
+            return
+        }
+        guard !overlays.isEmpty else {
+            setClickThrough(true, reason: "noOverlays")
             return
         }
 
@@ -1121,15 +1359,48 @@ final class IslandController: NSObject {
         // 取色 / OCR：整窗强制穿透，且不因悬停展开。
         if isExternalPointerToolActive {
             isPointerOverIsland = false
+            pointerFocusDisplayID = nil
             setClickThrough(true, reason: "externalPointerTool")
+            return
+        }
+
+        // 多屏：优先指针所在屏的岛命中，禁止主屏大面板误吃外接屏悬停。
+        let pointerScreenOverlay = overlays.first { $0.screen?.frame.contains(mouse) == true }
+        var hits: [(overlay: IslandOverlaySession, hit: IslandPointerHit)] = []
+        for overlay in overlays {
+            guard !overlay.hidesForFullscreen, let geo = overlay.geometry else { continue }
+            let hit = pointerIslandHit(
+                mouse: mouse,
+                geometry: geo,
+                expanded: overlay.isExpanded,
+                panelSizeOverride: overlay.panelSize
+            )
+            if hit.interactive || hit.retention {
+                hits.append((overlay, hit))
+            }
+        }
+        let focusedHit =
+            hits.first { $0.overlay.displayID == pointerScreenOverlay?.displayID }
+            ?? hits.first
+        if let focused = focusedHit {
+            pointerFocusDisplayID = focused.overlay.displayID
+        } else if let screenHit = pointerScreenOverlay {
+            pointerFocusDisplayID = screenHit.displayID
+        }
+        guard let geometry = focusedHit?.overlay.geometry
+            ?? overlays.first(where: { $0.displayID == pointerFocusDisplayID })?.geometry
+            ?? overlays.first?.geometry
+        else {
+            setClickThrough(true, reason: "noGeometry")
             return
         }
 
         // 久坐 / 会议等常驻 tip：禁止停在收起 + 刘海可点区（右翼 +10m / 入会点穿）。
         let noticeSlots = IslandNoticeCenter.shared.slots
         let pointerOverSettings = MenuBarController.shared?.isPointerOverPresentedSettings(mouse) == true
+        let focusOverlayExpanded = focusedHit?.overlay.isExpanded ?? false
         if IslandExpandedPanelPolicy.shouldForceStickyNoticeExpand(
-            isExpanded: viewModel.isExpanded,
+            isExpanded: focusOverlayExpanded || anyOverlayExpanded,
             keepsExpandedWithoutHover: noticeSlots.anyKeepsExpandedWithoutHover,
             settingsSessionBlocksIslandTips: blocksProgrammaticNoticeExpand,
             pointerOverSettings: pointerOverSettings,
@@ -1224,11 +1495,14 @@ final class IslandController: NSObject {
             return
         }
 
-        // 可点 / 保展开都以当前页可视面板为准；保展开略外扩，避免贴边抖动误收。
-        let hit = pointerIslandHit(
+        // 可点 / 保展开都以焦点屏可视面板为准；保展开略外扩，避免贴边抖动误收。
+        let fallbackOverlay = overlays.first(where: { $0.displayID == pointerFocusDisplayID })
+            ?? overlays.first
+        let hit = focusedHit?.hit ?? pointerIslandHit(
             mouse: mouse,
             geometry: geometry,
-            expanded: viewModel.isExpanded
+            expanded: fallbackOverlay?.isExpanded ?? false,
+            panelSizeOverride: fallbackOverlay?.panelSize
         )
         let overInteractive = hit.interactive
         let overRetention = hit.retention
@@ -1332,22 +1606,25 @@ final class IslandController: NSObject {
 
         if isSettingsLivePreview {
             isPointerOverIsland = overRetention
-            if !viewModel.isExpanded {
+            // 设置预览共享：任一屏未展则整批 expand。
+            if !overlays.allSatisfy(\.isExpanded) {
                 expand(reason: "settingsPreview")
             }
             return
         }
 
         // 拖文件进入磁吸区 / 投放区：提前展开，松手点落在面板中部，躲开顶边调度中心。
+        let focusLocalExpanded = focusedHit?.overlay.isExpanded
+            ?? (fallbackOverlay?.isExpanded ?? false)
         if shelfHold {
             collapseWorkItem?.cancel()
             collapseWorkItem = nil
-            if !viewModel.isExpanded {
+            if !focusLocalExpanded {
                 islandExpandedForShelfFileDrag = true
                 expand(reason: approach && !overRetention ? "shelfDropApproach" : "shelfDrop")
             } else if IslandExpandedPanelPolicy.isCollapsedSizedWhileExpanded(
-                panel: viewModel.panelSize,
-                notch: CGSize(width: viewModel.notchWidth, height: viewModel.notchHeight),
+                panel: (focusedHit?.overlay.panelSize ?? viewModel.panelSize),
+                notch: CGSize(width: geometry.notchWidth, height: geometry.notchHeight),
                 isExpanded: true
             ) {
                 // 已展开但仍是刘海尺寸：补套控制台画布（常见于暂存区切掉了 Preference 上报）。
@@ -1424,28 +1701,46 @@ final class IslandController: NSObject {
         // 拖文件接近区只在 fileDrag 时由上面 shelfHold 处理。
         let notchHoverExpand = IslandExpandedPanelPolicy.shouldExpandCollapsedForPointer(
             mouse: mouse,
-            notchFrame: geometry.notchFrame,
+            notchFrame: IslandCapsulePresentation.hoverNotchFrame(for: geometry),
             isFileDrag: false,
             fileDragApproachContainsMouse: false,
             hoverExpandSuppressed: hoverExpandSuppressed
         )
-        let wantCollapsedHoverExpand = !viewModel.isExpanded
+        // 胶囊收起：播放中即可悬停展开（`canOpenExpandedFromPointer`）；勿只认 isVisiblyShowingCompact。
+        let mediaCompactForHover = MediaCompactPresence.isActive
+            ? MediaCompactPresence.canOpenExpandedFromPointer
+            : MediaCompactPresence.isVisiblyShowingCompact
+        let localExpanded = focusedHit?.overlay.isExpanded ?? false
+        let wantCollapsedHoverExpand = !localExpanded
             && IslandExpandedPanelPolicy.shouldExpandCollapsedForMediaCompact(
                 notchHover: notchHoverExpand,
                 pointerOverCompactPanel: overInteractive,
-                mediaCompactVisible: MediaCompactPresence.isVisiblyShowingCompact,
+                mediaCompactVisible: mediaCompactForHover,
                 hoverExpandSuppressed: hoverExpandSuppressed,
                 pointerOverFocusTrailingWing: overFocusTrailingWing
             )
         // 展开态跟保展开区；收起态跟可点区（含右专注翼操作钮、专注待命左右缘）。
-        let pointerPresent = viewModel.isExpanded ? overRetention : overInteractive
+        let pointerPresent = localExpanded ? overRetention : overInteractive
+        // 外接在内置上方：指针进外接后焦点已切走，须收仍展开且指针已不在其保展开区的屏。
+        let orphanExpanded = expandedOverlaysMissingPointerRetention(mouse: mouse)
 
         if pointerPresent {
             let wasPresent = isPointerOverIsland
             isPointerOverIsland = true
-            collapseWorkItem?.cancel()
-            collapseWorkItem = nil
-            if viewModel.isExpanded {
+            if orphanExpanded.isEmpty {
+                collapseWorkItem?.cancel()
+                collapseWorkItem = nil
+            } else if !keepsExpandedWithoutHoverNow, !dragHold, !shelfHold {
+                // 已在排队则勿每帧 reset，否则永远到不了 collapse。
+                scheduleCollapseIfNeeded(
+                    reason: "orphanWhilePresent",
+                    orphans: orphanExpanded
+                )
+            }
+            if localExpanded, orphanExpanded.isEmpty {
+                return
+            }
+            if localExpanded {
                 return
             }
             if hoverExpandSuppressed {
@@ -1486,32 +1781,87 @@ final class IslandController: NSObject {
             return
         }
 
-        if isPointerOverIsland == false { return }
-        isPointerOverIsland = false
+        if isPointerOverIsland {
+            isPointerOverIsland = false
+            if keepsExpandedWithoutHoverNow, anyOverlayExpanded {
+                // 会议 tip / 专注终局：离开热区也不安排收起，岛保持全岛展开。
+                collapseWorkItem?.cancel()
+                collapseWorkItem = nil
+            } else if localExpanded || anyOverlayExpanded {
+                let retentionSize = viewModel.retentionPanelSize(
+                    notchWidth: geometry.notchWidth,
+                    notchHeight: geometry.notchHeight
+                )
+                AppLog.warn("Island", "指针离开保展开区，安排收起", [
+                    "interactive": overInteractive,
+                    "localExpanded": localExpanded,
+                    "focusID": pointerFocusDisplayID.map { Int($0) } ?? -1,
+                    "orphans": orphanExpanded.map { Int($0.displayID) },
+                    "panelW": Int(viewModel.panelSize.width),
+                    "panelH": Int(viewModel.panelSize.height),
+                    "retentionW": Int(retentionSize.width),
+                    "retentionH": Int(retentionSize.height),
+                    "notchW": Int(geometry.notchWidth),
+                    "notchH": Int(geometry.notchHeight),
+                    "page": WidgetRuntime.shared.activeID ?? "nil",
+                    "controlDeck": WidgetRuntime.shared.isControlDeckPage
+                ])
+                scheduleCollapse()
+            }
+            return
+        }
 
-        if keepsExpandedWithoutHoverNow, viewModel.isExpanded {
-            // 会议 tip / 专注终局：离开热区也不安排收起，岛保持全岛展开。
-            collapseWorkItem?.cancel()
-            collapseWorkItem = nil
-        } else {
-            let retentionSize = viewModel.retentionPanelSize(
-                notchWidth: geometry.notchWidth,
-                notchHeight: geometry.notchHeight
+        // 已不在「岛上」标记，但仍有展开屏且指针不在其保展开区（跨屏切走时常见）。
+        if !orphanExpanded.isEmpty,
+           !keepsExpandedWithoutHoverNow,
+           !dragHold,
+           !shelfHold
+        {
+            scheduleCollapseIfNeeded(
+                reason: "orphanAway",
+                orphans: orphanExpanded
             )
-            AppLog.warn("Island", "指针离开保展开区，安排收起", [
-                "interactive": overInteractive,
-                "panelW": Int(viewModel.panelSize.width),
-                "panelH": Int(viewModel.panelSize.height),
-                "retentionW": Int(retentionSize.width),
-                "retentionH": Int(retentionSize.height),
-                "stableW": Int(viewModel.lastStableExpandedPanelSize.width),
-                "stableH": Int(viewModel.lastStableExpandedPanelSize.height),
-                "notchW": Int(geometry.notchWidth),
-                "notchH": Int(geometry.notchHeight),
-                "page": WidgetRuntime.shared.activeID ?? "nil",
-                "controlDeck": WidgetRuntime.shared.isControlDeckPage
-            ])
-            scheduleCollapse()
+        }
+    }
+
+    /// 已有收起任务在排队时不重置计时，避免跨屏孤儿每帧 schedule 导致永远不收。
+    private func scheduleCollapseIfNeeded(
+        reason: String,
+        orphans: [IslandOverlaySession]
+    ) {
+        if collapseWorkItem != nil { return }
+        AppLog.warn("Island", "展开屏已无指针保展开，安排收起", [
+            "reason": reason,
+            "orphans": orphans.map { Int($0.displayID) },
+            "focusID": pointerFocusDisplayID.map { Int($0) } ?? -1
+        ])
+        scheduleCollapse()
+    }
+
+    /// 已展开且指针不在该屏保展开区的浮层（多屏悬停收起目标）。
+    private func expandedOverlaysMissingPointerRetention(mouse: NSPoint) -> [IslandOverlaySession] {
+        overlays.filter { overlay in
+            guard let geo = overlay.geometry else { return false }
+            // 展开屏若 overlay.panelSize 仍停在待命矮框，改用 live VM，避免误判孤儿 + 保展开刷屏。
+            let panelOverride: CGSize = {
+                if overlay.isExpanded,
+                   viewModel.panelSize.height > overlay.panelSize.height + 0.5
+                {
+                    return viewModel.panelSize
+                }
+                return overlay.panelSize
+            }()
+            let inRetention = pointerIslandHit(
+                mouse: mouse,
+                geometry: geo,
+                expanded: true,
+                panelSizeOverride: panelOverride
+            ).retention
+            return IslandDisplayPolicy.shouldCollapseExpandedOverlayMissingPointer(
+                isExpanded: overlay.isExpanded,
+                pointerInRetention: inRetention,
+                keepsExpandedWithoutHover: keepsExpandedWithoutHoverNow
+            )
         }
     }
 
@@ -1554,7 +1904,10 @@ final class IslandController: NSObject {
             } else {
                 ShelfDropSession.shared.setActive(false, reason: "magneticOffDropTargeted")
             }
-            if !viewModel.isExpanded {
+            let localExpanded = focusedOverlay?.isExpanded
+                ?? overlays.first(where: { $0.displayID == pointerFocusDisplayID })?.isExpanded
+                ?? false
+            if !localExpanded {
                 islandExpandedForShelfFileDrag = true
                 expand(reason: "shelfDropTargeted")
             }
@@ -1593,10 +1946,13 @@ final class IslandController: NSObject {
             geometry: geometry,
             expanded: true
         ).retention
+        let localExpanded = focusedOverlay?.isExpanded
+            ?? overlays.first(where: { $0.displayID == pointerFocusDisplayID })?.isExpanded
+            ?? anyOverlayExpanded
         let forceCollapse = IslandExpandedPanelPolicy.shouldForceCollapseAfterShelfFileDragMouseUp(
             hadShelfFileDragExpand: hadExpand,
             dropCompletedRecently: dropDone,
-            isExpanded: viewModel.isExpanded,
+            isExpanded: localExpanded,
             pointerInExpandedRetention: inExpandedRetention
         )
 
@@ -1665,15 +2021,20 @@ final class IslandController: NSObject {
         isShelfDragElevated = elevated
         if elevated {
             // 抬到弹出菜单级，仍低于系统拖影；提高相对其它浮层的投放命中机会。
-            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.popUpMenuWindow)) + 1)
-            window.orderFrontRegardless()
+            applyWindowLevel(
+                NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.popUpMenuWindow)) + 1),
+                orderFront: true
+            )
             AppLog.debug("Island", "货架拖入：抬高窗口层级")
         } else if isOCRCaptureElevated {
             // OCR 仍在：保持高于遮罩，勿掉回 resting。
-            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 1)
+            applyWindowLevel(
+                NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 1),
+                orderFront: false
+            )
             AppLog.debug("Island", "货架拖入结束：仍保持 OCR 抬高层级")
         } else {
-            window.level = islandRestingLevel
+            applyWindowLevel(islandRestingLevel, orderFront: false)
             AppLog.debug("Island", "货架拖入：恢复窗口层级")
         }
     }
@@ -1686,24 +2047,50 @@ final class IslandController: NSObject {
         }
         isOCRCaptureElevated = elevated
         if elevated {
-            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 1)
-            window.orderFrontRegardless()
+            let level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 1)
+            applyWindowLevel(level, orderFront: true)
             AppLog.warn("Island", "OCR 框选：岛窗抬到遮罩之上", [
-                "level": window.level.rawValue
+                "level": level.rawValue
             ])
         } else if isShelfDragElevated {
-            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.popUpMenuWindow)) + 1)
+            applyWindowLevel(
+                NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.popUpMenuWindow)) + 1),
+                orderFront: false
+            )
             AppLog.debug("Island", "OCR 结束：仍保持货架拖入层级")
         } else {
-            window.level = islandRestingLevel
+            applyWindowLevel(islandRestingLevel, orderFront: false)
             AppLog.warn("Island", "OCR 框选：岛窗恢复 resting 层级")
         }
     }
 
+    private func applyWindowLevel(_ level: NSWindow.Level, orderFront: Bool) {
+        for overlay in overlays {
+            overlay.window.level = level
+            if orderFront {
+                overlay.window.orderFrontRegardless()
+            }
+        }
+    }
+
     /// `true` = 整窗点击穿透到下层 App；悬停进入可交互区后再关闭穿透。
+    /// 多屏：关穿透时仅焦点屏接收事件，其它屏保持穿透。
     private func setClickThrough(_ enabled: Bool, reason: String) {
-        guard window.ignoresMouseEvents != enabled else { return }
-        window.ignoresMouseEvents = enabled
+        let focusID = pointerFocusDisplayID ?? overlays.first?.displayID
+        var changed = false
+        for overlay in overlays {
+            let ignore: Bool
+            if enabled {
+                ignore = true
+            } else {
+                ignore = overlay.displayID != focusID
+            }
+            if overlay.window.ignoresMouseEvents != ignore {
+                overlay.window.ignoresMouseEvents = ignore
+                changed = true
+            }
+        }
+        guard changed else { return }
         // 关穿透：只收鼠标，禁止 activate（会议 tip 贴顶时指针常扫过，一悬停就抢前台）。
         // 开穿透：立刻 resignKey + 降 accessory，否则常驻展开会把键盘粘在 Ridge 上。
         if enabled, IslandFocusPolicy.shouldResignKeyWhenEnablingClickThrough {
@@ -1714,30 +2101,15 @@ final class IslandController: NSObject {
             AppLog.debug("Overlay", "关闭穿透但不抢前台", [
                 "reason": reason,
                 "expanded": viewModel.isExpanded,
-                "key": window.isKeyWindow,
+                "focus": focusID.map { Int($0) } ?? -1,
                 "appActive": NSApp.isActive
             ])
         }
-        let meetingTip = IslandNoticeCenter.shared.slots.anyUsesNotchWingChrome
-        // 会议 tip 穿透切换必须落盘：按钮点穿多半是可点区过窄 + 仍穿透。
-        if meetingTip || WidgetRuntime.shared.isControlDeckPage {
-            AppLog.warn("Overlay", enabled ? "开启点击穿透" : "关闭点击穿透", [
-                "reason": reason,
-                "expanded": viewModel.isExpanded,
-                "meetingTip": meetingTip,
-                "panelW": Int(viewModel.panelSize.width),
-                "panelH": Int(viewModel.panelSize.height),
-                "islandKey": window.isKeyWindow,
-                "appActive": NSApp.isActive
-            ])
-        } else {
-            AppLog.debug("Overlay", enabled ? "开启点击穿透" : "关闭点击穿透", [
-                "reason": reason,
-                "expanded": viewModel.isExpanded,
-                "islandKey": window.isKeyWindow,
-                "appActive": NSApp.isActive
-            ])
-        }
+        AppLog.debug("Overlay", enabled ? "开启点击穿透" : "关闭点击穿透", [
+            "reason": reason,
+            "overlays": overlays.count,
+            "focus": focusID.map { Int($0) } ?? -1
+        ])
     }
 
     /// 文本输入等少数路径才升 regular + activate；悬停 / 普通点击禁止走这里。
@@ -1804,19 +2176,29 @@ final class IslandController: NSObject {
     private func pointerIslandHit(
         mouse: NSPoint,
         geometry: NotchGeometry,
-        expanded: Bool
+        expanded: Bool,
+        panelSizeOverride: CGSize? = nil
     ) -> IslandPointerHit {
+        let panel = {
+            if let override = panelSizeOverride, override.width > 1, override.height > 1 {
+                return override
+            }
+            return viewModel.panelSize
+        }()
         // 保展开用「稳定大面板」尺寸，避免 Preference 误缩成刘海后下半截一移就收。
-        let retentionSize = viewModel.retentionPanelSize(
-            notchWidth: geometry.notchWidth,
-            notchHeight: geometry.notchHeight
+        let notch = CGSize(width: geometry.notchWidth, height: geometry.notchHeight)
+        let retentionSize = IslandExpandedPanelPolicy.resolvedRetentionPanelSize(
+            panel: panel,
+            stable: viewModel.lastStableExpandedPanelSize,
+            notch: notch,
+            isExpanded: expanded
         )
         // 翼 tip（通知或专注终局）：可点区至少预备双翼宽，避免右翼控件点穿。
         let noticeSlots = IslandNoticeCenter.shared.slots
         let focusCompletedWing = WidgetRuntime.shared.activeID == FocusTimerWidget.manifest.id
             && FocusTimerSession.shared.phase == .completed
         let interactivePanel = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
-            current: viewModel.panelSize,
+            current: panel,
             notchWidth: geometry.notchWidth,
             notchHeight: geometry.notchHeight,
             usesNotchWingChrome: noticeSlots.anyUsesNotchWingChrome || focusCompletedWing,
@@ -1829,10 +2211,10 @@ final class IslandController: NSObject {
         let retentionOffsetX = currentPanelHorizontalOffset(panel: retentionSize)
         var pageBody = geometry.panelFrameOnScreen(size: interactivePanel, horizontalOffset: panelOffsetX)
         var retentionBody = geometry.panelFrameOnScreen(size: retentionSize, horizontalOffset: retentionOffsetX)
-        if retentionSize != viewModel.panelSize, expanded {
+        if retentionSize != panel, expanded {
             AppLog.warn("Island", "保展开改用稳定面板尺寸", [
-                "panelW": Int(viewModel.panelSize.width),
-                "panelH": Int(viewModel.panelSize.height),
+                "panelW": Int(panel.width),
+                "panelH": Int(panel.height),
                 "stableW": Int(retentionSize.width),
                 "stableH": Int(retentionSize.height)
             ])
@@ -1847,22 +2229,24 @@ final class IslandController: NSObject {
             hoverLayoutBoost = nil
         }
 
+        let hoverNotch = IslandCapsulePresentation.hoverNotchFrame(for: geometry)
         let retentionFrame = IslandExpandedPanelPolicy.retentionFrame(
-            notchFrame: geometry.notchFrame,
+            notchFrame: hoverNotch,
             panelFrame: retentionBody,
             expanded: expanded
         )
         // 收起态可点区须含可见小岛两翼并外扩；过紧时右计时翼 morph 会因穿透误收。
         // 展开态保展开见 retention；可点仍跟面板略外扩。
+        // 胶囊空闲：合成热区外扩，避免 alpha=0 时难悬停展开控制台 / 媒体。
         let interactiveFrame: CGRect = {
             if expanded {
                 return pageBody
                     .insetBy(dx: -2, dy: -2)
-                    .union(IslandExpandedPanelPolicy.hoverExpandFrame(notchFrame: geometry.notchFrame))
+                    .union(IslandExpandedPanelPolicy.hoverExpandFrame(notchFrame: hoverNotch))
             }
             return IslandExpandedPanelPolicy.collapsedInteractiveFrame(
                 panelFrame: pageBody,
-                notchFrame: geometry.notchFrame
+                notchFrame: hoverNotch
             )
         }()
 
@@ -1896,10 +2280,6 @@ final class IslandController: NSObject {
                 return
             }
             // 收起前再确认一次，避免边缘抖动。
-            guard let geometry else {
-                self.collapse(reason: "hoverEnd")
-                return
-            }
             let mouse = NSEvent.mouseLocation
             // 设置窗盖住岛展开区时，不算「还在岛上」（否则设计页永远收不起来）。
             if self.isPointerOverSettingsWindow(mouse), !self.isSettingsLivePreview {
@@ -1908,15 +2288,11 @@ final class IslandController: NSObject {
                 self.collapse(reason: "hoverEnd")
                 return
             }
-            let hit = self.pointerIslandHit(
-                mouse: mouse,
-                geometry: geometry,
-                expanded: true
-            )
-            if hit.retention {
+            let orphans = self.expandedOverlaysMissingPointerRetention(mouse: mouse)
+            if orphans.isEmpty {
                 self.isPointerOverIsland = true
-                AppLog.debug("Island", "收起前复查：仍在保展开区，取消收起", [
-                    "interactive": hit.interactive
+                AppLog.debug("Island", "收起前复查：展开屏均仍有指针，取消收起", [
+                    "focusID": self.pointerFocusDisplayID.map { Int($0) } ?? -1
                 ])
                 return
             }
@@ -1942,11 +2318,10 @@ final class IslandController: NSObject {
                 return
             }
             AppLog.warn("Island", "收起前复查：已离开保展开区", [
-                "interactive": hit.interactive,
+                "orphans": orphans.map { Int($0.displayID) },
+                "focusID": self.pointerFocusDisplayID.map { Int($0) } ?? -1,
                 "panelW": Int(self.viewModel.panelSize.width),
                 "panelH": Int(self.viewModel.panelSize.height),
-                "notchW": Int(geometry.notchWidth),
-                "notchH": Int(geometry.notchHeight),
                 "editing": IslandInteractionFocus.isEditing(in: self.window)
             ])
             self.collapse(reason: "hoverEnd")
@@ -1985,47 +2360,138 @@ final class IslandController: NSObject {
 
     // MARK: - Layout
 
-    private func installContent() {
-        let root = IslandContentView(
-            viewModel: viewModel,
-            settings: settings,
-            runtime: WidgetRuntime.shared
+    /// 按设置选中屏创建 / 回收浮层，并安装 Hosting。
+    private func syncOverlays(reason: String) {
+        // 用户点选挂窗时勿再 reconcile 回写 selectedDisplayIDs，否则会连环 sink → 反复建拆浮层。
+        if reason != "displaySelection" {
+            settings.reconcileSelectedDisplaysWithOnline()
+        }
+        let targets = IslandDisplayPolicy.resolveTargets(
+            selectedIDs: settings.selectedDisplayIDs
         )
-        let hosting = IslandHostingView(rootView: root)
-        hosting.translatesAutoresizingMaskIntoConstraints = true
-        hosting.appearance = NSAppearance(named: .darkAqua)
-        hosting.wantsLayer = true
-        hosting.layer?.backgroundColor = NSColor.clear.cgColor
-        hosting.onHorizontalPageSwipe = { [weak self] offset in
-            self?.commitPageSwipe(offset: offset, source: "hostingScroll")
+        let wanted = Set(targets.map { $0.1.screenID })
+        // 回收已不需要的屏。
+        for overlay in overlays where !wanted.contains(overlay.displayID) {
+            AppLog.warn("Island", "回收浮层", [
+                "id": Int(overlay.displayID),
+                "reason": reason
+            ])
+            overlay.tearDown()
         }
-        hostingView = hosting
-        AppLog.info("Island", "Hosting 安全区已清零，贴顶进刘海", [
-            "safeAreaTop": Int(hosting.safeAreaInsets.top)
-        ])
+        overlays.removeAll { !wanted.contains($0.displayID) }
 
-        hitTestView.wantsLayer = true
-        hitTestView.layer?.backgroundColor = NSColor.clear.cgColor
-        hitTestView.addSubview(hosting)
+        let hasCompactResident =
+            MediaCompactPresence.isActive
+            || FocusTimerSession.shared.showsCompactStandby
+            || DownloadCompactPresence.isActive
+        let hasNotice = IslandNoticeCenter.shared.slots.hasNoticePayload
+        // tip 共享展开：加回的屏应跟已展开兄弟同态，避免勾选后外接还是收起空岛。
+        let inheritExpanded = hasNotice && overlays.contains(where: \.isExpanded)
+        let inheritPanel = overlays.first(where: { $0.isExpanded && $0.panelSize.width > 1 })?.panelSize
+            ?? (hasCompactResident || hasNotice ? viewModel.panelSize : nil)
 
-        // SwiftUI DragGesture 在 nonactivating Panel 上不可靠；用 AppKit 平移识别拖拽翻页。
-        // 不可 delaysPrimaryMouseButtonEvents：否则会吞掉混音台按钮的 mouseDown。
-        let pan = HorizontalPagePanRecognizer(target: self, action: #selector(handlePagePan(_:)))
-        pan.delaysPrimaryMouseButtonEvents = false
-        hitTestView.addGestureRecognizer(pan)
-        pagePanRecognizer = pan
+        for (screen, geometry) in targets {
+            let id = geometry.screenID
+            let session: IslandOverlaySession
+            if let existing = overlays.first(where: { $0.displayID == id }) {
+                session = existing
+                let geometryChanged =
+                    session.geometry?.notchWidth != geometry.notchWidth
+                    || session.geometry?.notchHeight != geometry.notchHeight
+                    || session.geometry?.isCapsulePresentation != geometry.isCapsulePresentation
+                    || session.geometry?.topGap != geometry.topGap
+                session.screen = screen
+                session.geometry = geometry
+                // 已有浮层：勾选只改集合时几何通常不变，禁止无意义 refreshRoot 闪一下。
+                // 其它 reason（屏参 / 主题等）仍刷新。
+                if geometryChanged || reason != "displaySelection" {
+                    session.refreshRoot(
+                        viewModel: viewModel,
+                        settings: settings,
+                        runtime: WidgetRuntime.shared
+                    )
+                }
+            } else {
+                session = IslandOverlaySession(displayID: id)
+                // 胶囊空闲才藏黑条；已有 tip / 待命时首帧必须可见。
+                let initialHide = IslandDisplayPolicy.shouldInitiallyHideCapsuleIdle(
+                    isCapsule: geometry.isCapsulePresentation,
+                    hasNotice: hasNotice,
+                    hasCompactResident: hasCompactResident
+                )
+                session.hidesIdleVisual = initialHide
+                if inheritExpanded {
+                    session.isExpanded = true
+                }
+                if let inheritPanel, inheritPanel.width > 1, inheritPanel.height > 1 {
+                    session.panelSize = inheritPanel
+                } else {
+                    session.panelSize = geometry.compactSize
+                }
+                session.screen = screen
+                session.geometry = geometry
+                let root = IslandContentView(
+                    viewModel: viewModel,
+                    settings: settings,
+                    runtime: WidgetRuntime.shared,
+                    overlayUsesCapsule: geometry.isCapsulePresentation,
+                    overlayNotchHeight: geometry.notchHeight,
+                    overlayNotchWidth: geometry.notchWidth,
+                    overlayHidesIdleVisual: initialHide,
+                    overlayHidesForFullscreen: false,
+                    overlayIsExpanded: session.isExpanded,
+                    overlayPanelSize: session.panelSize
+                )
+                session.installHosting(
+                    rootView: root,
+                    onHorizontalPageSwipe: { [weak self] offset in
+                        self?.commitPageSwipe(offset: offset, source: "hostingScroll")
+                    },
+                    panTarget: self,
+                    panAction: #selector(handlePagePan(_:))
+                )
+                session.window.alphaValue = initialHide ? 0 : 1
+                overlays.append(session)
+                if islandRestingLevelStorage == nil {
+                    islandRestingLevelStorage = session.window.level
+                }
+                AppLog.warn("Island", "新建浮层", [
+                    "id": Int(id),
+                    "capsule": geometry.isCapsulePresentation,
+                    "initialHide": initialHide,
+                    "inheritExpanded": session.isExpanded,
+                    "topGap": geometry.topGap,
+                    "reason": reason,
+                    "selected": settings.selectedDisplayIDs.map { Int($0) }
+                ])
+                session.refreshRoot(
+                    viewModel: viewModel,
+                    settings: settings,
+                    runtime: WidgetRuntime.shared
+                )
+            }
+        }
+
+        // 稳定顺序：主屏优先，其余按 id。
+        overlays.sort { a, b in
+            let aMain = a.screen == NSScreen.main
+            let bMain = b.screen == NSScreen.main
+            if aMain != bMain { return aMain && !bMain }
+            return a.displayID < b.displayID
+        }
+
+        if let focus = pointerFocusDisplayID,
+           !overlays.contains(where: { $0.displayID == focus })
+        {
+            pointerFocusDisplayID = overlays.first?.displayID
+        }
+
         updatePagePanEnabled()
-
-        window.contentView = hitTestView
-        // 主题框层偶发带灰底，清掉后纯黑 fill 才贴得上刘海。
-        if let frameView = hitTestView.superview {
-            frameView.wantsLayer = true
-            frameView.layer?.backgroundColor = NSColor.clear.cgColor
-        }
-        AppLog.info("Island", "已安装岛内容与 device 纯黑底", [
-            "theme": settings.theme.rawValue,
-            "appearance": "darkAqua",
-            "fill": "deviceRGB"
+        AppLog.warn("Island", "浮层已同步", [
+            "reason": reason,
+            "count": overlays.count,
+            "ids": overlays.map { Int($0.displayID) },
+            "selected": settings.selectedDisplayIDs.map { Int($0) }
         ])
     }
 
@@ -2033,7 +2499,9 @@ final class IslandController: NSObject {
     private func updatePagePanEnabled() {
         let runtime = WidgetRuntime.shared
         let multi = runtime.pageIDs.count > 1 && !runtime.isTransientNoticePage
-        pagePanRecognizer?.isEnabled = multi
+        for overlay in overlays {
+            overlay.pagePanRecognizer?.isEnabled = multi
+        }
         if runtime.isTransientNoticePage {
             AppLog.debug("Overlay", "瞬时通知页已禁用翻页手势")
         }
@@ -2218,44 +2686,124 @@ final class IslandController: NSObject {
     }
 
     private func relayout(reason: String) {
-        let capsuleEnabled = settings.capsuleOnExternalDisplay
-        guard let preferred = NotchGeometryResolver.preferred(capsuleOnExternal: capsuleEnabled) else {
-            geometry = nil
-            targetScreen = nil
+        syncOverlays(reason: reason)
+        guard let primary = overlays.first, let geometry = primary.geometry else {
             viewModel.isVisibleOnDisplay = false
             viewModel.usesCapsulePresentation = false
-            window.orderOut(nil)
+            for overlay in overlays {
+                overlay.window.orderOut(nil)
+            }
             AppLog.warn("Island", "无可用屏几何，岛窗口已隐藏（可走菜单栏）", [
                 "reason": reason,
-                "capsuleSetting": capsuleEnabled
+                "selected": settings.selectedDisplayIDs.count
             ])
             return
         }
 
-        targetScreen = preferred.0
-        geometry = preferred.1
-        viewModel.notchHeight = preferred.1.notchHeight
-        viewModel.notchWidth = preferred.1.notchWidth
-        viewModel.usesCapsulePresentation = preferred.1.isCapsulePresentation
+        // ViewModel 几何以焦点屏 / 主浮层为准；各窗框与 Content 呈现仍用各自 geometry。
+        let focusGeometry = focusedOverlay?.geometry ?? geometry
+        viewModel.notchHeight = focusGeometry.notchHeight
+        viewModel.notchWidth = focusGeometry.notchWidth
+        viewModel.usesCapsulePresentation = focusGeometry.isCapsulePresentation
         viewModel.isVisibleOnDisplay = true
-        viewModel.maxExpandedWidth = preferred.1.maxExpandedWidth
-        if !viewModel.isExpanded {
-            viewModel.panelSize = preferred.1.compactSize
+        viewModel.maxExpandedWidth = focusGeometry.maxExpandedWidth
+        // 有待命内容时勿用「焦点屏刘海/胶囊」压掉共享 panelSize（外接焦点会把内置音乐岛压窄）。
+        let hasCompactResident =
+            MediaCompactPresence.isActive
+            || FocusTimerSession.shared.showsCompactStandby
+            || DownloadCompactPresence.isActive
+        if !viewModel.isExpanded, !hasCompactResident {
+            viewModel.panelSize = focusGeometry.compactSize
         }
-        AppLog.info("Notch", preferred.1.isCapsulePresentation ? "对齐外接胶囊" : "对齐刘海", [
+        AppLog.warn("Notch", "对齐岛几何", [
             "reason": reason,
-            "display": Int(preferred.1.screenID),
-            "capsule": preferred.1.isCapsulePresentation,
-            "topGap": preferred.1.topGap,
-            "notchW": preferred.1.notchWidth,
-            "notchH": preferred.1.notchHeight,
-            "panelW": viewModel.panelSize.width,
-            "panelH": viewModel.panelSize.height,
-            "windowW": preferred.1.windowSize.width
+            "overlays": overlays.count,
+            "primary": Int(geometry.screenID),
+            "capsule": viewModel.usesCapsulePresentation,
+            "hasNotch": geometry.hasNotch,
+            "topGap": geometry.topGap,
+            "notchW": geometry.notchWidth,
+            "notchH": geometry.notchHeight,
+            "panelW": Int(viewModel.panelSize.width),
+            "panelH": Int(viewModel.panelSize.height),
+            "expanded": viewModel.isExpanded
         ])
-        // 窗口固定最大宽占位；面板由内容测量撑开，在窗内居中。
+        // 先结算空闲隐藏，再占位 orderFront，杜绝空黑胶囊首帧。
+        refreshCapsuleIdleVisual(reason: reason)
         applyWindowFrame(animated: false)
         updateVisibility()
+    }
+
+    /// 胶囊空闲：无 tip / 无待命内容时藏空黑胶囊（窗 alpha=0，热区仍在）。
+    /// 有控制台等常驻页 → 悬停可展开；纯空态悬停不展开（`allowsHoverExpand`）。
+    /// 多屏：按本屏 `isExpanded` 结算，勿用全局 OR 把未展开的外接也揭开。
+    private func refreshCapsuleIdleVisual(reason: String) {
+        let hasCompact =
+            MediaCompactPresence.isActive
+            || FocusTimerSession.shared.showsCompactStandby
+            || DownloadCompactPresence.isActive
+        let hasNotice = IslandNoticeCenter.shared.slots.hasNoticePayload
+        var anyHide = false
+        var changed = false
+        var perOverlay: [[String: Any]] = []
+        for overlay in overlays {
+            let isCapsule = overlay.geometry?.isCapsulePresentation == true
+            let topGap = overlay.geometry?.topGap ?? -1
+            let expandedForHide = IslandCapsulePresentation.effectiveExpandedForIdleHide(
+                isExpanded: overlay.isExpanded,
+                hasNotice: hasNotice,
+                hasCompactResident: hasCompact,
+                pointerOverIsland: isPointerOverIsland && overlay.displayID == pointerFocusDisplayID,
+                settingsLivePreview: isSettingsLivePreview
+            )
+            let hide = IslandCapsulePresentation.shouldHideIdleVisual(
+                isCapsule: isCapsule,
+                isExpanded: expandedForHide,
+                hasNotice: hasNotice,
+                hasCompactResident: hasCompact
+            )
+            if hide { anyHide = true }
+            let before = overlay.hidesIdleVisual
+            if before != hide {
+                overlay.hidesIdleVisual = hide
+                changed = true
+                overlay.refreshRoot(
+                    viewModel: viewModel,
+                    settings: settings,
+                    runtime: WidgetRuntime.shared
+                )
+            }
+            perOverlay.append([
+                "id": Int(overlay.displayID),
+                "capsule": isCapsule,
+                "topGap": topGap,
+                "localExpanded": overlay.isExpanded,
+                "expandedForHide": expandedForHide,
+                "hideBefore": before,
+                "hide": hide,
+                "alpha": overlay.window.alphaValue
+            ])
+        }
+        viewModel.hidesCapsuleIdleVisual = anyHide
+        updateVisibility()
+        if changed {
+            updateInteractiveFrame()
+        }
+        AppLog.warn("Island", "胶囊空闲可视结算", [
+            "reason": reason,
+            "changed": changed,
+            "anyHide": anyHide,
+            "anyExpanded": anyOverlayExpanded,
+            "pointer": isPointerOverIsland,
+            "settingsPreview": isSettingsLivePreview,
+            "notice": hasNotice,
+            "compact": hasCompact,
+            "media": MediaCompactPresence.isActive,
+            "focus": FocusTimerSession.shared.showsCompactStandby,
+            "download": DownloadCompactPresence.isActive,
+            "overlays": overlays.count,
+            "detail": String(describing: perOverlay)
+        ])
     }
 
     private func handleAppearanceChange(_ appearance: IslandAppearance) {
@@ -2279,79 +2827,108 @@ final class IslandController: NSObject {
     }
 
     private func applyWindowFrame(animated: Bool) {
-        guard let geometry else { return }
         _ = animated // 窗体尺寸不跟宽度做 AppKit 动画，避免与 SwiftUI 面板抢裁切。
-        viewModel.maxExpandedWidth = geometry.maxExpandedWidth
-        // 窗口始终按最大占位；可见面板宽高由内容测量写入 viewModel.panelSize。
-        let frame = geometry.windowFrameOnScreen()
-        window.setFrame(frame, display: true)
-        hostingView?.frame = hitTestView.bounds
-        updateInteractiveFrame()
-        AppLog.debug("Island", "窗口占位已更新", [
-            "windowW": frame.width,
-            "windowH": frame.height,
-            "panelW": viewModel.panelSize.width,
-            "panelH": viewModel.panelSize.height
-        ])
-
-        if viewModel.isVisibleOnDisplay && !viewModel.isHiddenForFullscreen {
-            window.orderFrontRegardless()
+        guard !overlays.isEmpty else { return }
+        if let geometry {
+            viewModel.maxExpandedWidth = geometry.maxExpandedWidth
         }
+        for overlay in overlays {
+            guard let geometry = overlay.geometry else { continue }
+            let frame = geometry.windowFrameOnScreen()
+            overlay.applyWindowFrame(frame)
+            if viewModel.isVisibleOnDisplay, !overlay.hidesForFullscreen {
+                // 先写 alpha 再 orderFront，避免胶囊空闲黑条在 updateVisibility 前闪一帧。
+                overlay.window.alphaValue = overlay.hidesIdleVisual ? 0 : 1
+                overlay.window.orderFrontRegardless()
+            } else if overlay.hidesForFullscreen {
+                overlay.window.alphaValue = 0
+                overlay.window.orderOut(nil)
+            }
+        }
+        updateInteractiveFrame()
+        AppLog.warn("Island", "窗口占位已更新", [
+            "overlays": overlays.count,
+            "panelW": Int(viewModel.panelSize.width),
+            "panelH": Int(viewModel.panelSize.height),
+            "expanded": viewModel.isExpanded,
+            "detail": String(describing: overlays.map { o -> [String: Any] in
+                [
+                    "id": Int(o.displayID),
+                    "capsule": o.geometry?.isCapsulePresentation == true,
+                    "hide": o.hidesIdleVisual,
+                    "alpha": o.window.alphaValue,
+                    "w": Int(o.window.frame.width),
+                    "h": Int(o.window.frame.height)
+                ]
+            })
+        ])
     }
 
+    /// 可点区按本屏 `isExpanded` / `panelSize` 结算。
+    /// `expanded:` 仅兼容旧调用，**禁止**用来把其它屏一刀切成同一展开态。
     private func updateInteractiveFrame(expanded: Bool? = nil) {
-        guard let geometry else { return }
-        let windowFrame = window.frame
-        let isExpanded = expanded ?? viewModel.isExpanded
-        // 展开 / 收起 / 待命一律以内容（或收起几何）写入的 panelSize 为准；
-        // 翼 tip（通知 / 专注终局）额外抬到预备双翼宽，保证右翼控件落在 HitTest 内。
+        _ = expanded
         let noticeSlots = IslandNoticeCenter.shared.slots
         let focusCompletedWing = WidgetRuntime.shared.activeID == FocusTimerWidget.manifest.id
             && FocusTimerSession.shared.phase == .completed
-        let panel = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
-            current: viewModel.panelSize,
-            notchWidth: geometry.notchWidth,
-            notchHeight: geometry.notchHeight,
-            usesNotchWingChrome: noticeSlots.anyUsesNotchWingChrome || focusCompletedWing,
-            wingWidth: focusCompletedWing
-                ? FocusTimerContentSize.completedWingWidth
-                : noticeSlots.wingTipPreparedWingWidth,
-            focusCompletedFlush: focusCompletedWing
-        )
-        let offsetX = currentPanelHorizontalOffset(panel: panel)
-        // 面板在窗内水平居中（圆岛再加右偏）、贴顶（AppKit 原点左下）。
-        // 收起态外扩：右计时翼 / 停止钮加大热区时仍落在 hitTest 内，禁止贴边穿透掐 hover。
-        let padX = isExpanded ? 0 : IslandExpandedPanelPolicy.collapsedInteractivePadX
-        let padY = isExpanded ? 0 : IslandExpandedPanelPolicy.collapsedInteractivePadY
-        let interactive = CGRect(
-            x: (windowFrame.width - panel.width) / 2 + offsetX - padX,
-            y: windowFrame.height - panel.height - padY,
-            width: panel.width + padX * 2,
-            height: panel.height + padY * 2
-        )
-        hitTestView.interactiveFrame = interactive
-        window.interactiveFrameInWindow = interactive
-        let fields: [String: Any] = [
-            "expanded": isExpanded,
-            "vmExpanded": viewModel.isExpanded,
-            "x": Int(interactive.origin.x),
-            "y": Int(interactive.origin.y),
-            "w": Int(interactive.width),
-            "h": Int(interactive.height),
-            "offsetX": Int(offsetX),
-            "clickThrough": window.ignoresMouseEvents,
-            "controlDeck": WidgetRuntime.shared.isControlDeckPage
-        ]
-        if WidgetRuntime.shared.isControlDeckPage || isExpanded {
-            AppLog.info("Overlay", "可点区域已更新", fields)
-        } else {
-            AppLog.debug("Overlay", "可点区域已更新", fields)
+        for overlay in overlays {
+            guard let geometry = overlay.geometry else { continue }
+            let windowFrame = overlay.window.frame
+            let localExpanded = overlay.isExpanded
+            let currentPanel: CGSize = {
+                if localExpanded {
+                    if overlay.panelSize.width > 1, overlay.panelSize.height > 1 {
+                        return overlay.panelSize
+                    }
+                    if viewModel.panelSize.width > 1, viewModel.panelSize.height > 1 {
+                        return viewModel.panelSize
+                    }
+                } else if overlay.panelSize.width > geometry.compactSize.width + 0.5
+                    || overlay.panelSize.height > geometry.compactSize.height + 0.5
+                {
+                    // 收起待命双翼等：本屏已抬宽的 panelSize，勿退回裸刘海宽。
+                    return overlay.panelSize
+                }
+                return geometry.compactSize
+            }()
+            // 展开 / 收起 / 待命一律以本屏为准；
+            // 翼 tip（通知 / 专注终局）额外抬到预备双翼宽，保证右翼控件落在 HitTest 内。
+            let panel = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
+                current: currentPanel,
+                notchWidth: geometry.notchWidth,
+                notchHeight: geometry.notchHeight,
+                usesNotchWingChrome: noticeSlots.anyUsesNotchWingChrome || focusCompletedWing,
+                wingWidth: focusCompletedWing
+                    ? FocusTimerContentSize.completedWingWidth
+                    : noticeSlots.wingTipPreparedWingWidth,
+                focusCompletedFlush: focusCompletedWing
+            )
+            let offsetX = currentPanelHorizontalOffset(panel: panel)
+            let padX = localExpanded ? 0 : IslandExpandedPanelPolicy.collapsedInteractivePadX
+            let padY = localExpanded ? 0 : IslandExpandedPanelPolicy.collapsedInteractivePadY
+            let interactive = CGRect(
+                x: (windowFrame.width - panel.width) / 2 + offsetX - padX,
+                y: windowFrame.height - panel.height - padY,
+                width: panel.width + padX * 2,
+                height: panel.height + padY * 2
+            )
+            overlay.hitTestView.interactiveFrame = interactive
+            overlay.window.interactiveFrameInWindow = interactive
         }
+        AppLog.debug("Overlay", "可点区域已更新", [
+            "anyExpanded": anyOverlayExpanded,
+            "overlays": overlays.count,
+            "local": overlays.map { ["id": Int($0.displayID), "exp": $0.isExpanded] as [String: Any] },
+            "panelW": Int(viewModel.panelSize.width),
+            "panelH": Int(viewModel.panelSize.height)
+        ])
     }
 
     /// 收起态双翼 / 仅计时：可点区不得窄于可见待命，否则右翼 morph 贴边误收。
+    /// 多屏：只抬**未展开**各屏的 panelSize；另一屏悬停展开时仍须保证本屏双翼可点。
     private func ensureCollapsedCompactPanelSizeIfNeeded(geometry: NotchGeometry) {
-        guard !viewModel.isExpanded else { return }
+        let collapsed = overlays.filter { !$0.isExpanded }
+        guard !collapsed.isEmpty else { return }
         let slots = IslandNoticeCenter.shared.slots
         let mediaFocusDual = MediaCompactPresence.isActive
             && FocusTimerSession.shared.showsCompactStandby
@@ -2361,67 +2938,85 @@ final class IslandController: NSObject {
             && FocusTimerSession.shared.showsCompactStandby
             && !MediaCompactPresence.isActive
             && !slots.hasNoticePayload
-        let size: CGSize
-        let reason: String
-        // 音乐+计时 / 下载+计时：即使 slots 尚未写成 .dual，也按双翼地板抬宽，避免右翼落在可点区外。
-        if case .dual = slots.resolvedLayout {
-            size = IslandChrome.preparedDualFlushPanelSize(
-                notchWidth: geometry.notchWidth,
-                notchHeight: geometry.notchHeight,
-                rightIsOrb: slots.usesDualFlushWithRightOrb,
-                wingWidth: slots.dualFlushWingWidth
-            )
-            reason = "compactDualFlushFloor"
-        } else if mediaFocusDual || downloadFocusDual {
-            size = IslandChrome.preparedDualFlushPanelSize(
-                notchWidth: geometry.notchWidth,
-                notchHeight: geometry.notchHeight,
-                rightIsOrb: false,
-                wingWidth: IslandChrome.dualFlushLeftWingWidth
-            )
-            reason = mediaFocusDual ? "mediaFocusDualFloor" : "downloadFocusDualFloor"
-        } else if FocusTimerSession.shared.showsCompactStandby,
-                  !MediaCompactPresence.isActive,
-                  !DownloadCompactPresence.isActive
-        {
-            let height = NotchGeometry.compactPanelHeight(notchHeight: geometry.notchHeight)
-            let width: CGFloat = {
-                if FocusTimerSession.shared.snapshot.isCountUp {
-                    return NotchGeometry.focusTimerCountUpStandbyWidth(
-                        elapsedSeconds: FocusTimerSession.shared.snapshot.elapsedSeconds
-                    )
-                }
-                return NotchGeometry.focusTimerStandbyWidth(
-                    extendStepMinutes: FocusTimerSettings.shared.extendStepMinutes
+        let hasStandbyFloor: Bool = {
+            if case .dual = slots.resolvedLayout { return true }
+            if mediaFocusDual || downloadFocusDual { return true }
+            if FocusTimerSession.shared.showsCompactStandby,
+               !MediaCompactPresence.isActive,
+               !DownloadCompactPresence.isActive
+            {
+                return true
+            }
+            return false
+        }()
+        guard hasStandbyFloor else { return }
+
+        var changed = false
+        var reason = "compactStandbyFloor"
+        for overlay in collapsed {
+            guard let geo = overlay.geometry else { continue }
+            let size: CGSize
+            if case .dual = slots.resolvedLayout {
+                size = IslandChrome.preparedDualFlushPanelSize(
+                    notchWidth: geo.notchWidth,
+                    notchHeight: geo.notchHeight,
+                    rightIsOrb: slots.usesDualFlushWithRightOrb,
+                    wingWidth: slots.dualFlushWingWidth
                 )
-            }()
-            size = CGSize(
-                width: NotchGeometry.pixelAlign(max(geometry.notchWidth * NotchGeometry.compactScale, width)),
-                height: height
-            )
-            reason = "focusStandbyFloor"
-        } else {
-            return
+                reason = "compactDualFlushFloor"
+            } else if mediaFocusDual || downloadFocusDual {
+                size = IslandChrome.preparedDualFlushPanelSize(
+                    notchWidth: geo.notchWidth,
+                    notchHeight: geo.notchHeight,
+                    rightIsOrb: false,
+                    wingWidth: IslandChrome.dualFlushLeftWingWidth
+                )
+                reason = mediaFocusDual ? "mediaFocusDualFloor" : "downloadFocusDualFloor"
+            } else {
+                let height = NotchGeometry.compactPanelHeight(notchHeight: geo.notchHeight)
+                let width: CGFloat = {
+                    if FocusTimerSession.shared.snapshot.isCountUp {
+                        return NotchGeometry.focusTimerCountUpStandbyWidth(
+                            elapsedSeconds: FocusTimerSession.shared.snapshot.elapsedSeconds
+                        )
+                    }
+                    return NotchGeometry.focusTimerStandbyWidth(
+                        extendStepMinutes: FocusTimerSettings.shared.extendStepMinutes
+                    )
+                }()
+                size = CGSize(
+                    width: NotchGeometry.pixelAlign(max(geo.notchWidth * NotchGeometry.compactScale, width)),
+                    height: height
+                )
+                reason = "focusStandbyFloor"
+            }
+            let needs =
+                size.width - overlay.panelSize.width > 0.5
+                || size.height - overlay.panelSize.height > 0.5
+            guard needs else { continue }
+            overlay.panelSize = size
+            changed = true
         }
-        let needs =
-            size.width - viewModel.panelSize.width > 0.5
-            || size.height - viewModel.panelSize.height > 0.5
-        guard needs else { return }
+        guard changed else { return }
         AppLog.warn("Island", "收起待命可点区过窄，抬回可见宽", [
             "reason": reason,
-            "fromW": Int(viewModel.panelSize.width),
-            "fromH": Int(viewModel.panelSize.height),
-            "toW": Int(size.width),
-            "toH": Int(size.height)
+            "collapsed": collapsed.count,
+            "anyExpanded": anyOverlayExpanded,
+            "focusW": Int(geometry.notchWidth)
         ])
-        // 直接抬宽，勿走 forcePanelSize（会 allowPanelShrink，Preference 立刻又缩回去抖 hover）。
-        viewModel.panelSize = IslandPanelSizing.clamp(
-            size,
-            notchWidth: viewModel.notchWidth,
-            notchHeight: viewModel.notchHeight,
-            maxWidth: viewModel.maxExpandedWidth
-        )
-        updateInteractiveFrame(expanded: false)
+        // 无屏展开时同步 VM，供 Preference / 日志；有屏展开时勿压掉展开尺寸。
+        if !anyOverlayExpanded {
+            let focusSize = collapsed.first(where: { $0.displayID == geometry.screenID })?.panelSize
+                ?? collapsed.first?.panelSize
+                ?? viewModel.panelSize
+            viewModel.panelSize = IslandPanelSizing.clamp(
+                focusSize,
+                notchWidth: viewModel.notchWidth,
+                notchHeight: viewModel.notchHeight,
+                maxWidth: viewModel.maxExpandedWidth
+            )
+        }
+        updateInteractiveFrame()
     }
 
     /// 「已复制」圆岛相对刘海中心右偏；双槽非对称左移让左翼往左伸；其它为 0。
@@ -2441,48 +3036,120 @@ final class IslandController: NSObject {
         return 0
     }
 
-    private func applyFullscreen(appFullscreen: Bool, systemOverlay: Bool) {
-        // Dock「App」/ Siri 启动台层级低于岛窗，必须让路；不受「全屏时禁用」开关影响。
-        let shouldHide = IslandFullscreenHidePolicy.shouldHideIsland(
-            appFullscreen: appFullscreen,
-            systemOverlay: systemOverlay,
-            hideInFullscreenSetting: settings.hideInFullscreen
-        )
-        viewModel.isHiddenForFullscreen = shouldHide
-        if shouldHide {
+    private func applyFullscreen(
+        coveredDisplayIDs: Set<CGDirectDisplayID>,
+        systemOverlay: Bool
+    ) {
+        // Dock「App」/ Siri 启动台：全部屏让路。绿钮/铺满：只藏被盖住的屏。
+        var anyHide = false
+        var changed = false
+        for overlay in overlays {
+            let covered = coveredDisplayIDs.contains(overlay.displayID)
+            let hide = IslandFullscreenHidePolicy.shouldHideOverlay(
+                displayIsFullscreenCovered: covered,
+                systemOverlay: systemOverlay,
+                hideInFullscreenSetting: settings.hideInFullscreen
+            )
+            if hide { anyHide = true }
+            guard overlay.hidesForFullscreen != hide else { continue }
+            overlay.hidesForFullscreen = hide
+            changed = true
+            overlay.refreshRoot(
+                viewModel: viewModel,
+                settings: settings,
+                runtime: WidgetRuntime.shared
+            )
+        }
+        // VM 旗标：全部屏都藏时才挡全局路径；部分屏全屏时外接仍可悬停。
+        let allHidden = systemOverlay
+            || (!overlays.isEmpty && overlays.allSatisfy(\.hidesForFullscreen))
+        viewModel.isHiddenForFullscreen = allHidden
+        if allHidden {
             collapseWorkItem?.cancel()
             isPointerOverIsland = false
-            setClickThrough(true, reason: systemOverlay ? "systemOverlayHide" : "fullscreenHide")
+            setClickThrough(true, reason: systemOverlay ? "systemOverlayHide" : "fullscreenHideAll")
             if viewModel.isExpanded {
                 viewModel.collapse()
             }
+        } else if anyHide, viewModel.isExpanded {
+            // 仅部分屏全屏：若指针焦点屏被藏，收起共享展开态，避免外接空大岛。
+            let focusHidden = overlays
+                .first { $0.displayID == pointerFocusDisplayID }?
+                .hidesForFullscreen == true
+            if focusHidden, !isPointerOverIsland {
+                collapseWorkItem?.cancel()
+                viewModel.collapse()
+                refreshCapsuleIdleVisual(reason: "fullscreenPartialCollapse")
+            }
         }
-        AppLog.warn("Overlay", shouldHide ? "遮罩隐藏岛" : "遮罩恢复岛", [
-            "appFullscreen": appFullscreen,
+        AppLog.warn("Overlay", anyHide || systemOverlay ? "遮罩隐藏岛" : "遮罩恢复岛", [
+            "covered": coveredDisplayIDs.map { Int($0) },
             "systemOverlay": systemOverlay,
             "setting": settings.hideInFullscreen,
-            "shouldHide": shouldHide
+            "anyHide": anyHide,
+            "allHidden": allHidden,
+            "changed": changed
         ])
         updateVisibility()
     }
 
     private func updateVisibility() {
-        let show = viewModel.isVisibleOnDisplay && !viewModel.isHiddenForFullscreen
-        if show {
-            window.alphaValue = 1
-            window.orderFrontRegardless()
-            // 下一帧 poll 会按指针位置决定是否穿透；默认先穿透，避免启动即挡点击。
+        guard viewModel.isVisibleOnDisplay else {
+            setClickThrough(true, reason: "orderOut")
+            for overlay in overlays {
+                overlay.window.orderOut(nil)
+            }
+            AppLog.warn("Island", "浮层可见性更新", [
+                "show": false,
+                "reason": "notVisibleOnDisplay",
+                "overlays": overlays.count
+            ])
+            return
+        }
+
+        var detail: [[String: Any]] = []
+        var anyShown = false
+        for overlay in overlays {
+            if overlay.hidesForFullscreen {
+                overlay.window.alphaValue = 0
+                overlay.window.orderOut(nil)
+                detail.append([
+                    "id": Int(overlay.displayID),
+                    "capsule": overlay.geometry?.isCapsulePresentation == true,
+                    "fsHide": true,
+                    "idleHide": overlay.hidesIdleVisual,
+                    "alpha": 0,
+                    "visible": false
+                ])
+                continue
+            }
+            // 胶囊空闲：窗留着做悬停探测，alpha=0 藏空黑条（按屏独立）。
+            let alpha: CGFloat = overlay.hidesIdleVisual ? 0 : 1
+            overlay.window.alphaValue = alpha
+            overlay.window.orderFrontRegardless()
+            anyShown = true
+            detail.append([
+                "id": Int(overlay.displayID),
+                "capsule": overlay.geometry?.isCapsulePresentation == true,
+                "fsHide": false,
+                "idleHide": overlay.hidesIdleVisual,
+                "hide": overlay.hidesIdleVisual,
+                "alpha": alpha,
+                "visible": overlay.window.isVisible
+            ])
+        }
+        AppLog.warn("Island", "浮层可见性更新", [
+            "show": anyShown,
+            "allFullscreenHidden": viewModel.isHiddenForFullscreen,
+            "expanded": viewModel.isExpanded,
+            "detail": String(describing: detail)
+        ])
+        if anyShown {
             if !isPointerOverIsland {
                 setClickThrough(true, reason: "shownIdle")
             }
-        } else if viewModel.isVisibleOnDisplay, viewModel.isHiddenForFullscreen {
-            // 真正移出屏幕层级，避免仍挡事件；常驻黑块本身也看不见，靠「悬停无法展开」验证。
-            setClickThrough(true, reason: "orderOutFullscreen")
-            window.alphaValue = 0
-            window.orderOut(nil)
         } else {
-            setClickThrough(true, reason: "orderOut")
-            window.orderOut(nil)
+            setClickThrough(true, reason: "orderOutFullscreen")
         }
     }
 }

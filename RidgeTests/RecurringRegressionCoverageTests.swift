@@ -26,7 +26,7 @@ final class RecurringRegressionCoverageTests: XCTestCase {
     func test_recurringManifest_matchesDocumentedTableCount() {
         XCTAssertEqual(
             RecurringRegressionManifest.all.count,
-            17,
+            18,
             "增减 recurring 项时同步改 Manifest、REGRESSION_CATALOG 顶部表与本断言"
         )
         let unique = Set(RecurringRegressionManifest.ids)
@@ -44,6 +44,68 @@ final class RecurringRegressionCoverageTests: XCTestCase {
                 "UIStyleLock 模块 \(id) 缺少 \(name)；改长相须同步单测"
             )
         }
+    }
+
+    // MARK: - capsule-idle-empty-black
+
+    func test_capsuleIdleEmptyBlack_idleAlwaysHides() {
+        XCTAssertTrue(
+            IslandCapsulePresentation.shouldHideIdleVisual(
+                isCapsule: true,
+                isExpanded: false,
+                hasNotice: false,
+                hasCompactResident: false
+            )
+        )
+    }
+
+    func test_capsuleIdleEmptyBlack_expandedAlwaysShowsEvenWithoutPointer() {
+        let expanded = IslandCapsulePresentation.effectiveExpandedForIdleHide(
+            isExpanded: true,
+            hasNotice: false,
+            hasCompactResident: false,
+            pointerOverIsland: false,
+            settingsLivePreview: false
+        )
+        XCTAssertTrue(expanded)
+        XCTAssertFalse(
+            IslandCapsulePresentation.shouldHideIdleVisual(
+                isCapsule: true,
+                isExpanded: expanded,
+                hasNotice: false,
+                hasCompactResident: false
+            )
+        )
+    }
+
+    func test_capsuleIdleEmptyBlack_mediaCompactShowsWhileCollapsed() {
+        XCTAssertFalse(
+            IslandCapsulePresentation.shouldHideIdleVisual(
+                isCapsule: true,
+                isExpanded: false,
+                hasNotice: false,
+                hasCompactResident: true
+            )
+        )
+    }
+
+    func test_capsuleIdleEmptyBlack_hoverExpandStillShows() {
+        let hovering = IslandCapsulePresentation.effectiveExpandedForIdleHide(
+            isExpanded: true,
+            hasNotice: false,
+            hasCompactResident: false,
+            pointerOverIsland: true,
+            settingsLivePreview: false
+        )
+        XCTAssertTrue(hovering)
+        XCTAssertFalse(
+            IslandCapsulePresentation.shouldHideIdleVisual(
+                isCapsule: true,
+                isExpanded: hovering,
+                hasNotice: false,
+                hasCompactResident: false
+            )
+        )
     }
 
     // MARK: - tip-outline-panel 补强

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct IslandSettingsPane: View {
     @ObservedObject var settings: IslandSettings
+    @State private var connectedScreens: [IslandDisplayPolicy.ScreenInfo] = IslandDisplayPolicy.connectedScreens()
 
     /// 下圆角曲率预设（仅 pt；默认 18）。
     private enum CornerRadiusPreset: Double, CaseIterable, Identifiable {
@@ -19,7 +20,7 @@ struct IslandSettingsPane: View {
             ScrollView {
                 // 标题 / 说明在顶栏左上，页内从主题卡开始。
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    capsuleExternalCard
+                    displaysCard
                     themeCard
                     Grid(horizontalSpacing: SettingsChrome.Spacing.stack, verticalSpacing: SettingsChrome.Spacing.stack) {
                         GridRow(alignment: .top) {
@@ -76,21 +77,72 @@ struct IslandSettingsPane: View {
         .onChange(of: settings.theme) { _, value in
             AppLog.info("Settings", "预设主题", ["theme": value.rawValue])
         }
-        .onChange(of: settings.capsuleOnExternalDisplay) { _, value in
-            AppLog.info("Settings", "外接胶囊态", ["enabled": value])
+        .onAppear {
+            refreshConnectedScreens()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+        ) { _ in
+            refreshConnectedScreens()
         }
     }
 
-    // MARK: - Capsule on external
+    private func refreshConnectedScreens() {
+        connectedScreens = IslandDisplayPolicy.connectedScreens()
+        AppLog.debug("Settings", "显示器列表已刷新", [
+            "online": connectedScreens.count,
+            "nsScreens": NSScreen.screens.count,
+            "names": connectedScreens.map(\.name),
+            "mirrored": connectedScreens.filter(\.isMirrored).count
+        ])
+    }
 
-    private var capsuleExternalCard: some View {
-        SettingsCard {
-            SettingsSwitchRow(
-                title: L10n.Settings.capsuleOnExternal,
-                subtitle: L10n.Settings.capsuleOnExternalSubtitle,
-                isOn: $settings.capsuleOnExternalDisplay
+    // MARK: - Displays
+
+    private var displaysCard: some View {
+        SettingsBentoCard {
+            SettingsBentoCardTitle(
+                symbol: "display.2",
+                tint: SettingsChrome.primary,
+                title: L10n.Settings.displaysTitle
             )
+
+            Text(L10n.Settings.displaysSubtitle)
+                .font(SettingsChrome.Font.caption)
+                .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // 与主题卡同款：横向长卡片 + 顶部示意条；默认全选，可多选调整。
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(connectedScreens) { screen in
+                    IslandDisplayChip(
+                        title: screen.name,
+                        subtitle: nil,
+                        badges: displayBadges(for: screen),
+                        silhouette: screen.hasHardwareNotch ? .notch : .capsule,
+                        selected: settings.selectedDisplayIDs.contains(screen.displayID)
+                    ) {
+                        settings.toggleDisplaySelection(screen.displayID)
+                    }
+                }
+            }
         }
+    }
+
+    private func displayBadges(for screen: IslandDisplayPolicy.ScreenInfo) -> [String] {
+        var badges: [String] = []
+        if screen.isMain {
+            badges.append(L10n.Settings.displaysMainBadge)
+        }
+        badges.append(
+            screen.hasHardwareNotch
+                ? L10n.Settings.displaysNotchBadge
+                : L10n.Settings.displaysCapsuleBadge
+        )
+        if screen.isMirrored {
+            badges.append(L10n.Settings.displaysMirrorBadge)
+        }
+        return badges
     }
 
     // MARK: - Theme
@@ -375,6 +427,122 @@ struct IslandSettingsPane: View {
         }
     }
 
+}
+
+/// 显示器选择长卡片：顶部岛形示意 + 名称，样式对齐主题色卡。
+private struct IslandDisplayChip: View {
+    enum Silhouette {
+        case notch
+        case capsule
+    }
+
+    let title: String
+    let subtitle: String?
+    let badges: [String]
+    let silhouette: Silhouette
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                displaySilhouette
+                    .frame(maxWidth: .infinity)
+                    .frame(height: IslandBottomRadiusPolicy.settingsIslandSwatchHeight)
+
+                HStack(spacing: 4) {
+                    Text(title)
+                        .font(selected ? SettingsChrome.Font.chipSelected : SettingsChrome.Font.chip)
+                        .foregroundStyle(SettingsChrome.onSurface)
+                        .lineLimit(1)
+                    Spacer(minLength: 2)
+                    if selected {
+                        Text(L10n.Settings.displaysInUse)
+                            .font(SettingsChrome.Font.badgeTiny)
+                            .foregroundStyle(SettingsChrome.primary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(
+                                Capsule().fill(SettingsChrome.primary.opacity(0.12))
+                            )
+                    }
+                }
+
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(SettingsChrome.Font.footnote)
+                        .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                        .lineLimit(1)
+                }
+
+                if !badges.isEmpty {
+                    HStack(spacing: 4) {
+                        ForEach(badges, id: \.self) { badge in
+                            Text(badge)
+                                .font(SettingsChrome.Font.badgeTiny)
+                                .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(SettingsChrome.surfaceContainer))
+                        }
+                    }
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(selected ? SettingsChrome.primary.opacity(0.08) : Color.white)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        selected ? SettingsChrome.primary : Color.black.opacity(0.05),
+                        lineWidth: selected ? 2 : 1
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var displaySilhouette: some View {
+        let fill = Color(red: 0.08, green: 0.09, blue: 0.11)
+        switch silhouette {
+        case .notch:
+            ZStack(alignment: .top) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(SettingsChrome.surfaceContainer)
+                notchBar(fill: fill, width: 52)
+                    .padding(.top, 0)
+            }
+        case .capsule:
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(SettingsChrome.surfaceContainer)
+                capsuleBar(fill: fill, width: 56)
+            }
+        }
+    }
+
+    private func notchBar(fill: Color, width: CGFloat) -> some View {
+        UnevenRoundedRectangle(
+            topLeadingRadius: 0,
+            bottomLeadingRadius: 8,
+            bottomTrailingRadius: 8,
+            topTrailingRadius: 0,
+            style: .continuous
+        )
+        .fill(fill)
+        .frame(width: width, height: 14)
+    }
+
+    private func capsuleBar(fill: Color, width: CGFloat) -> some View {
+        Capsule()
+            .fill(fill)
+            .frame(width: width, height: 14)
+    }
 }
 
 private struct IslandThemeChip: View {

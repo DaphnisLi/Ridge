@@ -11,7 +11,8 @@ enum UIStyleLock {
         "focusCountUpButton",
         "focusCompactMetrics",
         "islandChromeContent",
-        "standbyControlChrome"
+        "standbyControlChrome",
+        "capsulePresentation"
     ]
 
     /// 覆盖闸门：每个 pinned id 须存在对应测试方法名。

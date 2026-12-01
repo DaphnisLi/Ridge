@@ -121,6 +121,13 @@ enum RecurringRegressionManifest {
             testNamePrefixes: [
                 "test_uiStyleLock_"
             ]
+        ),
+        Entry(
+            id: "capsule-idle-empty-black",
+            testNamePrefixes: [
+                "test_capsuleIdleEmptyBlack_",
+                "test_multiDisplay_"
+            ]
         )
     ]
 
@@ -149,6 +156,7 @@ enum RecurringRegressionManifest {
         names.append(contentsOf: testMethodNames(in: RecurringRegressionCoverageTests.self))
         names.append(contentsOf: testMethodNames(in: IslandNoticeLayoutMatrixTests.self))
         names.append(contentsOf: testMethodNames(in: IslandNoticeBehaviorTests.self))
+        names.append(contentsOf: testMethodNames(in: IslandDisplayPolicyTests.self))
         return names
     }
 
