@@ -6,8 +6,10 @@ enum IslandBottomRadiusPolicy {
     static let settingsMaxRadius: CGFloat = 32
     /// 控制台展开稿面：不低于此值（与 `IslandContentView.appliedBottomRadius` 一致）。
     static let controlDeckFloor: CGFloat = 26
-    /// 设置「下圆角」迷你预览高度：须 ≥ `2 * settingsMaxRadius`，否则 18/24/32 在矮条上视觉撞顶无差别。
-    static let settingsGeometryPreviewHeight: CGFloat = 68
+    /// 与「预设主题」色块黑岛同高（`IslandThemeSwatch`）；勿各写一套。
+    static let settingsIslandSwatchHeight: CGFloat = 40
+    /// 设置「下圆角」迷你预览高度：跟主题色块一致。半高 20，预设 24 / 滑条 32 会被钳到 20（仍须区分 8 与 18）。
+    static var settingsGeometryPreviewHeight: CGFloat { settingsIslandSwatchHeight }
     static let settingsGeometryPreviewWidth: CGFloat = 170
 
     /// 按面板尺寸钳制下圆角（路径算法同 `IslandPanelShape`）。
@@ -33,11 +35,11 @@ enum IslandBottomRadiusPolicy {
     }
 }
 
-/// 岛外壳轮廓：默认上直角、下圆角（贴顶融刘海）；`capsule` 仅保留给特殊样张；`circle` 给刘海右侧微岛。
+/// 岛外壳轮廓：默认上直角、下圆角（贴顶融刘海）；`capsule` 给外接无刘海屏；`circle` 给刘海右侧微岛。
 enum IslandOutlineStyle: String, Equatable {
     /// 贴顶直角，底边圆角（真岛 / tip / 常驻默认）。
     case panel
-    /// 四角等弧度（非默认；产品现要求 tip 也走 panel）。
+    /// 四角等弧度（外接胶囊态；设置预览样张亦可）。
     case capsule
     /// 正圆（「已复制」刘海右侧 Ø32 微岛）。
     case circle

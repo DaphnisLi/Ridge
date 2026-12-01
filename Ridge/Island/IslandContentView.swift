@@ -150,10 +150,12 @@ struct IslandContentView: View {
         return compactSize
     }
 
-    /// 「已复制」等：刘海右侧正圆微岛；其余贴顶直角下圆角。
+    /// 「已复制」等：刘海右侧正圆微岛；外接胶囊四角圆；其余贴顶直角下圆角。
     /// 双槽：左右各自 flush 裁切，外层禁止再用 panel 裁整框。
     private var outlineStyle: IslandOutlineStyle {
-        usesNotchRightOrb ? .circle : .panel
+        if usesNotchRightOrb { return .circle }
+        if viewModel.usesCapsulePresentation { return .capsule }
+        return .panel
     }
 
     /// 双槽不对外层做 panel clip：左右翼各自 flush；右圆岛禁止被裁成异形。
@@ -294,6 +296,13 @@ struct IslandContentView: View {
                 enabled: appliesOuterClipShape,
                 shape: shape
             ))
+            // 胶囊：尺寸弹簧已水平居中扩散；再叠轻微中心缩放，贴近系统岛「从中间撑开」。
+            .scaleEffect(
+                viewModel.usesCapsulePresentation
+                    ? (viewModel.isExpanded ? 1.0 : 0.97)
+                    : 1.0,
+                anchor: .center
+            )
             // 圆岛：先裁圆再右偏，避免 clip 吃掉偏移后的可视区。
             .offset(x: panelHorizontalOffset)
             // 货架开启时：整岛接收文件拖入（不限货架小栏）。
@@ -460,8 +469,15 @@ struct IslandContentView: View {
         viewModel.panelSize = next
     }
 
+    /// 胶囊态略降阻尼，尺寸变化更像从中心「撑开」。
     private var islandSpring: Animation {
-        .spring(response: settings.springDuration, dampingFraction: settings.springDamping)
+        if viewModel.usesCapsulePresentation {
+            return .spring(
+                response: settings.springDuration * 0.9,
+                dampingFraction: min(settings.springDamping, 0.78)
+            )
+        }
+        return .spring(response: settings.springDuration, dampingFraction: settings.springDamping)
     }
 }
 

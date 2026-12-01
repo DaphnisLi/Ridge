@@ -57,6 +57,8 @@ final class IslandSettings: ObservableObject {
         static let expandedWidth: Double = 400
         static let theme = IslandTheme.midnight
         static let displayStyle = IslandDisplayStyle.notch
+        /// 外接（无刘海）屏默认使用胶囊态。
+        static let capsuleOnExternalDisplay = true
     }
 
     /// 设置滑块范围（pt）；运行时还会按屏幕再钳制。
@@ -71,6 +73,7 @@ final class IslandSettings: ObservableObject {
         static let hapticIntensity = "island.hapticIntensity"
         static let hapticFeedbackLegacy = "island.hapticFeedback"
         static let displayStyle = "island.displayStyle"
+        static let capsuleOnExternalDisplay = "island.capsuleOnExternalDisplay"
         static let bottomCornerRadius = "island.bottomCornerRadius"
         static let expandedWidth = "island.expandedWidth"
         static let theme = "island.theme"
@@ -130,9 +133,14 @@ final class IslandSettings: ObservableObject {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: Key.theme) }
     }
 
-    /// 展示形态：刘海 / 菜单栏下方胶囊。
+    /// 展示形态：刘海 / 菜单栏下方胶囊（历史字段；外接胶囊改走 `capsuleOnExternalDisplay`）。
     @Published var displayStyle: IslandDisplayStyle {
         didSet { UserDefaults.standard.set(displayStyle.rawValue, forKey: Key.displayStyle) }
+    }
+
+    /// 外接无刘海屏使用胶囊态（四周圆角、顶留白、居中扩散）；默认开启。有刘海时仍贴合刘海。
+    @Published var capsuleOnExternalDisplay: Bool {
+        didSet { UserDefaults.standard.set(capsuleOnExternalDisplay, forKey: Key.capsuleOnExternalDisplay) }
     }
 
     /// 弹簧 response：默认约 0.16s（1.5×），旧默认约 0.35s。
@@ -151,6 +159,7 @@ final class IslandSettings: ObservableObject {
         expandedWidth = Defaults.expandedWidth
         theme = Defaults.theme
         displayStyle = Defaults.displayStyle
+        capsuleOnExternalDisplay = Defaults.capsuleOnExternalDisplay
         AppLog.info("Settings", "已恢复默认设置")
     }
 
@@ -185,6 +194,9 @@ final class IslandSettings: ObservableObject {
         }
         if defaults.object(forKey: Key.displayStyle) == nil {
             defaults.set(Defaults.displayStyle.rawValue, forKey: Key.displayStyle)
+        }
+        if defaults.object(forKey: Key.capsuleOnExternalDisplay) == nil {
+            defaults.set(Defaults.capsuleOnExternalDisplay, forKey: Key.capsuleOnExternalDisplay)
         }
         // 旧版「截屏可见」开关已废弃：岛窗口固定可被截屏/录屏捕获。
         defaults.removeObject(forKey: "island.showInScreenRecordings")
@@ -272,6 +284,8 @@ final class IslandSettings: ObservableObject {
         theme = IslandTheme(rawValue: themeRaw) ?? Defaults.theme
         let styleRaw = defaults.string(forKey: Key.displayStyle) ?? Defaults.displayStyle.rawValue
         displayStyle = IslandDisplayStyle(rawValue: styleRaw) ?? Defaults.displayStyle
+        capsuleOnExternalDisplay = defaults.object(forKey: Key.capsuleOnExternalDisplay) as? Bool
+            ?? Defaults.capsuleOnExternalDisplay
 
         if migratedSpeed {
             AppLog.info("Settings", "动画速度已迁移为更干脆的默认", [
@@ -286,7 +300,8 @@ final class IslandSettings: ObservableObject {
             "expandedWidth": expandedWidth,
             "theme": theme.rawValue,
             "heightScale": Self.fixedExpandedHeightScale,
-            "style": displayStyle.rawValue
+            "style": displayStyle.rawValue,
+            "capsuleExternal": capsuleOnExternalDisplay
         ])
     }
 }

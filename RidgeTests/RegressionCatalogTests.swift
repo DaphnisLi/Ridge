@@ -2022,27 +2022,30 @@ final class RegressionCatalogTests: XCTestCase {
         )
     }
 
-    /// island-bottom-corner-preview-dead：设置迷你预览须够高以区分 8/18/24（及滑条 32）；矮条会把大半径钳成同形。
+    /// island-bottom-corner-preview-dead：迷你预览与主题色块同高；须能区分 8/18；24/32 可同钳半高，勿再矮到旧 24pt 死区。
     func test_islandBottomCornerPreviewDead_settingsPreviewDistinguishesPresets() {
         let previewH = IslandBottomRadiusPolicy.settingsGeometryPreviewHeight
         let previewW = IslandBottomRadiusPolicy.settingsGeometryPreviewWidth
-        XCTAssertGreaterThanOrEqual(
+        XCTAssertEqual(
             previewH,
-            IslandBottomRadiusPolicy.settingsMaxRadius * 2,
-            "迷你预览高度不足时滑条上限会被半高钳死"
+            IslandBottomRadiusPolicy.settingsIslandSwatchHeight,
+            accuracy: 0.5,
+            "下圆角迷你预览须与主题色块黑岛同高"
         )
+        XCTAssertEqual(previewH, 40, accuracy: 0.5)
         XCTAssertEqual(IslandSettings.Defaults.bottomCornerRadius, 18.0, accuracy: 0.5)
         let flat = IslandBottomRadiusPolicy.clamped(preferred: 8, panelWidth: previewW, panelHeight: previewH)
         let classic = IslandBottomRadiusPolicy.clamped(preferred: 18, panelWidth: previewW, panelHeight: previewH)
         let standard = IslandBottomRadiusPolicy.clamped(preferred: 24, panelWidth: previewW, panelHeight: previewH)
         let sliderMax = IslandBottomRadiusPolicy.clamped(preferred: 32, panelWidth: previewW, panelHeight: previewH)
+        let halfH = previewH / 2
         XCTAssertEqual(flat, 8, accuracy: 0.5)
         XCTAssertEqual(classic, 18, accuracy: 0.5)
-        XCTAssertEqual(standard, 24, accuracy: 0.5)
-        XCTAssertEqual(sliderMax, 32, accuracy: 0.5)
+        XCTAssertEqual(standard, halfH, accuracy: 0.5)
+        XCTAssertEqual(sliderMax, halfH, accuracy: 0.5)
         XCTAssertLessThan(flat, classic)
         XCTAssertLessThan(classic, standard)
-        XCTAssertLessThan(standard, sliderMax)
+        XCTAssertEqual(standard, sliderMax, accuracy: 0.5)
 
         // 旧 24pt 矮预览：18/24/32 全部钳成 12，调了「没反应」。
         let deadH: CGFloat = 24

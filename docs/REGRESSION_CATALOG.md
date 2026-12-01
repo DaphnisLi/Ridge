@@ -279,7 +279,7 @@
 - **occurrences:** 2（2026-11-23：几何迷你预览矮条钳死；**2026-11-24：库卡/详情 tip 预览写死 16/18/26，不跟设置左下/右下**）  
 - **症状:** 调下圆角曲率像没生效；库卡/小组件详情预览下圆角与「灵动岛」设置不一致  
 - **根因倾向:** 迷你预览高仅 24pt，半高钳制把 ≥12 的半径压成同形；开设置时真岛收起，收起态半高亦钳大半径；**`WidgetIslandPreviewShell` compact 写死 16、各 tip `bottomRadius: 18`**  
-- **防护:** `IslandBottomRadiusPolicy.settingsGeometryPreviewHeight ≥ 2×32`；预览用 `clamped`；真岛走 `applied`；预设档 8/18/24（默认 18），滑条仍到 32；**库卡/详情壳 `bottomRadius == nil` → `IslandSettings.bottomCornerRadius`**  
+- **防护:** 迷你预览高 = 主题色块 `settingsIslandSwatchHeight`（40）；须区分 8/18；24/32 可同钳半高；禁止再矮到旧 24pt 死区；预览用 `clamped`；真岛走 `applied`；预设档 8/18/24（默认 18），滑条仍到 32；**库卡/详情壳 `bottomRadius == nil` → `IslandSettings.bottomCornerRadius`**  
 - **相关代码:** `IslandBottomRadiusPolicy`、`IslandSettingsPane.geometryMiniPreview`、`IslandContentView.appliedBottomRadius`、`WidgetIslandPreviewShell`、`SettingsIslandStageOption`  
 - **自动化:** `RegressionCatalogTests.test_islandBottomCornerPreviewDead_*`
 

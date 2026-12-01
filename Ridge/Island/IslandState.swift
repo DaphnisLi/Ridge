@@ -14,6 +14,8 @@ final class IslandViewModel: ObservableObject {
     @Published var isVisibleOnDisplay = true
     @Published var notchHeight: CGFloat = 32
     @Published var notchWidth: CGFloat = 160
+    /// 当前屏走外接胶囊态（四角圆 + 顶留白 + 居中扩散弹簧）。
+    @Published var usesCapsulePresentation = false
     /// 展开宽度上限（屏宽减去边距）；与 NotchGeometry.maxExpandedWidth 一致。
     @Published var maxExpandedWidth: CGFloat = 2000
     /// 当前可见面板尺寸：收起为刘海/待命宽高；展开由内容测量 + IslandChrome 撑开。

@@ -19,6 +19,7 @@ struct IslandSettingsPane: View {
             ScrollView {
                 // 标题 / 说明在顶栏左上，页内从主题卡开始。
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
+                    capsuleExternalCard
                     themeCard
                     Grid(horizontalSpacing: SettingsChrome.Spacing.stack, verticalSpacing: SettingsChrome.Spacing.stack) {
                         GridRow(alignment: .top) {
@@ -74,6 +75,21 @@ struct IslandSettingsPane: View {
         }
         .onChange(of: settings.theme) { _, value in
             AppLog.info("Settings", "预设主题", ["theme": value.rawValue])
+        }
+        .onChange(of: settings.capsuleOnExternalDisplay) { _, value in
+            AppLog.info("Settings", "外接胶囊态", ["enabled": value])
+        }
+    }
+
+    // MARK: - Capsule on external
+
+    private var capsuleExternalCard: some View {
+        SettingsCard {
+            SettingsSwitchRow(
+                title: L10n.Settings.capsuleOnExternal,
+                subtitle: L10n.Settings.capsuleOnExternalSubtitle,
+                isOn: $settings.capsuleOnExternalDisplay
+            )
         }
     }
 
@@ -187,7 +203,7 @@ struct IslandSettingsPane: View {
         )
     }
 
-    /// 顶部平直贴顶、底部双圆角；高度须能展示滑条上限 32pt（矮条会把大半径钳成同形）。
+    /// 顶部平直贴顶、底部双圆角；高度见 `IslandBottomRadiusPolicy.settingsGeometryPreviewHeight`。
     private var geometryMiniPreview: some View {
         let palette = settings.theme.palette
         let previewH = IslandBottomRadiusPolicy.settingsGeometryPreviewHeight
@@ -208,7 +224,7 @@ struct IslandSettingsPane: View {
                     .frame(width: 28, height: 4)
             }
             .padding(.horizontal, 14)
-            .padding(.bottom, 10)
+            .padding(.bottom, 8)
         }
         .frame(width: previewW, height: previewH)
         .background(
@@ -432,7 +448,7 @@ private struct IslandThemeSwatch: View {
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
-        .frame(height: 40)
+        .frame(height: IslandBottomRadiusPolicy.settingsIslandSwatchHeight)
         .background(shape.fill(palette.fill))
         .clipShape(shape)
         .overlay(

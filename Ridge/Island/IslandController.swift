@@ -152,6 +152,15 @@ final class IslandController: NSObject {
             }
             .store(in: &settingsObservers)
 
+        settings.$capsuleOnExternalDisplay
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] enabled in
+                AppLog.info("Settings", "外接胶囊态开关变更，重新对齐几何", ["enabled": enabled])
+                self?.relayout(reason: "capsuleSetting")
+            }
+            .store(in: &settingsObservers)
+
         WidgetRuntime.shared.$isComboPage
             .removeDuplicates()
             .dropFirst()
@@ -2209,12 +2218,17 @@ final class IslandController: NSObject {
     }
 
     private func relayout(reason: String) {
-        guard let preferred = NotchGeometryResolver.preferred() else {
+        let capsuleEnabled = settings.capsuleOnExternalDisplay
+        guard let preferred = NotchGeometryResolver.preferred(capsuleOnExternal: capsuleEnabled) else {
             geometry = nil
             targetScreen = nil
             viewModel.isVisibleOnDisplay = false
+            viewModel.usesCapsulePresentation = false
             window.orderOut(nil)
-            AppLog.warn("Island", "无刘海屏，岛窗口已隐藏（可走菜单栏）", ["reason": reason])
+            AppLog.warn("Island", "无可用屏几何，岛窗口已隐藏（可走菜单栏）", [
+                "reason": reason,
+                "capsuleSetting": capsuleEnabled
+            ])
             return
         }
 
@@ -2222,14 +2236,17 @@ final class IslandController: NSObject {
         geometry = preferred.1
         viewModel.notchHeight = preferred.1.notchHeight
         viewModel.notchWidth = preferred.1.notchWidth
+        viewModel.usesCapsulePresentation = preferred.1.isCapsulePresentation
         viewModel.isVisibleOnDisplay = true
         viewModel.maxExpandedWidth = preferred.1.maxExpandedWidth
         if !viewModel.isExpanded {
             viewModel.panelSize = preferred.1.compactSize
         }
-        AppLog.info("Notch", "对齐刘海", [
+        AppLog.info("Notch", preferred.1.isCapsulePresentation ? "对齐外接胶囊" : "对齐刘海", [
             "reason": reason,
             "display": Int(preferred.1.screenID),
+            "capsule": preferred.1.isCapsulePresentation,
+            "topGap": preferred.1.topGap,
             "notchW": preferred.1.notchWidth,
             "notchH": preferred.1.notchHeight,
             "panelW": viewModel.panelSize.width,

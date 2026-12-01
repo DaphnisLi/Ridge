@@ -2,17 +2,21 @@ import AppKit
 import CoreGraphics
 import Foundation
 
-/// 某块屏幕上的刘海几何（AppKit 屏幕坐标，原点在左下）。
+/// 某块屏幕上的刘海 / 胶囊几何（AppKit 屏幕坐标，原点在左下）。
 struct NotchGeometry: Equatable {
     let screenID: CGDirectDisplayID
     let screenFrame: CGRect
-    /// 刘海在屏幕坐标系中的矩形（贴顶、水平居中）。
+    /// 刘海（或胶囊收起热区）在屏幕坐标系中的矩形；胶囊态已含顶留白下移。
     let notchFrame: CGRect
     let hasNotch: Bool
+    /// 胶囊态与屏幕顶边的空隙；刘海态为 0。
+    let topGap: CGFloat
 
     var notchWidth: CGFloat { notchFrame.width }
     var notchHeight: CGFloat { notchFrame.height }
     var notchCenterX: CGFloat { notchFrame.midX }
+    /// 外接无刘海且走胶囊展示（顶留白 + 四角圆）。
+    var isCapsulePresentation: Bool { topGap > 0.5 }
 
     /// 常驻态宽度相对刘海略缩，避免溢出菜单栏左右；高度不用此倍率。
     static let compactScale: CGFloat = 0.96
@@ -216,9 +220,10 @@ struct NotchGeometry: Equatable {
     }
 
     private func centeredTopFrame(size: CGSize) -> CGRect {
+        // 刘海：贴屏顶；胶囊：整体下移 topGap，水平仍以热区中心扩散。
         var frame = CGRect(
             x: notchCenterX - size.width / 2,
-            y: screenFrame.maxY - size.height,
+            y: screenFrame.maxY - topGap - size.height,
             width: size.width,
             height: size.height
         )
@@ -271,7 +276,8 @@ enum NotchGeometryResolver {
             screenID: displayID,
             screenFrame: frame,
             notchFrame: notchFrame,
-            hasNotch: true
+            hasNotch: true,
+            topGap: 0
         )
     }
 
@@ -282,11 +288,30 @@ enum NotchGeometryResolver {
         }
     }
 
-    static func preferred() -> (NSScreen, NotchGeometry)? {
+    /// 优先真刘海；否则在「外接胶囊」开关开启时用无刘海屏合成几何。
+    static func preferred(capsuleOnExternal: Bool = true) -> (NSScreen, NotchGeometry)? {
         if let main = NSScreen.main, let geometry = resolve(screen: main) {
             return (main, geometry)
         }
-        return notchScreens().first
+        if let notched = notchScreens().first {
+            return notched
+        }
+        guard capsuleOnExternal else { return nil }
+        if let main = NSScreen.main {
+            let geometry = IslandCapsulePresentation.makeGeometry(
+                screenID: main.displayID,
+                screenFrame: main.frame
+            )
+            return (main, geometry)
+        }
+        if let screen = NSScreen.screens.first {
+            let geometry = IslandCapsulePresentation.makeGeometry(
+                screenID: screen.displayID,
+                screenFrame: screen.frame
+            )
+            return (screen, geometry)
+        }
+        return nil
     }
 }
 

@@ -98,6 +98,15 @@ enum L10n {
                 "运行全屏沉浸应用、游戏或影视全屏播放时自动隐藏，防止视线遮挡与误触"
             )
         }
+        static var capsuleOnExternal: String {
+            tr("settings.island.capsule_on_external", "外接显示器使用胶囊态")
+        }
+        static var capsuleOnExternalSubtitle: String {
+            tr(
+                "settings.island.capsule_on_external_subtitle",
+                "无刘海屏幕四周圆角并与顶部留白；有刘海时仍贴合刘海"
+            )
+        }
 
         static var hapticOff: String { tr("settings.haptic.off", "关") }
         static var hapticLight: String { tr("settings.haptic.light", "轻") }
@@ -107,7 +116,9 @@ enum L10n {
         static var styleNotch: String { tr("settings.style.notch", "刘海") }
         static var styleNotchSubtitle: String { tr("settings.style.notch_subtitle", "贴合刘海，悬停展开") }
         static var stylePill: String { tr("settings.style.pill", "菜单栏下方胶囊") }
-        static var stylePillSubtitle: String { tr("settings.style.pill_subtitle", "浮在菜单栏下方（即将支持）") }
+        static var stylePillSubtitle: String {
+            tr("settings.style.pill_subtitle", "浮在菜单栏下方（由「外接显示器使用胶囊态」开关控制）")
+        }
 
         static var themeMidnight: String { tr("settings.theme.midnight", "经典黑") }
         static var themeAfterglow: String { tr("settings.theme.afterglow", "暖暮余晖") }
