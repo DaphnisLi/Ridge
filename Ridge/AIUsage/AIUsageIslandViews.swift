@@ -16,6 +16,7 @@ struct AIUsageIslandCardView: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -32,10 +33,17 @@ struct AIUsageIslandCardView: View {
 
     private var leftMaxWidth: CGFloat {
         let iconSlot: CGFloat = compact ? 22 : 24
-        return wingWidth - iconSlot + notchWidth * 0.48
+        let notchBleed = usesCapsulePresentation ? 0 : notchWidth * 0.48
+        return wingWidth - iconSlot + notchBleed
     }
 
-    private var totalWidth: CGFloat { wingWidth * 2 + notchWidth }
+    private var totalWidth: CGFloat {
+        IslandChrome.wingTipContentWidth(
+            wingWidth: wingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
 
     var body: some View {
         Group {
@@ -52,7 +60,7 @@ struct AIUsageIslandCardView: View {
     private var fullWingBody: some View {
         HStack(spacing: 0) {
             leftCluster
-                .frame(width: wingWidth + notchWidth * 0.48, alignment: .leading)
+                .frame(width: usesCapsulePresentation ? wingWidth : wingWidth + notchWidth * 0.48, alignment: .leading)
             Spacer(minLength: 0)
             rightCluster
                 .fixedSize(horizontal: true, vertical: false)

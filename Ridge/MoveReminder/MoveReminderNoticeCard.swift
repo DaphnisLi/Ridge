@@ -17,6 +17,7 @@ struct MoveReminderNoticeCard: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     /// 满岛 tip 原琥珀；半块 flush 可同色，但勿改成别的 flush 令牌去带偏满岛。
     private let amber = Color(red: 1.0, green: 0.624, blue: 0.039) // #FF9F0A
@@ -35,7 +36,13 @@ struct MoveReminderNoticeCard: View {
     /// 右翼双钮，贴近会议翼宽，再略收一点。
     private var wingWidth: CGFloat { compact ? 88 : 94 }
 
-    private var totalWidth: CGFloat { wingWidth * 2 + notchWidth }
+    private var totalWidth: CGFloat {
+        IslandChrome.wingTipContentWidth(
+            wingWidth: wingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
 
     /// 环规外框（含描边），避免被根上 `.clipped()` 切掉。
     private var gaugeOuter: CGFloat { compact ? 17 : 19 }
@@ -65,7 +72,7 @@ struct MoveReminderNoticeCard: View {
     private var fullWingBody: some View {
         HStack(spacing: 0) {
             leftCluster
-                .frame(width: wingWidth + notchWidth * 0.28, alignment: .leading)
+                .frame(width: usesCapsulePresentation ? wingWidth : wingWidth + notchWidth * 0.28, alignment: .leading)
             Spacer(minLength: 0)
             rightCluster
                 .fixedSize(horizontal: true, vertical: false)

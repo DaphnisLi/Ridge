@@ -542,6 +542,7 @@ struct PeripheralBatteryNoticeCard: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -561,7 +562,20 @@ struct PeripheralBatteryNoticeCard: View {
         compact ? 90 : Self.liveWingWidth
     }
 
-    private var totalWidth: CGFloat { wingWidth * 2 + notchWidth }
+    private var centerClearWidth: CGFloat {
+        IslandChrome.wingTipCenterClearWidth(
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
+
+    private var totalWidth: CGFloat {
+        IslandChrome.wingTipContentWidth(
+            wingWidth: wingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
 
     private let deviceIconSide: CGFloat = 15
     private let leftClusterSpacing: CGFloat = IslandFlushWingStyle.iconLabelSpacing
@@ -672,13 +686,16 @@ struct PeripheralBatteryNoticeCard: View {
         // 左右翼必须各占满 wingWidth：右翼若只 fixedSize，子宽 < totalWidth，
         // 外层 .frame 会居中整条 → 左右外缘空一大截（用户「边距这么大」）。
         // 外缘只靠壳层 `notchWingTip` horizontal；卡根禁止再叠 padding。
+        // 胶囊单 tip：中空=0，并成一颗居中。
         HStack(spacing: 0) {
             leftCluster
                 .frame(width: wingWidth, alignment: .leading)
                 .clipped()
-            Color.clear
-                .frame(width: notchWidth)
-                .accessibilityHidden(true)
+            if centerClearWidth > 0.5 {
+                Color.clear
+                    .frame(width: centerClearWidth)
+                    .accessibilityHidden(true)
+            }
             rightCluster
                 .frame(width: wingWidth, alignment: .trailing)
                 .clipped()
@@ -936,11 +953,22 @@ struct RAMPressureNoticeCard: View {
         L10n.ResourceMonitor.tipMemory(notice.topAppMemoryBytes)
     }
 
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+
     var body: some View {
         Group {
             if flushSide != nil {
                 // 与 B/专注并排：本翼半块（右侧）。
                 halfWingBody
+            } else if usesCapsulePresentation {
+                // 外接单 tip：左右内容并成一颗居中胶囊。
+                HStack(spacing: 0) {
+                    leftWingIdle
+                        .frame(width: compactWing, height: IslandFlushWingStyle.height)
+                    rightWingBody
+                        .frame(width: compactWing, height: IslandFlushWingStyle.height)
+                }
+                .frame(width: compactWing * 2, height: IslandFlushWingStyle.height)
             } else {
                 // 单独：紧凑左右双翼贴刘海。
                 IslandDualNotchWingRow(wingWidth: compactWing) {
@@ -1151,6 +1179,8 @@ struct ProcessEndedNoticeCard: View {
         return FileManager.default.fileExists(atPath: path)
     }
 
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+
     var body: some View {
         Group {
             if flushSide != nil {
@@ -1159,6 +1189,16 @@ struct ProcessEndedNoticeCard: View {
                 Color.clear
                     .frame(width: 1, height: 1)
                     .accessibilityHidden(true)
+            } else if usesCapsulePresentation {
+                // 外接单 tip：左右内容并成一颗居中胶囊。
+                let wing = IslandChrome.dualFlushCompactWingWidth
+                HStack(spacing: 0) {
+                    leadingWingBody
+                        .frame(width: wing, height: IslandFlushWingStyle.height)
+                    trailingWingBody
+                        .frame(width: wing, height: IslandFlushWingStyle.height)
+                }
+                .frame(width: wing * 2, height: IslandFlushWingStyle.height)
             } else {
                 IslandDualNotchWingRow(wingWidth: IslandChrome.dualFlushCompactWingWidth) {
                     leadingWingBody

@@ -135,6 +135,7 @@ struct MeetingIslandCardView: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
     @State private var isHovering = false
 
     private var urgency: MeetingLeadUrgency {
@@ -156,13 +157,20 @@ struct MeetingIslandCardView: View {
 
     /// 左右翼等宽，决定整岛宽度；内容用 overlay 左右叠，不靠翼宽硬裁按钮。
     private var wingWidth: CGFloat { compact ? 90 : Self.liveWingWidth }
-    /// 标题可伸进刘海；右翼控件整体左移后，标题少占一点刘海，避免撞上倒计时。
+    /// 标题可伸进刘海；胶囊单 tip 无中空，标题只占左翼宽。
     private var titleMaxWidth: CGFloat {
         let iconSlot: CGFloat = compact ? 21 : 22
-        return wingWidth - iconSlot + notchWidth * 0.48
+        let notchBleed = usesCapsulePresentation ? 0 : notchWidth * 0.48
+        return wingWidth - iconSlot + notchBleed
     }
 
-    private var totalWidth: CGFloat { wingWidth * 2 + notchWidth }
+    private var totalWidth: CGFloat {
+        IslandChrome.wingTipContentWidth(
+            wingWidth: wingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
 
     /// 仅半块 flush：悬停（或授权）morph「入会」。满岛始终常显入会钮，不走此态。
     private var showsFlushJoinMorph: Bool {
@@ -185,10 +193,11 @@ struct MeetingIslandCardView: View {
     }
 
     private var fullWingBody: some View {
-        // 满岛原样：左标题 · 右脉冲+倒计时+入会钮常显。禁止叠 hover morph。
-        HStack(spacing: 0) {
+        // 满岛：左标题 · 右脉冲+倒计时+入会。胶囊单 tip 无假刘海中空，并成一颗居中。
+        let leftW = usesCapsulePresentation ? wingWidth : wingWidth + notchWidth * 0.48
+        return HStack(spacing: 0) {
             leftCluster
-                .frame(width: wingWidth + notchWidth * 0.48, alignment: .leading)
+                .frame(width: leftW, alignment: .leading)
             Spacer(minLength: 0)
             rightCluster
                 .fixedSize(horizontal: true, vertical: false)

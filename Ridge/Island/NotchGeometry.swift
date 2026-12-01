@@ -16,7 +16,8 @@ struct NotchGeometry: Equatable {
     var notchHeight: CGFloat { notchFrame.height }
     var notchCenterX: CGFloat { notchFrame.midX }
     /// 外接无刘海且走胶囊展示（顶留白 + 四角圆）。
-    var isCapsulePresentation: Bool { topGap > 0.5 }
+    /// 有硬件刘海 → 非胶囊（贴刘海）；无刘海 / 顶无遮挡 → 胶囊。与 `hasNotch` 互斥，勿再靠 topGap 猜。
+    var isCapsulePresentation: Bool { !hasNotch }
 
     /// 常驻态宽度相对刘海略缩，避免溢出菜单栏左右；高度不用此倍率。
     static let compactScale: CGFloat = 0.96

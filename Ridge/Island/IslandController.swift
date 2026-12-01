@@ -584,7 +584,8 @@ final class IslandController: NSObject {
                 let dual = IslandChrome.preparedDualFlushPanelSize(
                     notchWidth: viewModel.notchWidth,
                     notchHeight: viewModel.notchHeight,
-                    rightIsOrb: false
+                    rightIsOrb: false,
+                    isCapsulePresentation: viewModel.usesCapsulePresentation
                 )
                 return CGSize(
                     width: NotchGeometry.pixelAlign(dual.width),
@@ -656,7 +657,31 @@ final class IslandController: NSObject {
         let was = overlay.isExpanded
         overlay.isExpanded = expanded
         if expanded {
-            if viewModel.panelSize.width > 1, viewModel.panelSize.height > 1 {
+            let slots = IslandNoticeCenter.shared.slots
+            if let geo = overlay.geometry, slots.usesDualFlushChrome {
+                if geo.isCapsulePresentation, case .fullNotice = slots.resolvedLayout {
+                    let width = slots.dualFlushWingWidth * 2
+                    overlay.panelSize = CGSize(
+                        width: NotchGeometry.pixelAlign(width),
+                        height: NotchGeometry.compactPanelHeight(notchHeight: geo.notchHeight)
+                    )
+                } else {
+                    overlay.panelSize = IslandChrome.preparedDualFlushPanelSize(
+                        notchWidth: geo.notchWidth,
+                        notchHeight: geo.notchHeight,
+                        rightIsOrb: slots.usesDualFlushWithRightOrb,
+                        wingWidth: slots.dualFlushWingWidth,
+                        isCapsulePresentation: geo.isCapsulePresentation
+                    )
+                }
+            } else if let geo = overlay.geometry, slots.anyUsesNotchWingChrome {
+                overlay.panelSize = IslandChrome.preparedWingTipPanelSize(
+                    notchWidth: geo.notchWidth,
+                    notchHeight: geo.notchHeight,
+                    wingWidth: slots.wingTipPreparedWingWidth,
+                    isCapsulePresentation: geo.isCapsulePresentation
+                )
+            } else if viewModel.panelSize.width > 1, viewModel.panelSize.height > 1 {
                 overlay.panelSize = viewModel.panelSize
             } else if let geo = overlay.geometry {
                 overlay.panelSize = geo.compactSize
@@ -691,11 +716,46 @@ final class IslandController: NSObject {
 
     private func propagatePanelSizeToExpandedOverlays(_ size: CGSize) {
         guard size.width > 1, size.height > 1 else { return }
+        let slots = IslandNoticeCenter.shared.slots
+        let dualFlush = slots.usesDualFlushChrome
+        let wingTip = slots.anyUsesNotchWingChrome
         for overlay in overlays where overlay.isExpanded {
-            guard abs(overlay.panelSize.width - size.width) > 0.5
-                || abs(overlay.panelSize.height - size.height) > 0.5
+            let target: CGSize = {
+                guard let geo = overlay.geometry else { return size }
+                // 双槽 / 翼 tip 按本屏胶囊重算；禁止把内置屏宽原样抄到外接。
+                if dualFlush {
+                    if geo.isCapsulePresentation,
+                       case .fullNotice = slots.resolvedLayout
+                    {
+                        // 外接单 tip：并成一颗居中。
+                        let width = slots.dualFlushWingWidth * 2
+                        return CGSize(
+                            width: NotchGeometry.pixelAlign(width),
+                            height: NotchGeometry.compactPanelHeight(notchHeight: geo.notchHeight)
+                        )
+                    }
+                    return IslandChrome.preparedDualFlushPanelSize(
+                        notchWidth: geo.notchWidth,
+                        notchHeight: geo.notchHeight,
+                        rightIsOrb: slots.usesDualFlushWithRightOrb,
+                        wingWidth: slots.dualFlushWingWidth,
+                        isCapsulePresentation: geo.isCapsulePresentation
+                    )
+                }
+                if wingTip {
+                    return IslandChrome.preparedWingTipPanelSize(
+                        notchWidth: geo.notchWidth,
+                        notchHeight: geo.notchHeight,
+                        wingWidth: slots.wingTipPreparedWingWidth,
+                        isCapsulePresentation: geo.isCapsulePresentation
+                    )
+                }
+                return size
+            }()
+            guard abs(overlay.panelSize.width - target.width) > 0.5
+                || abs(overlay.panelSize.height - target.height) > 0.5
             else { continue }
-            overlay.panelSize = size
+            overlay.panelSize = target
             overlay.refreshRoot(
                 viewModel: viewModel,
                 settings: settings,
@@ -872,11 +932,24 @@ final class IslandController: NSObject {
         let slots = IslandNoticeCenter.shared.slots
         let rightOrb = slots.usesDualFlushWithRightOrb
         let wingW = slots.dualFlushWingWidth
+        // 每屏按自己的胶囊/刘海宽结算；再写 focus 屏到 VM（propagate 也会按屏重算）。
+        for overlay in overlays {
+            guard let geo = overlay.geometry else { continue }
+            let size = IslandChrome.preparedDualFlushPanelSize(
+                notchWidth: geo.notchWidth,
+                notchHeight: geo.notchHeight,
+                rightIsOrb: rightOrb,
+                wingWidth: wingW,
+                isCapsulePresentation: geo.isCapsulePresentation
+            )
+            overlay.panelSize = size
+        }
         let size = IslandChrome.preparedDualFlushPanelSize(
             notchWidth: viewModel.notchWidth,
             notchHeight: viewModel.notchHeight,
             rightIsOrb: rightOrb,
-            wingWidth: wingW
+            wingWidth: wingW,
+            isCapsulePresentation: viewModel.usesCapsulePresentation
         )
         viewModel.forcePanelSize(size, reason: reason)
         updateInteractiveFrame(expanded: true)
@@ -886,7 +959,15 @@ final class IslandController: NSObject {
             "h": Int(size.height),
             "notchW": Int(viewModel.notchWidth),
             "wingW": Int(wingW),
-            "rightOrb": rightOrb
+            "capsule": viewModel.usesCapsulePresentation,
+            "rightOrb": rightOrb,
+            "overlays": overlays.map { o -> [String: Any] in
+                [
+                    "id": Int(o.displayID),
+                    "capsule": o.geometry?.isCapsulePresentation == true,
+                    "w": Int(o.panelSize.width)
+                ]
+            }
         ])
     }
 
@@ -1160,11 +1241,20 @@ final class IslandController: NSObject {
         reason: String,
         logLabel: String
     ) {
-        let notchW = max(viewModel.notchWidth, 110)
+        for overlay in overlays {
+            guard let geo = overlay.geometry else { continue }
+            overlay.panelSize = IslandChrome.preparedWingTipPanelSize(
+                notchWidth: geo.notchWidth,
+                notchHeight: geo.notchHeight,
+                wingWidth: wingWidth,
+                isCapsulePresentation: geo.isCapsulePresentation
+            )
+        }
         let size = IslandChrome.preparedWingTipPanelSize(
             notchWidth: viewModel.notchWidth,
             notchHeight: viewModel.notchHeight,
-            wingWidth: wingWidth
+            wingWidth: wingWidth,
+            isCapsulePresentation: viewModel.usesCapsulePresentation
         )
         viewModel.forcePanelSize(size, reason: reason)
         if viewModel.isExpanded {
@@ -1178,7 +1268,8 @@ final class IslandController: NSObject {
             "w": Int(size.width),
             "h": Int(size.height),
             "wingW": Int(wingWidth),
-            "notchW": Int(notchW)
+            "notchW": Int(viewModel.notchWidth),
+            "capsule": viewModel.usesCapsulePresentation
         ])
     }
 
@@ -2205,10 +2296,19 @@ final class IslandController: NSObject {
             wingWidth: focusCompletedWing
                 ? FocusTimerContentSize.completedWingWidth
                 : noticeSlots.wingTipPreparedWingWidth,
-            focusCompletedFlush: focusCompletedWing
+            focusCompletedFlush: focusCompletedWing,
+            isCapsulePresentation: geometry.isCapsulePresentation
         )
-        let panelOffsetX = currentPanelHorizontalOffset(panel: interactivePanel)
-        let retentionOffsetX = currentPanelHorizontalOffset(panel: retentionSize)
+        let panelOffsetX = currentPanelHorizontalOffset(
+            panel: interactivePanel,
+            notchWidth: geometry.notchWidth,
+            isCapsulePresentation: geometry.isCapsulePresentation
+        )
+        let retentionOffsetX = currentPanelHorizontalOffset(
+            panel: retentionSize,
+            notchWidth: geometry.notchWidth,
+            isCapsulePresentation: geometry.isCapsulePresentation
+        )
         var pageBody = geometry.panelFrameOnScreen(size: interactivePanel, horizontalOffset: panelOffsetX)
         var retentionBody = geometry.panelFrameOnScreen(size: retentionSize, horizontalOffset: retentionOffsetX)
         if retentionSize != panel, expanded {
@@ -2907,9 +3007,14 @@ final class IslandController: NSObject {
                 wingWidth: focusCompletedWing
                     ? FocusTimerContentSize.completedWingWidth
                     : noticeSlots.wingTipPreparedWingWidth,
-                focusCompletedFlush: focusCompletedWing
+                focusCompletedFlush: focusCompletedWing,
+                isCapsulePresentation: geometry.isCapsulePresentation
             )
-            let offsetX = currentPanelHorizontalOffset(panel: panel)
+            let offsetX = currentPanelHorizontalOffset(
+                panel: panel,
+                notchWidth: geometry.notchWidth,
+                isCapsulePresentation: geometry.isCapsulePresentation
+            )
             let padX = localExpanded ? 0 : IslandExpandedPanelPolicy.collapsedInteractivePadX
             let padY = localExpanded ? 0 : IslandExpandedPanelPolicy.collapsedInteractivePadY
             let interactive = CGRect(
@@ -2967,7 +3072,8 @@ final class IslandController: NSObject {
                     notchWidth: geo.notchWidth,
                     notchHeight: geo.notchHeight,
                     rightIsOrb: slots.usesDualFlushWithRightOrb,
-                    wingWidth: slots.dualFlushWingWidth
+                    wingWidth: slots.dualFlushWingWidth,
+                    isCapsulePresentation: geo.isCapsulePresentation
                 )
                 reason = "compactDualFlushFloor"
             } else if mediaFocusDual || downloadFocusDual {
@@ -2975,7 +3081,8 @@ final class IslandController: NSObject {
                     notchWidth: geo.notchWidth,
                     notchHeight: geo.notchHeight,
                     rightIsOrb: false,
-                    wingWidth: IslandChrome.dualFlushLeftWingWidth
+                    wingWidth: IslandChrome.dualFlushLeftWingWidth,
+                    isCapsulePresentation: geo.isCapsulePresentation
                 )
                 reason = mediaFocusDual ? "mediaFocusDualFloor" : "downloadFocusDualFloor"
             } else {
@@ -3025,18 +3132,30 @@ final class IslandController: NSObject {
         updateInteractiveFrame()
     }
 
-    /// 「已复制」圆岛相对刘海中心右偏；双槽非对称左移让左翼往左伸；其它为 0。
-    private func currentPanelHorizontalOffset(panel: CGSize) -> CGFloat {
+    /// 「已复制」圆岛：内置贴刘海右侧，外接胶囊居中；双槽非对称左移；其它为 0。
+    private func currentPanelHorizontalOffset(
+        panel: CGSize,
+        notchWidth: CGFloat? = nil,
+        isCapsulePresentation: Bool? = nil
+    ) -> CGFloat {
         let slots = IslandNoticeCenter.shared.slots
+        let capsule = isCapsulePresentation ?? viewModel.usesCapsulePresentation
+        let notchW = notchWidth ?? viewModel.notchWidth
         let orbActive = slots.anyUsesNotchRightOrbChrome
             || IslandChrome.isNotchRightOrbPanelSize(panel)
         if orbActive {
-            return IslandChrome.notchRightOrbCenterOffsetX(notchWidth: viewModel.notchWidth)
+            if capsule { return 0 }
+            return IslandChrome.notchRightOrbCenterOffsetX(notchWidth: notchW)
         }
         if slots.usesDualFlushChrome {
+            // 外接单 tip dualFlushSolo 已并成一颗，无水平偏。
+            if capsule, case .fullNotice = slots.resolvedLayout {
+                return 0
+            }
             return IslandChrome.dualFlushHorizontalOffsetX(
                 rightIsOrb: slots.usesDualFlushWithRightOrb,
-                wingWidth: slots.dualFlushWingWidth
+                wingWidth: slots.dualFlushWingWidth,
+                isCapsulePresentation: capsule
             )
         }
         return 0

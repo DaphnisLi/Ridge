@@ -303,20 +303,24 @@ enum IslandExpandedPanelPolicy {
         notchHeight: CGFloat,
         usesNotchWingChrome: Bool,
         wingWidth: CGFloat = IslandChrome.preparedWingWidth,
-        focusCompletedFlush: Bool = false
+        focusCompletedFlush: Bool = false,
+        isCapsulePresentation: Bool = false
     ) -> CGSize {
         guard usesNotchWingChrome else { return current }
         let prepared: CGSize = {
             if focusCompletedFlush {
+                let centerBump = isCapsulePresentation ? 0 : FocusTimerContentSize.completedCenterExtra
                 return IslandChrome.preparedFocusCompletedPanelSize(
-                    notchWidth: notchWidth + FocusTimerContentSize.completedCenterExtra,
-                    notchHeight: notchHeight
+                    notchWidth: notchWidth + centerBump,
+                    notchHeight: notchHeight,
+                    isCapsulePresentation: isCapsulePresentation
                 )
             }
             return IslandChrome.preparedWingTipPanelSize(
                 notchWidth: notchWidth,
                 notchHeight: notchHeight,
-                wingWidth: wingWidth
+                wingWidth: wingWidth,
+                isCapsulePresentation: isCapsulePresentation
             )
         }()
         return CGSize(

@@ -91,17 +91,27 @@ struct IslandContentView: View {
             && !noticeCenter.slots.hasNoticePayload
     }
 
+    /// 双槽可见宽：必须按本屏胶囊/刘海 + 是否右圆岛结算，禁止共用内置屏 VM 宽。
+    private var dualFlushBodySize: CGSize {
+        let dual = IslandChrome.preparedDualFlushPanelSize(
+            notchWidth: overlayNotchWidth,
+            notchHeight: overlayNotchHeight,
+            rightIsOrb: usesDualFlushWithRightOrb,
+            wingWidth: noticeCenter.slots.dualFlushWingWidth,
+            isCapsulePresentation: overlayUsesCapsule
+        )
+        return CGSize(
+            width: NotchGeometry.pixelAlign(dual.width),
+            height: NotchGeometry.compactPanelHeight(notchHeight: overlayNotchHeight)
+        )
+    }
+
     private var compactSize: CGSize {
         // 高度一律等于刘海：贴顶时底边齐平，禁止 max(…, 38) 再抬高掉出刘海。
         let height = NotchGeometry.compactPanelHeight(notchHeight: overlayNotchHeight)
         // 音乐 + 计时 / 音乐 + 下载 / 下载 + 计时：贴刘海左右双翼。
         if showsMediaFocusCompactDual || showsMediaDownloadCompactDual || showsDownloadFocusCompactDual {
-            let dual = IslandChrome.preparedDualFlushPanelSize(
-                notchWidth: overlayNotchWidth,
-                notchHeight: overlayNotchHeight,
-                rightIsOrb: false
-            )
-            return CGSize(width: NotchGeometry.pixelAlign(dual.width), height: height)
+            return dualFlushBodySize
         }
         // 番茄计时中：收起态加宽；倒计时随 +Nm，正计时按分秒/时分秒伸缩。
         if focusTimer.showsCompactStandby {
@@ -147,10 +157,50 @@ struct IslandContentView: View {
 
     /// 可见面板尺寸：收起用刘海/待命；展开用 Preference 写入的 VM（内容 hugs）。
     /// 禁止优先死盯 `overlayPanelSize` 快照——refreshRoot 之间 VM 已缩高时黑底会留下大块下边空。
+    /// 外接单 tip：一颗居中胶囊宽（翼 tip / RAM 双 flush solo / 专注终局）。
+    private var capsuleSoloTipBodySize: CGSize? {
+        guard overlayUsesCapsule else { return nil }
+        if runtime.isTransientNoticePage, noticeCenter.slots.anyUsesNotchWingChrome {
+            return IslandChrome.preparedWingTipPanelSize(
+                notchWidth: overlayNotchWidth,
+                notchHeight: overlayNotchHeight,
+                wingWidth: noticeCenter.slots.wingTipPreparedWingWidth,
+                isCapsulePresentation: true
+            )
+        }
+        if runtime.isTransientNoticePage,
+           case .fullNotice(let payload) = noticeCenter.slots.resolvedLayout,
+           payload.usesDualFlushSoloChrome
+        {
+            let width = noticeCenter.slots.dualFlushWingWidth * 2
+            return CGSize(
+                width: NotchGeometry.pixelAlign(width),
+                height: NotchGeometry.compactPanelHeight(notchHeight: overlayNotchHeight)
+            )
+        }
+        if runtime.activeID == FocusTimerWidget.manifest.id,
+           focusTimer.phase == .completed
+        {
+            return IslandChrome.preparedFocusCompletedPanelSize(
+                notchWidth: overlayNotchWidth,
+                notchHeight: overlayNotchHeight,
+                isCapsulePresentation: true
+            )
+        }
+        return nil
+    }
+
     private var bodySize: CGSize {
         // 正计时/倒计时待命：禁止沿用展开大顶距高度（内容会被顶到刘海下）。
         if forcesFocusCompactPanelSize {
             return compactSize
+        }
+        // 双槽黑底与 DualNotchWingRow 必须同宽；勿吃内置屏 forcePanelSize / clamp 抬宽。
+        if usesDualFlushChrome {
+            return dualFlushBodySize
+        }
+        if let solo = capsuleSoloTipBodySize {
+            return solo
         }
         if isExpandedHere {
             if shelfMagneticStagingActive {
@@ -204,6 +254,12 @@ struct IslandContentView: View {
 
     private var usesDualFlushChrome: Bool {
         if runtime.isTransientNoticePage, noticeCenter.slots.usesDualFlushChrome {
+            // 外接：仅真正的左右双 tip（`.dual`）分两颗；单 tip dualFlushSolo 并成居中一颗。
+            if overlayUsesCapsule,
+               case .fullNotice = noticeCenter.slots.resolvedLayout
+            {
+                return false
+            }
             return true
         }
         // 收起：左音乐/下载 + 右计时/下载，与 tip 双槽同壳。
@@ -236,12 +292,15 @@ struct IslandContentView: View {
     /// 圆岛相对刘海中心右偏；双槽非对称时左移，让加宽的左翼往左伸（与 `IslandController` 可点区一致）。
     private var panelHorizontalOffset: CGFloat {
         if usesNotchRightOrb {
+            // 外接胶囊：单 tip 圆岛居中；内置仍贴刘海右侧。
+            if overlayUsesCapsule { return 0 }
             return IslandChrome.notchRightOrbCenterOffsetX(notchWidth: overlayNotchWidth)
         }
         if usesDualFlushChrome {
             return IslandChrome.dualFlushHorizontalOffsetX(
                 rightIsOrb: usesDualFlushWithRightOrb,
-                wingWidth: noticeCenter.slots.dualFlushWingWidth
+                wingWidth: noticeCenter.slots.dualFlushWingWidth,
+                isCapsulePresentation: overlayUsesCapsule
             )
         }
         return 0
@@ -267,14 +326,21 @@ struct IslandContentView: View {
                 // 双槽：左右各自 flush 黑底 + underlap；禁止整条黑底盖住刘海中空或包住右圆岛。
                 // 胶囊空闲 / 显式 hide：禁止画黑底（NSView 不跟外层 SwiftUI opacity）。
                 if drawsIslandChrome, usesDualFlushChrome {
-                    let underlap = IslandChrome.dualFlushNotchUnderlap
+                    // 内置：flush 上直角 + underlap 贴进刘海。外接：两颗完整胶囊，中缝小、无 underlap。
+                    // 翼宽 / 中缝必须与 DualNotchWingRow / dualFlushBodySize 同一套令牌。
+                    let underlap = overlayUsesCapsule ? 0 : IslandChrome.dualFlushNotchUnderlap
                     let wingW = noticeCenter.slots.dualFlushWingWidth
                     let leftFillW = wingW + underlap
+                    let leftOutline: IslandOutlineStyle = overlayUsesCapsule ? .capsule : .flushLeading
+                    let rightOutline: IslandOutlineStyle = overlayUsesCapsule ? .capsule : .flushTrailing
+                    let wingRadius = overlayUsesCapsule
+                        ? IslandCapsulePresentation.cornerRadiusFloor
+                        : IslandFlushWingStyle.outerBottomRadius
                     // 仅 trailing-only 态跳过左翼；当前 RAM 单独走整块翼，不进此分支。
                     if !usesDualFlushTrailingOnly {
                         IslandOpaqueFillView(
-                            bottomRadius: IslandFlushWingStyle.outerBottomRadius,
-                            outlineStyle: .flushLeading,
+                            bottomRadius: wingRadius,
+                            outlineStyle: leftOutline,
                             fill: settings.theme.nsFillColor
                         )
                         .allowsHitTesting(false)
@@ -286,11 +352,11 @@ struct IslandContentView: View {
                         )
                     }
                     if !usesDualFlushWithRightOrb {
-                        // 右翼同宽 flush；「已复制」Ø32 自绘圆，勿再铺长方形黑底。
+                        // 右翼同宽；「已复制」Ø32 自绘圆，勿再铺长方形黑底。
                         let rightFillW = wingW + underlap
                         IslandOpaqueFillView(
-                            bottomRadius: IslandFlushWingStyle.outerBottomRadius,
-                            outlineStyle: .flushTrailing,
+                            bottomRadius: wingRadius,
+                            outlineStyle: rightOutline,
                             fill: settings.theme.nsFillColor
                         )
                         .allowsHitTesting(false)
@@ -746,7 +812,7 @@ private struct IslandBody: View {
     @ViewBuilder
     private func focusCompactStandbyBody() -> some View {
         if showsMediaFocusCompactDual, let snap = nowPlaying.snapshot {
-            IslandDualNotchWingRow {
+            IslandDualNotchWingRow(wingWidth: noticeCenter.slots.dualFlushWingWidth) {
                 MediaCompactStandbyView(
                     title: snap.title,
                     artwork: snap.artwork,
@@ -804,7 +870,7 @@ private struct IslandBody: View {
         snap: NowPlayingSnapshot,
         item: DownloadCompleteItem
     ) -> some View {
-        IslandDualNotchWingRow {
+        IslandDualNotchWingRow(wingWidth: noticeCenter.slots.dualFlushWingWidth) {
             MediaCompactStandbyView(
                 title: snap.title,
                 artwork: snap.artwork,
@@ -834,7 +900,7 @@ private struct IslandBody: View {
             mediaDownloadDualRow(snap: snap, item: item)
         } else if showsDownloadFocusCompactDual {
             // 左下载 · 右计时。
-            IslandDualNotchWingRow {
+            IslandDualNotchWingRow(wingWidth: noticeCenter.slots.dualFlushWingWidth) {
                 DownloadCompactStandbyView(
                     item: item,
                     flushSide: .leading,

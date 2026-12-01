@@ -1149,6 +1149,7 @@ struct FocusTimerCompletedView: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     /// 翼 tip 内容高下限（真岛以刘海高为准，勿再加底距）。
     static let noteRowHeight: CGFloat = 32
@@ -1170,9 +1171,10 @@ struct FocusTimerCompletedView: View {
         compact ? 100 : FocusTimerContentSize.completedWingWidth
     }
 
-    /// 中间空隙 = 刘海宽 + 略加宽，左右内容不要贴着刘海缘。
+    /// 中间空隙 = 刘海宽 + 略加宽；胶囊单 tip 中空=0，并成一颗居中。
     private var centerClearWidth: CGFloat {
-        notchWidth + (compact ? 4 : FocusTimerContentSize.completedCenterExtra)
+        if usesCapsulePresentation { return 0 }
+        return notchWidth + (compact ? 4 : FocusTimerContentSize.completedCenterExtra)
     }
 
     private var totalWidth: CGFloat { wingWidth * 2 + centerClearWidth }
@@ -1191,9 +1193,11 @@ struct FocusTimerCompletedView: View {
             leftCluster
                 .frame(width: wingWidth, alignment: .leading)
                 .clipped()
-            Color.clear
-                .frame(width: centerClearWidth)
-                .accessibilityHidden(true)
+            if centerClearWidth > 0.5 {
+                Color.clear
+                    .frame(width: centerClearWidth)
+                    .accessibilityHidden(true)
+            }
             rightCluster
                 .frame(width: wingWidth, alignment: .trailing)
                 .clipped()

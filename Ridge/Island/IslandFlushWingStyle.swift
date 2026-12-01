@@ -116,6 +116,7 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     private var notchWidth: CGFloat {
         envNotchWidth > 40 ? envNotchWidth : previewNotchWidth
@@ -126,35 +127,50 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
             notchWidth: notchWidth,
             notchHeight: envNotchHeight > 1 ? envNotchHeight : IslandFlushWingStyle.height,
             rightIsOrb: rightIsOrb,
-            wingWidth: wingWidth
+            wingWidth: wingWidth,
+            isCapsulePresentation: usesCapsulePresentation
         )
     }
 
     var body: some View {
         let total = panelSize.width
         let height = panelSize.height
-        let notch = min(max(notchWidth, 1), total * 0.72)
-        // 左翼黑底伸进刘海 underlap；右「已复制」保持原 Ø32 圆岛，禁止 clip/长方形黑底改形。
-        let leftUnderlap = rightIsOrb
-            ? min(IslandChrome.dualFlushNotchUnderlap, max(0, notch - 8))
-            : min(IslandChrome.dualFlushNotchUnderlap, max(0, (notch - 4) / 2))
-        let rightUnderlap: CGFloat = rightIsOrb ? 0 : leftUnderlap
+        let center = IslandCapsulePresentation.dualFlushCenterWidth(
+            isCapsulePresentation: usesCapsulePresentation,
+            hardwareOrSyntheticNotchWidth: notchWidth,
+            rightIsOrb: rightIsOrb
+        )
+        let notchSlot = min(max(center, 1), total * 0.72)
+        // 内置：翼黑底伸进刘海 underlap。外接胶囊：中缝已是 dualWingCenterGap，禁止再 underlap。
+        let leftUnderlap: CGFloat = {
+            if usesCapsulePresentation { return 0 }
+            return rightIsOrb
+                ? min(IslandChrome.dualFlushNotchUnderlap, max(0, notchSlot - 8))
+                : min(IslandChrome.dualFlushNotchUnderlap, max(0, (notchSlot - 4) / 2))
+        }()
+        let rightUnderlap: CGFloat = (rightIsOrb || usesCapsulePresentation) ? 0 : leftUnderlap
         // 左右 flush 翼同宽；仅「已复制」右槽收成 Ø32。
         let leftContentW = wingWidth
         let rightW: CGFloat = rightIsOrb
             ? IslandChrome.notchRightOrbDiameter
             : wingWidth
-        // 与单独「已复制」一致：圆岛贴刘海外缘 + notchRightOrbGap，勿再 nudge/clip。
-        let gap: CGFloat = rightIsOrb ? IslandChrome.notchRightOrbGap : 0
+        // 内置：圆岛贴刘海外缘 + notchRightOrbGap。外接：中缝已由 dualWingCenterGap 承担，勿再叠 gap。
+        let gap: CGFloat = {
+            guard rightIsOrb else { return 0 }
+            if usesCapsulePresentation { return 0 }
+            return IslandChrome.notchRightOrbGap
+        }()
         return HStack(spacing: 0) {
             left()
                 .frame(width: leftContentW, height: height, alignment: .center)
                 .clipped()
+            if leftUnderlap > 0 {
+                Color.clear
+                    .frame(width: leftUnderlap, height: height)
+                    .accessibilityHidden(true)
+            }
             Color.clear
-                .frame(width: leftUnderlap, height: height)
-                .accessibilityHidden(true)
-            Color.clear
-                .frame(width: max(0, notch - leftUnderlap - rightUnderlap), height: height)
+                .frame(width: max(0, notchSlot - leftUnderlap - rightUnderlap), height: height)
                 .accessibilityHidden(true)
             if rightUnderlap > 0 {
                 Color.clear
@@ -183,10 +199,11 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
             AppLog.warn("Island", "双槽贴刘海内容已布局", [
                 "panelW": Int(total),
                 "panelH": Int(height),
-                "notch": Int(notch),
+                "center": Int(notchSlot),
                 "leftContent": Int(leftContentW),
                 "leftUnderlap": Int(leftUnderlap),
                 "rightW": Int(rightW),
+                "capsule": usesCapsulePresentation,
                 "orb": rightIsOrb
             ])
         }

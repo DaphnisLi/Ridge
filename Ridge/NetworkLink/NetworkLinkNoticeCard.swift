@@ -18,6 +18,7 @@ struct NetworkLinkNoticeCard: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -31,7 +32,13 @@ struct NetworkLinkNoticeCard: View {
 
     /// 库卡 compact 翼宽：与 `SettingsIslandPreviewWidth.library`（290）对齐（90×2+110）。
     private var wingWidth: CGFloat { compact ? 90 : Self.liveWingWidth }
-    private var totalWidth: CGFloat { wingWidth * 2 + notchWidth }
+    private var totalWidth: CGFloat {
+        IslandChrome.wingTipContentWidth(
+            wingWidth: wingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
 
     /// 左翼名称可用宽（图标 + 间距已扣）。
     private var titleBudget: CGFloat {
@@ -186,14 +193,23 @@ struct NetworkLinkNoticeCard: View {
         .accessibilityLabel(accessibilityText)
     }
 
+    private var centerClearWidth: CGFloat {
+        IslandChrome.wingTipCenterClearWidth(
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
+
     private var fullWingBody: some View {
         HStack(spacing: 0) {
             leftCluster
                 .frame(width: wingWidth, alignment: .leading)
                 .clipped()
-            Color.clear
-                .frame(width: notchWidth)
-                .accessibilityHidden(true)
+            if centerClearWidth > 0.5 {
+                Color.clear
+                    .frame(width: centerClearWidth)
+                    .accessibilityHidden(true)
+            }
             rightCluster
                 .frame(width: wingWidth, alignment: .trailing)
                 .clipped()

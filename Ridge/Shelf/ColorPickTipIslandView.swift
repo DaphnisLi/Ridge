@@ -11,6 +11,7 @@ struct ColorPickTipIslandView: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -23,14 +24,20 @@ struct ColorPickTipIslandView: View {
 
     private var wingWidth: CGFloat { compact ? 88 : 94 }
 
-    private var totalWidth: CGFloat { wingWidth * 2 + notchWidth }
+    private var totalWidth: CGFloat {
+        IslandChrome.wingTipContentWidth(
+            wingWidth: wingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
 
     private var iconSize: CGFloat { compact ? 11 : 12 }
 
     var body: some View {
         HStack(spacing: 0) {
             leftCluster
-                .frame(width: wingWidth + notchWidth * 0.28, alignment: .leading)
+                .frame(width: usesCapsulePresentation ? wingWidth : wingWidth + notchWidth * 0.28, alignment: .leading)
             Spacer(minLength: 0)
             rightCluster
                 .fixedSize(horizontal: true, vertical: false)

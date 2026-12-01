@@ -32,7 +32,79 @@ final class IslandCapsulePresentationTests: XCTestCase {
     }
 
     func test_geometryConstants_locked() {
-        XCTAssertEqual(IslandCapsulePresentation.topGap, 12, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.topGap, 4, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.dualWingCenterGap, 2, accuracy: 0.01)
+        XCTAssertTrue(IslandCapsulePresentation.soloTipUsesCenteredCapsule(isCapsulePresentation: true))
+        XCTAssertFalse(IslandCapsulePresentation.soloTipUsesCenteredCapsule(isCapsulePresentation: false))
+        // 定义：有刘海=非胶囊；无刘海=胶囊（与是否外接无关）。
+        XCTAssertTrue(IslandCapsulePresentation.isActive(hasHardwareNotch: false))
+        XCTAssertFalse(IslandCapsulePresentation.isActive(hasHardwareNotch: true))
+        let capsuleGeo = IslandCapsulePresentation.makeGeometry(
+            screenID: 0,
+            screenFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        )
+        XCTAssertFalse(capsuleGeo.hasNotch)
+        XCTAssertTrue(capsuleGeo.isCapsulePresentation)
+        XCTAssertEqual(capsuleGeo.isCapsulePresentation, !capsuleGeo.hasNotch)
+        XCTAssertEqual(
+            IslandChrome.wingTipCenterClearWidth(notchWidth: 200, isCapsulePresentation: true),
+            0,
+            accuracy: 0.01
+        )
+        XCTAssertEqual(
+            IslandChrome.wingTipContentWidth(
+                wingWidth: 98,
+                notchWidth: 200,
+                isCapsulePresentation: true
+            ),
+            196,
+            accuracy: 0.01
+        )
+        XCTAssertEqual(
+            IslandChrome.preparedWingTipPanelSize(
+                notchWidth: 200,
+                notchHeight: 36,
+                wingWidth: 98,
+                isCapsulePresentation: true
+            ).width,
+            IslandChrome.wingTipContentWidth(
+                wingWidth: 98,
+                notchWidth: 200,
+                isCapsulePresentation: true
+            ),
+            accuracy: 0.5
+        )
+        XCTAssertEqual(
+            IslandCapsulePresentation.dualFlushCenterWidth(
+                isCapsulePresentation: true,
+                hardwareOrSyntheticNotchWidth: 200,
+                rightIsOrb: true
+            ),
+            2,
+            accuracy: 0.01
+        )
+        let capsuleOrbW = IslandChrome.preparedDualFlushPanelSize(
+            notchWidth: 200,
+            notchHeight: 36,
+            rightIsOrb: true,
+            isCapsulePresentation: true
+        ).width
+        XCTAssertEqual(
+            capsuleOrbW,
+            IslandChrome.dualFlushLeftWingWidth
+                + IslandCapsulePresentation.dualWingCenterGap
+                + IslandChrome.notchRightOrbDiameter,
+            accuracy: 0.5
+        )
+        // clamp 不得把外接双槽抬回假刘海宽（否则黑底与内容错位）。
+        let clamped = IslandPanelSizing.clamp(
+            CGSize(width: capsuleOrbW, height: 36),
+            notchWidth: 200,
+            notchHeight: 36,
+            maxWidth: 2000
+        )
+        XCTAssertEqual(clamped.width, capsuleOrbW, accuracy: 0.5)
+        XCTAssertLessThan(clamped.width, 200)
         XCTAssertEqual(IslandCapsulePresentation.syntheticNotchWidth, 200, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.syntheticNotchHeight, 36, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.expandedContentInset, 16, accuracy: 0.01)

@@ -4,7 +4,7 @@ import XCTest
 /// 钉死 `LockedInvariants`：未授权改锁定文件时，数值漂移会红。
 final class LockedInvariantsTests: XCTestCase {
     func test_lockedInvariants_lockIDStable() {
-        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v3")
+        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v4")
     }
 
     func test_lockedInvariants_hoverRetentionFloorAndPads() {
@@ -259,9 +259,48 @@ final class LockedInvariantsTests: XCTestCase {
     // MARK: - Capsule / MultiDisplay（授权扩分区；Policy 必须只转发）
 
     func test_lockedInvariants_capsuleIdleContracts() {
-        XCTAssertEqual(LockedInvariants.Capsule.topGap, 12, accuracy: 0.01)
+        XCTAssertEqual(LockedInvariants.Capsule.topGap, 4, accuracy: 0.01)
+        XCTAssertEqual(LockedInvariants.Capsule.dualWingCenterGap, 2, accuracy: 0.01)
         XCTAssertEqual(LockedInvariants.Capsule.syntheticNotchWidth, 200, accuracy: 0.01)
         XCTAssertEqual(LockedInvariants.Capsule.syntheticNotchHeight, 36, accuracy: 0.01)
+        XCTAssertEqual(
+            LockedInvariants.Capsule.dualFlushCenterWidth(
+                isCapsulePresentation: true,
+                hardwareOrSyntheticNotchWidth: 200,
+                rightIsOrb: false
+            ),
+            2,
+            accuracy: 0.01
+        )
+        // 外接 + 右圆岛：禁止再走假刘海 200。
+        XCTAssertEqual(
+            LockedInvariants.Capsule.dualFlushCenterWidth(
+                isCapsulePresentation: true,
+                hardwareOrSyntheticNotchWidth: 200,
+                rightIsOrb: true
+            ),
+            2,
+            accuracy: 0.01
+        )
+        XCTAssertEqual(
+            LockedInvariants.Capsule.dualFlushCenterWidth(
+                isCapsulePresentation: false,
+                hardwareOrSyntheticNotchWidth: 179,
+                rightIsOrb: false
+            ),
+            179,
+            accuracy: 0.01
+        )
+        XCTAssertEqual(
+            LockedInvariants.Capsule.dualFlushCenterWidth(
+                isCapsulePresentation: false,
+                hardwareOrSyntheticNotchWidth: 179,
+                rightIsOrb: true
+            ),
+            179,
+            accuracy: 0.01
+        )
+        XCTAssertEqual(LockedInvariants.Chrome.dualFlushNotchUnderlap, 16, accuracy: 0.01)
         XCTAssertTrue(LockedInvariants.Capsule.isActive(hasHardwareNotch: false))
         XCTAssertFalse(LockedInvariants.Capsule.isActive(hasHardwareNotch: true))
         XCTAssertTrue(

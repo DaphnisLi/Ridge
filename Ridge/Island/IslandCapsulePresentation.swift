@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// 无硬件刘海屏幕上的胶囊态：顶留白、四角圆、合成收起热区。
-/// 刘海检测走系统 API（`safeAreaInsets` + `auxiliaryTop*Area`）；有刘海永远不启用。
+/// 胶囊态定义：**无硬件刘海**（顶无遮挡）= 胶囊；**有硬件刘海** = 非胶囊贴合。
+/// 与是否「外接屏」无关——只认系统刘海检测（`safeAreaInsets` + `auxiliaryTop*Area`）。
 ///
 /// **空闲藏条 / 是否胶囊**等判决转发 `LockedInvariants.Capsule`；禁止在此再抄分支。
 enum IslandCapsulePresentation {
@@ -12,6 +12,25 @@ enum IslandCapsulePresentation {
     static let syntheticNotchWidth = LockedInvariants.Capsule.syntheticNotchWidth
     /// 合成收起热区高（与常驻小岛同量级）。
     static let syntheticNotchHeight = LockedInvariants.Capsule.syntheticNotchHeight
+    /// 外接双翼半岛中缝（禁止用假刘海宽当中空）。
+    static let dualWingCenterGap = LockedInvariants.Capsule.dualWingCenterGap
+
+    static func dualFlushCenterWidth(
+        isCapsulePresentation: Bool,
+        hardwareOrSyntheticNotchWidth: CGFloat,
+        rightIsOrb: Bool
+    ) -> CGFloat {
+        LockedInvariants.Capsule.dualFlushCenterWidth(
+            isCapsulePresentation: isCapsulePresentation,
+            hardwareOrSyntheticNotchWidth: hardwareOrSyntheticNotchWidth,
+            rightIsOrb: rightIsOrb
+        )
+    }
+
+    /// 胶囊态：单 tip 居中一颗；双 tip / `.dual` 才左右分。内置仍贴刘海左右翼。
+    static func soloTipUsesCenteredCapsule(isCapsulePresentation: Bool) -> Bool {
+        isCapsulePresentation
+    }
     /// 展开 / 普通 tip：内容相对胶囊壳的边距（上下左右同值）。
     /// 比刘海态 `contentBottom`（7）更大，避免贴圆弧显得挤、切角。
     static let expandedContentInset: CGFloat = 16

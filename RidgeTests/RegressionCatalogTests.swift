@@ -919,12 +919,22 @@ final class RegressionCatalogTests: XCTestCase {
     }
 
     func test_uiStyleLock_capsulePresentation() {
-        XCTAssertEqual(IslandCapsulePresentation.topGap, 12, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.topGap, 4, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.dualWingCenterGap, 2, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.expandedContentInset, 16, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.cornerRadiusFloor, 28, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.syntheticNotchHeight, 36, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.idleHoverOutsetX, 28, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.idleHoverOutsetY, 10, accuracy: 0.01)
+        XCTAssertEqual(
+            IslandChrome.preparedDualFlushPanelSize(
+                notchWidth: 200,
+                notchHeight: 36,
+                isCapsulePresentation: true
+            ).width,
+            IslandChrome.dualFlushLeftWingWidth * 2 + IslandCapsulePresentation.dualWingCenterGap,
+            accuracy: 0.5
+        )
         XCTAssertGreaterThan(
             IslandCapsulePresentation.expandedContentInset,
             IslandChrome.contentBottom
@@ -1951,16 +1961,31 @@ final class RegressionCatalogTests: XCTestCase {
             notchHeight: 32,
             rightIsOrb: true
         )
+        let capsuleOrbFlush = IslandChrome.preparedDualFlushPanelSize(
+            notchWidth: 200,
+            notchHeight: 36,
+            rightIsOrb: true,
+            isCapsulePresentation: true
+        )
         let wing = IslandChrome.preparedWingTipPanelSize(notchWidth: 172, notchHeight: 32)
         let dualInsets = IslandChrome.insets(for: .dualFlush, notchHeight: 32)
         let expectedDualW = IslandChrome.dualFlushLeftWingWidth
             + 172
             + IslandChrome.notchRightOrbGap
             + IslandChrome.notchRightOrbDiameter
+        let expectedCapsuleOrbW = IslandChrome.dualFlushLeftWingWidth
+            + IslandCapsulePresentation.dualWingCenterGap
+            + IslandChrome.notchRightOrbDiameter
         let dualOffset = IslandChrome.dualFlushHorizontalOffsetX(rightIsOrb: true)
         // 贴刘海：高=刘海；左翼略宽于 flush、右仅圆岛可留缝；零 inset；偏移为负=往左伸。
         XCTAssertEqual(dualFlush.height, 32)
         XCTAssertEqual(dualFlush.width, expectedDualW)
+        // 外接胶囊 + 圆岛：中缝=dualWingCenterGap，禁止再吞假刘海 200。
+        XCTAssertEqual(capsuleOrbFlush.width, expectedCapsuleOrbW, accuracy: 0.5)
+        XCTAssertEqual(
+            IslandChrome.dualFlushRightSideWidth(rightIsOrb: true, isCapsulePresentation: true),
+            IslandChrome.notchRightOrbDiameter
+        )
         XCTAssertGreaterThanOrEqual(
             IslandChrome.dualFlushLeftWingWidth,
             IslandFlushWingStyle.width
@@ -1970,6 +1995,7 @@ final class RegressionCatalogTests: XCTestCase {
             140,
             "左翼过宽会让音符与时长之间空洞过大"
         )
+        XCTAssertEqual(IslandChrome.dualFlushNotchUnderlap, 16, accuracy: 0.01)
         XCTAssertGreaterThanOrEqual(IslandChrome.dualFlushNotchUnderlap, 10)
         XCTAssertEqual(
             IslandChrome.dualFlushLeftNotchBleed,

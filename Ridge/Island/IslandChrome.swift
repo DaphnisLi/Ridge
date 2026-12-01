@@ -93,28 +93,58 @@ enum IslandChrome {
             && abs(size.height - notchRightOrbDiameter) <= slop
     }
 
+    /// 翼 tip / 终局满岛中空：内置=刘海宽；外接胶囊单 tip=0（左右翼并成一颗居中）。
+    static func wingTipCenterClearWidth(
+        notchWidth: CGFloat,
+        isCapsulePresentation: Bool
+    ) -> CGFloat {
+        if isCapsulePresentation { return 0 }
+        return max(notchWidth, 110)
+    }
+
+    /// 翼 tip 内容总宽（两翼 + 中空）。
+    static func wingTipContentWidth(
+        wingWidth: CGFloat,
+        notchWidth: CGFloat,
+        isCapsulePresentation: Bool
+    ) -> CGFloat {
+        wingWidth * 2 + wingTipCenterClearWidth(
+            notchWidth: notchWidth,
+            isCapsulePresentation: isCapsulePresentation
+        )
+    }
+
     /// 翼 tip 上岛前强制面板尺寸。外设满岛用更窄 `preparedPeripheralWingWidth`。
+    /// 外接胶囊：无假刘海中空，单 tip 一颗居中。
     static func preparedWingTipPanelSize(
         notchWidth: CGFloat,
         notchHeight: CGFloat,
-        wingWidth: CGFloat = preparedWingWidth
+        wingWidth: CGFloat = preparedWingWidth,
+        isCapsulePresentation: Bool = false
     ) -> CGSize {
-        let notchW = max(notchWidth, 110)
         let height = compactTipTopInset
             + max(notchHeight, 32)
             + compactTipBottom
-        let width = wingWidth * 2 + notchW + horizontalInsetTotal
+        let width = wingTipContentWidth(
+            wingWidth: wingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: isCapsulePresentation
+        ) + horizontalInsetTotal
         return CGSize(width: width, height: height)
     }
 
     /// 专注终局：高=刘海（与收起待命同），禁止再叠 `compactTipBottom` 掉出刘海下沿。
     static func preparedFocusCompletedPanelSize(
         notchWidth: CGFloat,
-        notchHeight: CGFloat
+        notchHeight: CGFloat,
+        isCapsulePresentation: Bool = false
     ) -> CGSize {
-        let notchW = max(notchWidth, 110)
         let height = NotchGeometry.compactPanelHeight(notchHeight: notchHeight)
-        let width = preparedFocusCompletedWingWidth * 2 + notchW + horizontalInsetTotal
+        let width = wingTipContentWidth(
+            wingWidth: preparedFocusCompletedWingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: isCapsulePresentation
+        ) + horizontalInsetTotal
         return CGSize(width: width, height: height)
     }
 
@@ -130,13 +160,17 @@ enum IslandChrome {
     static var dualFlushLeftNotchBleed: CGFloat { dualFlushNotchUnderlap }
 
     /// 双槽右侧内容宽（圆岛或与左翼同宽的 flush）。
-    /// 仅「已复制」圆岛与刘海外缘留 `notchRightOrbGap`；伸进刘海的 underlap 另算在 notch 槽内。
+    /// 内置：「已复制」圆岛与刘海外缘留 `notchRightOrbGap`；外接胶囊中缝已由 `dualWingCenterGap` 承担，右槽只计 Ø。
     /// 非圆岛右侧与左翼同宽（音乐标准），禁止再用窄胶囊 112 造成左右不对称。
     static func dualFlushRightSideWidth(
         rightIsOrb: Bool,
-        wingWidth: CGFloat = dualFlushLeftWingWidth
+        wingWidth: CGFloat = dualFlushLeftWingWidth,
+        isCapsulePresentation: Bool = false
     ) -> CGFloat {
         if rightIsOrb {
+            if isCapsulePresentation {
+                return notchRightOrbDiameter
+            }
             return notchRightOrbGap + notchRightOrbDiameter
         }
         return wingWidth
@@ -144,17 +178,24 @@ enum IslandChrome {
 
     /// 双槽贴刘海：高=刘海；右为「已复制」圆岛时左宽右窄，勿整条黑底包住圆岛。
     /// 总宽不含 underlap（underlap 吃进 notch 槽，由黑底铺进弧度）。
+    /// 外接胶囊：中缝用 `Capsule.dualWingCenterGap`，禁止把假刘海宽当两翼空隙。
     static func preparedDualFlushPanelSize(
         notchWidth: CGFloat,
         notchHeight: CGFloat,
         rightIsOrb: Bool = false,
-        wingWidth: CGFloat = dualFlushLeftWingWidth
+        wingWidth: CGFloat = dualFlushLeftWingWidth,
+        isCapsulePresentation: Bool = false
     ) -> CGSize {
         let height = NotchGeometry.compactPanelHeight(notchHeight: notchHeight)
-        let notch = max(notchWidth, 1)
-        let width = wingWidth + notch + dualFlushRightSideWidth(
+        let center = IslandCapsulePresentation.dualFlushCenterWidth(
+            isCapsulePresentation: isCapsulePresentation,
+            hardwareOrSyntheticNotchWidth: notchWidth,
+            rightIsOrb: rightIsOrb
+        )
+        let width = wingWidth + center + dualFlushRightSideWidth(
             rightIsOrb: rightIsOrb,
-            wingWidth: wingWidth
+            wingWidth: wingWidth,
+            isCapsulePresentation: isCapsulePresentation
         )
         return CGSize(width: width, height: height)
     }
@@ -163,9 +204,16 @@ enum IslandChrome {
     /// 公式：`(rightSide - leftWing) / 2`；左更宽时为负。
     static func dualFlushHorizontalOffsetX(
         rightIsOrb: Bool,
-        wingWidth: CGFloat = dualFlushLeftWingWidth
+        wingWidth: CGFloat = dualFlushLeftWingWidth,
+        isCapsulePresentation: Bool = false
     ) -> CGFloat {
-        (dualFlushRightSideWidth(rightIsOrb: rightIsOrb, wingWidth: wingWidth) - wingWidth) / 2
+        (
+            dualFlushRightSideWidth(
+                rightIsOrb: rightIsOrb,
+                wingWidth: wingWidth,
+                isCapsulePresentation: isCapsulePresentation
+            ) - wingWidth
+        ) / 2
     }
 
     /// 壳层表面类型：决定顶/底/左右 inset；`IslandBody` 与测试共用。
@@ -274,8 +322,14 @@ enum IslandPanelSizing {
                 height: NotchGeometry.pixelAlign(d)
             )
         }
-        let minW = max(notchWidth, 1)
         let minH = max(notchHeight, 1)
+        // 外接双槽（翼+小中缝+翼/圆岛）总宽常小于合成假刘海；禁止抬到 notchWidth，
+        // 否则 body 比 DualNotchWingRow 更宽 → 内容居中、黑底贴左，律动条漂在缝外。
+        let preserveNarrowCompact =
+            size.width + 0.5 < notchWidth
+            && size.height <= minH + 8
+            && size.width + 0.5 >= IslandChrome.notchRightOrbDiameter
+        let minW = preserveNarrowCompact ? max(size.width, 1) : max(notchWidth, 1)
         let width = min(max(size.width, minW), max(maxWidth, minW))
         let height = max(size.height, minH)
         return CGSize(

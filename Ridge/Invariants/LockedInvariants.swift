@@ -15,7 +15,7 @@ import Foundation
 /// **禁止**在调用方再抄一套同义分支，否则锁会失效。
 enum LockedInvariants {
     /// 文件身份；测试钉死，防止整文件被换皮却漏测。扩分区须 bump。
-    static let lockID = "ridge.locked-invariants.v3"
+    static let lockID = "ridge.locked-invariants.v4"
 
     // MARK: - island-hover-retention / media-compact / shelf-magnetic
 
@@ -411,7 +411,8 @@ enum LockedInvariants {
         /// dualFlush / 圆岛：壳层 inset 必须全 0（shelf-copied 全黑 / chrome 叠边）。
         static let dualFlushLeftWingWidth: CGFloat = 120
         static let dualFlushCompactWingWidth: CGFloat = 96
-        static let dualFlushNotchUnderlap: CGFloat = 12
+        /// 内置半岛翼伸进硬件刘海的黑底 underlap；过小会在弧度处露缝。
+        static let dualFlushNotchUnderlap: CGFloat = 16
         static let dualFlushInsetTop: CGFloat = 0
         static let dualFlushInsetBottom: CGFloat = 0
         static let dualFlushInsetHorizontal: CGFloat = 0
@@ -600,15 +601,34 @@ enum LockedInvariants {
 
     // MARK: - capsule-idle-empty-black / 多屏勾选（通用判决；调用方只转发）
 
-    /// 无刘海胶囊：空闲藏黑条、合成热区几何。实现须与 `IslandCapsulePresentation` 转发一致。
+    /// 胶囊定义：无硬件刘海（顶无遮挡）= 胶囊；有硬件刘海 = 非胶囊。与是否外接无关。
+    /// 空闲藏黑条、合成热区、双 tip 中缝。实现须与 `IslandCapsulePresentation` 转发一致。
     enum Capsule {
-        static let topGap: CGFloat = 12
+        /// 胶囊相对屏幕顶的空隙；禁止再加大到「悬空一条」。
+        static let topGap: CGFloat = 4
         static let syntheticNotchWidth: CGFloat = 200
         static let syntheticNotchHeight: CGFloat = 36
+        /// 无刘海屏双 tip / 翼+圆岛之间的中缝；两颗尽量挨着。禁止用 syntheticNotchWidth 当中空。
+        static let dualWingCenterGap: CGFloat = 2
 
-        /// 无硬件刘海 → 胶囊态（有刘海永远不启用）。
+        /// 无硬件刘海 → 胶囊；有硬件刘海 → 非胶囊（永远不启用胶囊）。
         static func isActive(hasHardwareNotch: Bool) -> Bool {
             !hasHardwareNotch
+        }
+
+        /// 双翼中缝宽：外接（含右圆岛）一律 `dualWingCenterGap`；内置才用硬件刘海宽。
+        /// 禁止 `rightIsOrb` 抢先返回假刘海宽——外接会把两翼撑开 ~200pt。
+        static func dualFlushCenterWidth(
+            isCapsulePresentation: Bool,
+            hardwareOrSyntheticNotchWidth: CGFloat,
+            rightIsOrb: Bool
+        ) -> CGFloat {
+            if isCapsulePresentation {
+                return dualWingCenterGap
+            }
+            // 内置：双翼或左翼+圆岛都要跨过真刘海；`rightIsOrb` 不改变中空宽。
+            _ = rightIsOrb
+            return max(hardwareOrSyntheticNotchWidth, 1)
         }
 
         /// 空闲隐藏结算是否按展开：展开中一律视为展开，禁止用指针旗再藏回去。

@@ -1,4 +1,4 @@
 AUTHORIZED
-authorized-at: 2026-12-01T08:11:00Z
-reason: v3 MultiDisplay/Capsule 分区迁入锁定；加硬拦截 stamp 闸门
-lock-id: ridge.locked-invariants.v3
+authorized-at: 2026-12-01T08:35:00Z
+reason: Capsule 注释与定义收口（有刘海=非胶囊 / 无刘海=胶囊）；无行为数值变更
+lock-id: ridge.locked-invariants.v4

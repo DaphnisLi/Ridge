@@ -15,6 +15,7 @@ struct MacBatteryNoticeCard: View {
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -28,7 +29,13 @@ struct MacBatteryNoticeCard: View {
 
     /// 库卡 compact 翼宽：与 `SettingsIslandPreviewWidth.library`（290）对齐（90×2+110）。
     private var wingWidth: CGFloat { compact ? 90 : Self.liveWingWidth }
-    private var totalWidth: CGFloat { wingWidth * 2 + notchWidth }
+    private var totalWidth: CGFloat {
+        IslandChrome.wingTipContentWidth(
+            wingWidth: wingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
 
     private var title: String {
         switch notice.kind {
@@ -115,7 +122,7 @@ struct MacBatteryNoticeCard: View {
         let accent = MacBatteryTipPalette.fullIslandAccent(for: notice.kind)
         return HStack(spacing: 0) {
             fullLeftCluster(accent: accent)
-                .frame(width: wingWidth + notchWidth * 0.35, alignment: .leading)
+                .frame(width: usesCapsulePresentation ? wingWidth : wingWidth + notchWidth * 0.35, alignment: .leading)
             Spacer(minLength: 0)
             fullRightCluster(accent: accent)
                 .fixedSize(horizontal: true, vertical: false)
