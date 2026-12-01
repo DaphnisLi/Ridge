@@ -195,6 +195,7 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
             }
         }
         .frame(width: total, height: height)
+        // 中缝 / 翼宽变化跟壳层 morph 弹簧（父级已挂 signature；此处钉中空便于单测路径日志）。
         .onAppear {
             AppLog.warn("Island", "双槽贴刘海内容已布局", [
                 "panelW": Int(total),

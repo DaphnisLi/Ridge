@@ -183,9 +183,11 @@ final class IslandExpandedPanelPolicyTests: XCTestCase {
         // 大面板下半截必须在保展开区内。
         let lowerPoint = CGPoint(x: panel.midX, y: panel.minY + 20)
         XCTAssertTrue(frame.contains(lowerPoint))
-        // 下边额外外扩：贴底外侧一点仍应保展开。
+        // 几何外扩已取消：贴底外侧不再算保展开（防抖只靠离开后的时间延迟）。
         let belowPanel = CGPoint(x: panel.midX, y: panel.minY - 10)
-        XCTAssertTrue(frame.contains(belowPanel))
+        XCTAssertFalse(frame.contains(belowPanel))
+        XCTAssertEqual(IslandExpandedPanelPolicy.retentionPanelPad, 0, accuracy: 0.01)
+        XCTAssertEqual(IslandExpandedPanelPolicy.retentionPanelBottomExtra, 0, accuracy: 0.01)
         // 收起且小岛≈刘海时，大面板下半截不在保展开区。
         let collapsedNotchSized = IslandExpandedPanelPolicy.retentionFrame(
             notchFrame: notch,

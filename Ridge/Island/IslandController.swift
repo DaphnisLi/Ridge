@@ -78,6 +78,8 @@ final class IslandController: NSObject {
     private var pointerDragHoldingExpand = false
     /// 控制台列表最近一次纵滑时间；宽限内钉住展开（滚轮无左键）。
     private var lastContentScrollAt: Date = .distantPast
+    /// 「保展开改用稳定面板」每帧刷屏限流。
+    private var lastRetentionMismatchLogAt: Date = .distantPast
     /// 系统拖文件进入岛 / 悬停在货架投放区：钉住展开，避免展开收起来回闪。
     private var isShelfFileDragPinned = false
     /// SwiftUI 货架 `.onDrop(isTargeted:)` 命中中。
@@ -687,7 +689,8 @@ final class IslandController: NSObject {
                 overlay.panelSize = geo.compactSize
             }
         } else if let geo = overlay.geometry {
-            overlay.panelSize = geo.compactSize
+            // 收起立刻落到可见待命宽（音乐全岛 / 双翼），禁止裸刘海宽导致可点区与画面脱节。
+            overlay.panelSize = Self.collapsedStandbyPanelSize(for: geo)
         }
         if was != expanded || expanded {
             overlay.refreshRoot(
@@ -1013,23 +1016,36 @@ final class IslandController: NSObject {
     }
 
     /// 媒体展开页：先写入下限面板，避免可点区仍是小岛高度、底栏三点不中。
+    /// 若仍带着控制台等它页大尺寸，必须允许缩回媒体下限（禁止只 max 抬高）。
     private func applyMediaExpandedPanelSizeIfNeeded(reason: String) {
         guard WidgetRuntime.shared.activeID == MediaNowPlayingWidget.manifest.id else { return }
         guard viewModel.isExpanded || reason.hasPrefix("expand:") else { return }
-        let size = MediaExpandedContentSize.panelSize()
-        // 只抬高 / 加宽，不把 Preference 已测到的更大尺寸压回去。
-        let next = CGSize(
-            width: max(viewModel.panelSize.width, size.width),
-            height: max(viewModel.panelSize.height, size.height)
-        )
-        viewModel.applyMeasuredPanelSize(next)
+        let floor = MediaExpandedContentSize.panelSize()
+        let current = viewModel.panelSize
+        let next = MediaExpandedContentSize.resolvedExpandPanelSize(current: current)
+        let strippedOtherPage =
+            next.width + 0.5 < current.width || next.height + 0.5 < current.height
+        if strippedOtherPage {
+            viewModel.forcePanelSize(next, reason: "mediaStripOtherPage:\(reason)")
+            AppLog.warn("Island", "媒体展开已去掉它页残留大面板", [
+                "reason": reason,
+                "fromW": Int(current.width),
+                "fromH": Int(current.height),
+                "toW": Int(next.width),
+                "toH": Int(next.height)
+            ])
+        } else {
+            viewModel.allowPanelShrink(for: 0.8, reason: reason)
+            viewModel.applyMeasuredPanelSize(next)
+        }
         updateInteractiveFrame(expanded: true)
         AppLog.info("Island", "媒体展开面板尺寸已套用", [
             "reason": reason,
             "w": Int(next.width),
             "h": Int(next.height),
-            "floorW": Int(size.width),
-            "floorH": Int(size.height)
+            "floorW": Int(floor.width),
+            "floorH": Int(floor.height),
+            "stripped": strippedOtherPage
         ])
     }
 
@@ -1377,6 +1393,8 @@ final class IslandController: NSObject {
             setOverlayExpanded(overlay, expanded: false, reason: reason)
         }
         syncViewModelAppearanceFromOverlays()
+        // 收起后立刻清掉展开大面板残留尺寸，避免保展开 / 可点仍按上一页 660×300 结算。
+        syncCollapsedPanelSizesAfterCollapse(reason: reason)
         updateInteractiveFrame(expanded: anyOverlayExpanded)
         if !anyOverlayExpanded {
             stopScrollPagingMonitors()
@@ -1586,7 +1604,7 @@ final class IslandController: NSObject {
             return
         }
 
-        // 可点 / 保展开都以焦点屏可视面板为准；保展开略外扩，避免贴边抖动误收。
+        // 可点 / 保展开都以焦点屏可视面板为准；几何外扩为 0，离开后靠短延迟防抖。
         let fallbackOverlay = overlays.first(where: { $0.displayID == pointerFocusDisplayID })
             ?? overlays.first
         let hit = focusedHit?.hit ?? pointerIslandHit(
@@ -2312,12 +2330,18 @@ final class IslandController: NSObject {
         var pageBody = geometry.panelFrameOnScreen(size: interactivePanel, horizontalOffset: panelOffsetX)
         var retentionBody = geometry.panelFrameOnScreen(size: retentionSize, horizontalOffset: retentionOffsetX)
         if retentionSize != panel, expanded {
-            AppLog.warn("Island", "保展开改用稳定面板尺寸", [
-                "panelW": Int(panel.width),
-                "panelH": Int(panel.height),
-                "stableW": Int(retentionSize.width),
-                "stableH": Int(retentionSize.height)
-            ])
+            let now = Date()
+            if now.timeIntervalSince(lastRetentionMismatchLogAt) > 0.8 {
+                lastRetentionMismatchLogAt = now
+                AppLog.warn("Island", "保展开改用稳定面板尺寸", [
+                    "panelW": Int(panel.width),
+                    "panelH": Int(panel.height),
+                    "stableW": Int(retentionSize.width),
+                    "stableH": Int(retentionSize.height),
+                    "deltaW": Int(retentionSize.width - panel.width),
+                    "deltaH": Int(retentionSize.height - panel.height)
+                ])
+            }
         }
         // 刚从控制台翻到矮页：短暂并入大热区，避免指针还在原下半截被当成离开。
         if expanded, let boost = hoverLayoutBoost, Date() < hoverLayoutBoostUntil {
@@ -3035,12 +3059,10 @@ final class IslandController: NSObject {
         ])
     }
 
-    /// 收起态双翼 / 仅计时：可点区不得窄于可见待命，否则右翼 morph 贴边误收。
-    /// 多屏：只抬**未展开**各屏的 panelSize；另一屏悬停展开时仍须保证本屏双翼可点。
-    private func ensureCollapsedCompactPanelSizeIfNeeded(geometry: NotchGeometry) {
-        let collapsed = overlays.filter { !$0.isExpanded }
-        guard !collapsed.isEmpty else { return }
+    /// 收起态可见待命尺寸（音乐全岛 / 双翼 / 计时 / 裸刘海）。与 ContentView `compactSize` 对齐。
+    static func collapsedStandbyPanelSize(for geo: NotchGeometry) -> CGSize {
         let slots = IslandNoticeCenter.shared.slots
+        let height = NotchGeometry.compactPanelHeight(notchHeight: geo.notchHeight)
         let mediaFocusDual = MediaCompactPresence.isActive
             && FocusTimerSession.shared.showsCompactStandby
             && !DownloadCompactPresence.isActive
@@ -3049,60 +3071,103 @@ final class IslandController: NSObject {
             && FocusTimerSession.shared.showsCompactStandby
             && !MediaCompactPresence.isActive
             && !slots.hasNoticePayload
-        let hasStandbyFloor: Bool = {
-            if case .dual = slots.resolvedLayout { return true }
-            if mediaFocusDual || downloadFocusDual { return true }
-            if FocusTimerSession.shared.showsCompactStandby,
-               !MediaCompactPresence.isActive,
-               !DownloadCompactPresence.isActive
+        let mediaDownloadDual = MediaCompactPresence.isActive
+            && DownloadCompactPresence.isActive
+            && !slots.hasNoticePayload
+        if case .dual = slots.resolvedLayout {
+            return IslandChrome.preparedDualFlushPanelSize(
+                notchWidth: geo.notchWidth,
+                notchHeight: geo.notchHeight,
+                rightIsOrb: slots.usesDualFlushWithRightOrb,
+                wingWidth: slots.dualFlushWingWidth,
+                isCapsulePresentation: geo.isCapsulePresentation
+            )
+        }
+        if mediaFocusDual || downloadFocusDual || mediaDownloadDual {
+            return IslandChrome.preparedDualFlushPanelSize(
+                notchWidth: geo.notchWidth,
+                notchHeight: geo.notchHeight,
+                rightIsOrb: false,
+                wingWidth: IslandChrome.dualFlushLeftWingWidth,
+                isCapsulePresentation: geo.isCapsulePresentation
+            )
+        }
+        if FocusTimerSession.shared.showsCompactStandby,
+           !MediaCompactPresence.isActive,
+           !DownloadCompactPresence.isActive
+        {
+            let width: CGFloat = {
+                if FocusTimerSession.shared.snapshot.isCountUp {
+                    return NotchGeometry.focusTimerCountUpStandbyWidth(
+                        elapsedSeconds: FocusTimerSession.shared.snapshot.elapsedSeconds
+                    )
+                }
+                return NotchGeometry.focusTimerStandbyWidth(
+                    extendStepMinutes: FocusTimerSettings.shared.extendStepMinutes
+                )
+            }()
+            return CGSize(
+                width: NotchGeometry.pixelAlign(max(geo.notchWidth * NotchGeometry.compactScale, width)),
+                height: height
+            )
+        }
+        if MediaCompactPresence.isActive || DownloadCompactPresence.isActive {
+            return CGSize(
+                width: NotchGeometry.pixelAlign(
+                    max(geo.notchWidth * NotchGeometry.compactScale, NotchGeometry.mediaCompactWidth)
+                ),
+                height: height
+            )
+        }
+        return geo.compactSize
+    }
+
+    /// 收起后清掉展开大面板残留，避免下一帧保展开 / 可点仍按旧大尺寸。
+    private func syncCollapsedPanelSizesAfterCollapse(reason: String) {
+        var changed = false
+        for overlay in overlays where !overlay.isExpanded {
+            guard let geo = overlay.geometry else { continue }
+            let size = Self.collapsedStandbyPanelSize(for: geo)
+            guard abs(size.width - overlay.panelSize.width) > 0.5
+                || abs(size.height - overlay.panelSize.height) > 0.5
+            else { continue }
+            overlay.panelSize = size
+            changed = true
+        }
+        if !anyOverlayExpanded, let focus = focusedOverlay?.geometry ?? overlays.first?.geometry {
+            let size = Self.collapsedStandbyPanelSize(for: focus)
+            if abs(size.width - viewModel.panelSize.width) > 0.5
+                || abs(size.height - viewModel.panelSize.height) > 0.5
             {
-                return true
+                viewModel.panelSize = IslandPanelSizing.clamp(
+                    size,
+                    notchWidth: viewModel.notchWidth,
+                    notchHeight: viewModel.notchHeight,
+                    maxWidth: viewModel.maxExpandedWidth
+                )
+                changed = true
             }
-            return false
-        }()
-        guard hasStandbyFloor else { return }
+        }
+        if changed {
+            AppLog.warn("Island", "收起后已同步待命面板尺寸", [
+                "reason": reason,
+                "anyExpanded": anyOverlayExpanded,
+                "panelW": Int(viewModel.panelSize.width),
+                "panelH": Int(viewModel.panelSize.height)
+            ])
+        }
+    }
+
+    /// 收起态双翼 / 仅计时 / 仅音乐：可点区不得窄于可见待命，否则右翼 morph 贴边误收。
+    /// 多屏：只抬**未展开**各屏的 panelSize；另一屏悬停展开时仍须保证本屏双翼可点。
+    private func ensureCollapsedCompactPanelSizeIfNeeded(geometry: NotchGeometry) {
+        let collapsed = overlays.filter { !$0.isExpanded }
+        guard !collapsed.isEmpty else { return }
 
         var changed = false
-        var reason = "compactStandbyFloor"
         for overlay in collapsed {
             guard let geo = overlay.geometry else { continue }
-            let size: CGSize
-            if case .dual = slots.resolvedLayout {
-                size = IslandChrome.preparedDualFlushPanelSize(
-                    notchWidth: geo.notchWidth,
-                    notchHeight: geo.notchHeight,
-                    rightIsOrb: slots.usesDualFlushWithRightOrb,
-                    wingWidth: slots.dualFlushWingWidth,
-                    isCapsulePresentation: geo.isCapsulePresentation
-                )
-                reason = "compactDualFlushFloor"
-            } else if mediaFocusDual || downloadFocusDual {
-                size = IslandChrome.preparedDualFlushPanelSize(
-                    notchWidth: geo.notchWidth,
-                    notchHeight: geo.notchHeight,
-                    rightIsOrb: false,
-                    wingWidth: IslandChrome.dualFlushLeftWingWidth,
-                    isCapsulePresentation: geo.isCapsulePresentation
-                )
-                reason = mediaFocusDual ? "mediaFocusDualFloor" : "downloadFocusDualFloor"
-            } else {
-                let height = NotchGeometry.compactPanelHeight(notchHeight: geo.notchHeight)
-                let width: CGFloat = {
-                    if FocusTimerSession.shared.snapshot.isCountUp {
-                        return NotchGeometry.focusTimerCountUpStandbyWidth(
-                            elapsedSeconds: FocusTimerSession.shared.snapshot.elapsedSeconds
-                        )
-                    }
-                    return NotchGeometry.focusTimerStandbyWidth(
-                        extendStepMinutes: FocusTimerSettings.shared.extendStepMinutes
-                    )
-                }()
-                size = CGSize(
-                    width: NotchGeometry.pixelAlign(max(geo.notchWidth * NotchGeometry.compactScale, width)),
-                    height: height
-                )
-                reason = "focusStandbyFloor"
-            }
+            let size = Self.collapsedStandbyPanelSize(for: geo)
             let needs =
                 size.width - overlay.panelSize.width > 0.5
                 || size.height - overlay.panelSize.height > 0.5
@@ -3112,7 +3177,7 @@ final class IslandController: NSObject {
         }
         guard changed else { return }
         AppLog.warn("Island", "收起待命可点区过窄，抬回可见宽", [
-            "reason": reason,
+            "reason": "collapsedStandbyFloor",
             "collapsed": collapsed.count,
             "anyExpanded": anyOverlayExpanded,
             "focusW": Int(geometry.notchWidth)

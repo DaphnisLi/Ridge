@@ -10,7 +10,7 @@ alwaysApply: false
 
 ## 不变量（必须始终成立）
 
-1. **展开态保展开热区 = 当前可见大面板（可外扩）∪ 刘海**，禁止只用 `notchFrame`。
+1. **展开态保展开热区 = 当前可见大面板 ∪ 刘海**（`retentionPanelPad` / `retentionPanelBottomExtra` = **0**，禁止再叠看不见的几何外扩）；防抖靠离开后的时间延迟。禁止只用 `notchFrame`。
 2. **收起态悬停展开 / 识别 = 仅刘海**（`hoverExpandFrame`）。拖文件接近区（`fileDragApproachFrame`）**只**在拖文件时用：宽≈刘海、高≥3 倍刘海（向下延伸），几何**与磁吸开关无关**（开关只控双舱/隔空）；**禁止**按控制台 660×300 当地基；禁止普通移入也认接近区或播放/番茄翼外侧。
 3. **未入舱松手**：若因货架拖文件而展开过，须 `fileDragCanceled` 强收，并开 `postFileDragHoverSuppress`，禁止立刻普通悬停再开。
 4. **收起态可点区**仍可为可见小岛 ∪ 刘海（两翼可点），与悬停展开热区分离。

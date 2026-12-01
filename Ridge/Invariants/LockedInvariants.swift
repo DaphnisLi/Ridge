@@ -15,7 +15,7 @@ import Foundation
 /// **禁止**在调用方再抄一套同义分支，否则锁会失效。
 enum LockedInvariants {
     /// 文件身份；测试钉死，防止整文件被换皮却漏测。扩分区须 bump。
-    static let lockID = "ridge.locked-invariants.v4"
+    static let lockID = "ridge.locked-invariants.v5"
 
     // MARK: - island-hover-retention / media-compact / shelf-magnetic
 
@@ -25,10 +25,10 @@ enum LockedInvariants {
         static let accidentalShrinkThreshold: CGFloat = 28
         /// 内容区纵滑结束后仍保展开的宽限（秒）。
         static let contentScrollHoldGrace: TimeInterval = 0.55
-        /// 展开保展开：面板外扩。
-        static let retentionPanelPad: CGFloat = 16
-        /// 展开保展开：底边额外外扩（纵滑不易误收）。
-        static let retentionPanelBottomExtra: CGFloat = 20
+        /// 展开保展开：相对可见面板的几何外扩。产品约定为 0——贴可见轮廓；防抖只靠离开后的时间延迟。
+        static let retentionPanelPad: CGFloat = 0
+        /// 展开保展开：底边额外外扩。同为 0（勿再叠「看不见的更大感应区」）。
+        static let retentionPanelBottomExtra: CGFloat = 0
         /// 收起态悬停展开：刘海外扩。
         static let hoverExpandNotchPad: CGFloat = 4
         /// 收起态可点水平外扩（右翼 morph 贴边）。

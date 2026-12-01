@@ -15,6 +15,25 @@ enum MediaExpandedContentSize {
             height: topInset + minContentHeight + IslandChrome.contentBottom
         )
     }
+
+    /// 媒体页展开应写入的面板：不低于媒体下限；若仍带着控制台等它页大尺寸则**缩回**下限。
+    /// 禁止 `max(current, floor)` 单独抬高——否则 `lastStable`/保展开热区残留 660×300，移出小岛仍像大感应区。
+    static func resolvedExpandPanelSize(
+        current: CGSize,
+        otherPageWidthSlop: CGFloat = 80,
+        otherPageHeightSlop: CGFloat = 40
+    ) -> CGSize {
+        let floor = panelSize()
+        if current.width > floor.width + otherPageWidthSlop
+            || current.height > floor.height + otherPageHeightSlop
+        {
+            return floor
+        }
+        return CGSize(
+            width: max(current.width, floor.width),
+            height: max(current.height, floor.height)
+        )
+    }
 }
 
 /// 设置预览边距：收起贴真岛；展开顶距用「可见」inset（预览无刘海盲区，勿照搬真岛顶 0）。

@@ -16,6 +16,8 @@ enum IslandExpandedPanelPolicy {
     static let postDownloadOpenHoverSuppress = LockedInvariants.Download.postOpenHoverSuppress
     static let collapsedInteractivePadX = LockedInvariants.HoverRetention.collapsedInteractivePadX
     static let collapsedInteractivePadY = LockedInvariants.HoverRetention.collapsedInteractivePadY
+    static let retentionPanelPad = LockedInvariants.HoverRetention.retentionPanelPad
+    static let retentionPanelBottomExtra = LockedInvariants.HoverRetention.retentionPanelBottomExtra
 
     static func shouldApplyMeasuredSize(
         current: CGSize,

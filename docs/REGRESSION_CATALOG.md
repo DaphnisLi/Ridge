@@ -19,7 +19,7 @@
 
 | id | 标题 | 次数 | 症状 | 防护 / 测试锚点 |
 |---|---|---|---|---|
-| `island-hover-retention` | 岛悬停热区退化 | ≥11 | 展开后热区缩成刘海/短 tip；下移/拖一半就收；**选时 447×73+stable0 不抬 floor**；**tip 压矮后悬停不恢复**；选时更宽右侧出热区 | `LockedInvariants` v2（Hover+组件分区；未授权禁改）；`test_lockedInvariants_*` |
+| `island-hover-retention` | 岛悬停热区退化 | ≥12 | 展开后热区缩成刘海/短 tip；下移/拖一半就收；**选时 447×73+stable0 不抬 floor**；**tip 压矮后悬停不恢复**；选时更宽右侧出热区；**音乐展开它页尺寸残留→感应区虚大** | `LockedInvariants` v2（Hover+组件分区；未授权禁改）；媒体展开去残留；`test_lockedInvariants_*` |
 | `media-compact-not-resident` | 播放大面板不得常驻 / 右计时翼 morph 误收 | ≥9 | 有曲目即大面板；双翼右翼误开媒体；**未出岛 morph 已收**；**点时长无效**；**离岛 morph 不恢复数字** | 右翼禁开媒体；Controller 钉 morph；离岛清 hover；整翼热区；`test_mediaCompactNotResident_*` |
 | `island-chrome-double-padding` | 岛边距叠两层 | ≥7 | 内容根再加 padding / tip 误用大底距；外设翼叠距；**媒体展开黑底死盯 overlay 快照留下大块下边空** | `IslandChrome.insets`；展开 hugs live VM；`test_islandChromeDoublePadding_*` |
 | `settings-preview-live-data` | 设置预览用真数据 | ≥2 | 库卡/详情拉实时源；空数据/网络抖时预览难看 | `test_settingsPreviewLiveData_*`：媒体/会议/电量假样张非空 + 股票固定两卡 |
@@ -55,13 +55,13 @@
 ### island-hover-retention — 岛悬停热区退化
 
 - **recurring:** true  
-- **occurrences:** 11+（历史反复；…；**2026-11-24 选时 447 宽但 lastStable 334**；**2026-11-27 选时 447×73 + stable=0 只认 73 高、1s 内离开保展开；tip dualFlush 压成 32 高后悬停不抬回媒体**）
-- **症状:** 大岛仍在，保展开/可点区退成刘海或 tip 小框；下移一半就收岛；短通知像「小岛盖住大岛」；控制台列表滚一半误收；**普通移入在刘海外很远就被「识别」展开**；**收起双翼/计时待命往右移未出岛，操作钮已收**；**选时右侧「正计时」只能点图标、往右移岛就收**
-- **根因倾向:** Preference 误报矮框；热区只用 `notchFrame`；瞬时短条写入 `lastStable`；纵滑无左键；收起 interactive 过紧；**`resolvedRetentionPanelSize` 只返回更高更窄的 stable，未并入当前更宽面板**；**宽矮选时不是 `isCollapsedSizedWhileExpanded` 故跳过 floor**；**tip 结束 keepExpanded 未恢复可见大面板**
-- **防护:** 契约收拢 `LockedInvariants.HoverRetention`（未授权禁改）；收起悬停展开 **仅刘海**；展开态 `max(stable, panel, floor)`；`scrollHold`；tip 结束 `restoreExpandedContentAfterNoticeEnd`
-- **自动化:** `test_lockedInvariants_*` + `test_islandHoverRetention_*`（含 `shortWidePickingFloorsWhenStableZero`）+ `test_islandHoverExpand_*`
-- **曾缺口（已补 2026-11-13 / 2026-11-24 / 2026-11-27）:** Preference 未到 / 误报矮框；非拖文件误用大接近区；收起右翼贴边穿透；**选时宽于 lastStable**；**宽矮选时 stable=0 不抬 floor**；**tip 压矮后悬停不恢复**
-- **日志锚点:** `指针离开保展开区，安排收起`（含 retentionW/H）；`通知结束已恢复展开内容尺寸`；`保展开改用稳定面板尺寸`；`选时：点正计时起钟`
+- **occurrences:** 12+（历史反复；…；**2026-11-24 选时 447 宽但 lastStable 334**；**2026-11-27 选时 447×73 + stable=0 只认 73 高、1s 内离开保展开；tip dualFlush 压成 32 高后悬停不抬回媒体**；**2026-12-01 音乐展开移出后感应区残留控制台级大框：`applyMedia` 只 max 不缩 + 收起未清 panelSize**）
+- **症状:** 大岛仍在，保展开/可点区退成刘海或 tip 小框；下移一半就收岛；短通知像「小岛盖住大岛」；控制台列表滚一半误收；**普通移入在刘海外很远就被「识别」展开**；**收起双翼/计时待命往右移未出岛，操作钮已收**；**选时右侧「正计时」只能点图标、往右移岛就收**；**音乐展开态移出后感应区远大于可见岛**
+- **根因倾向:** Preference 误报矮框；热区只用 `notchFrame`；瞬时短条写入 `lastStable`；纵滑无左键；收起 interactive 过紧；**`resolvedRetentionPanelSize` 只返回更高更窄的 stable，未并入当前更宽面板**；**宽矮选时不是 `isCollapsedSizedWhileExpanded` 故跳过 floor**；**tip 结束 keepExpanded 未恢复可见大面板**；**Locked 防的是热区过小；接线把控制台 `panelSize`/`lastStable` 带进媒体页且收起不重置 → 热区过大（锁本身不会挡）**
+- **防护:** 契约收拢 `LockedInvariants.HoverRetention`（未授权禁改）；收起悬停展开 **仅刘海**；展开态 `max(stable, panel, floor)` 且 **几何外扩 pad/底边=0**（防抖仅时间延迟）；`scrollHold`；tip 结束 `restoreExpandedContentAfterNoticeEnd`；**媒体展开 `resolvedExpandPanelSize` 去掉它页残留；收起 `syncCollapsedPanelSizesAfterCollapse`**
+- **自动化:** `test_lockedInvariants_*` + `test_islandHoverRetention_*`（含 `shortWidePickingFloorsWhenStableZero` / `mediaExpandStripsOtherPagePanelResidue`）+ `test_islandHoverExpand_*`
+- **曾缺口（已补 2026-11-13 / 2026-11-24 / 2026-11-27 / 2026-12-01）:** Preference 未到 / 误报矮框；非拖文件误用大接近区；收起右翼贴边穿透；**选时宽于 lastStable**；**宽矮选时 stable=0 不抬 floor**；**tip 压矮后悬停不恢复**；**媒体展开它页大尺寸残留**；**取消保展开几何外扩（Locked v5）**
+- **日志锚点:** `指针离开保展开区，安排收起`（含 retentionW/H）；`通知结束已恢复展开内容尺寸`；`保展开改用稳定面板尺寸`；`媒体展开已去掉它页残留大面板`；`收起后已同步待命面板尺寸`；`选时：点正计时起钟`
 
 ### island-chrome-double-padding — 岛边距叠两层
 

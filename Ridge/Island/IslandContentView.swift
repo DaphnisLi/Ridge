@@ -409,12 +409,13 @@ struct IslandContentView: View {
                 enabled: appliesOuterClipShape,
                 shape: shape
             ))
-            // 胶囊：尺寸弹簧已水平居中扩散；再叠轻微中心缩放，贴近系统岛「从中间撑开」。
+            // 顶心撑开：宽高弹簧 + 胶囊收起略缩；刘海贴顶勿用中心锚。
             .scaleEffect(
-                overlayUsesCapsule
-                    ? (isExpandedHere ? 1.0 : 0.97)
-                    : 1.0,
-                anchor: .center
+                IslandMotion.shellScale(
+                    isExpanded: isExpandedHere,
+                    isCapsule: overlayUsesCapsule
+                ),
+                anchor: .top
             )
             // 圆岛：先裁圆再右偏，避免 clip 吃掉偏移后的可视区。
             .offset(x: panelHorizontalOffset)
@@ -443,17 +444,20 @@ struct IslandContentView: View {
         .environment(\.islandNotchHeight, overlayNotchHeight)
         .environment(\.islandNotchWidth, overlayNotchWidth)
         .environment(\.islandUsesCapsulePresentation, overlayUsesCapsule)
-        .animation(islandSpring, value: viewModel.appearance)
-        .animation(islandSpring, value: runtime.contentEpoch)
-        .animation(islandSpring, value: settings.bottomCornerRadius)
-        .animation(islandSpring, value: settings.theme)
-        .animation(islandSpring, value: viewModel.panelSize)
-        .animation(islandSpring, value: focusTimer.showsCompactStandby)
-        // 倒计时/正计时每秒变数禁止弹簧整岛：会掐右翼 morph hover，并让待命钮点空。
-        .animation(islandSpring, value: focusTimerSettings.extendStepMinutes)
-        .animation(islandSpring, value: showsMediaCompactStandby)
-        .animation(islandSpring, value: showsDownloadCompactStandby)
-        .animation(islandSpring, value: downloadSession.pending?.path)
+        // 展开/收起：顶心 scale 走 expand；宽高与全岛↔半岛 / 单双颗一律走更软的 morph，避免两套弹簧抢帧。
+        .animation(expandSpring, value: isExpandedHere)
+        .animation(morphSpring, value: viewModel.appearance)
+        .animation(morphSpring, value: viewModel.panelSize)
+        .animation(morphSpring, value: shellMorphSignature)
+        .animation(morphSpring, value: runtime.contentEpoch)
+        .animation(expandSpring, value: settings.bottomCornerRadius)
+        .animation(expandSpring, value: settings.theme)
+        // 待命出现/消失走 morph；禁止绑每秒 elapsed（会掐右翼 hover）。
+        .animation(morphSpring, value: focusTimer.showsCompactStandby)
+        .animation(morphSpring, value: focusTimerSettings.extendStepMinutes)
+        .animation(morphSpring, value: showsMediaCompactStandby)
+        .animation(morphSpring, value: showsDownloadCompactStandby)
+        .animation(morphSpring, value: downloadSession.pending?.path)
         .opacity(
             overlayHidesForFullscreen
                 || viewModel.isHiddenForFullscreen
@@ -489,6 +493,23 @@ struct IslandContentView: View {
                 "focus": focusTimer.showsCompactStandby,
                 "download": showsDownloadCompactStandby,
                 "notice": noticeCenter.slots.hasNoticePayload
+            ])
+        }
+        .onChange(of: shellMorphSignature) { _, next in
+            AppLog.info("Island", "壳层形态切换", [
+                "morph": next,
+                "expanded": isExpandedHere,
+                "capsule": overlayUsesCapsule,
+                "panelW": Int(bodySize.width),
+                "panelH": Int(bodySize.height)
+            ])
+        }
+        .onChange(of: isExpandedHere) { _, expanded in
+            AppLog.info("Island", expanded ? "本屏展开撑开" : "本屏收起收回", [
+                "capsule": overlayUsesCapsule,
+                "morph": shellMorphSignature,
+                "panelW": Int(bodySize.width),
+                "panelH": Int(bodySize.height)
             ])
         }
         .allowsHitTesting(
@@ -627,15 +648,34 @@ struct IslandContentView: View {
         viewModel.panelSize = next
     }
 
-    /// 胶囊态略降阻尼，尺寸变化更像从中心「撑开」。
-    private var islandSpring: Animation {
-        if overlayUsesCapsule {
-            return .spring(
-                response: settings.springDuration * 0.9,
-                dampingFraction: min(settings.springDamping, 0.78)
-            )
+    /// 展开/收起顶心撑开。
+    private var expandSpring: Animation {
+        IslandMotion.expandSpring(
+            animationSpeed: settings.animationSpeed,
+            isCapsule: overlayUsesCapsule
+        )
+    }
+
+    /// 单↔双颗、tip↔待命等壳层形态生长。
+    private var morphSpring: Animation {
+        IslandMotion.morphSpring(animationSpeed: settings.animationSpeed)
+    }
+
+    /// 壳层形态签名：变化时走 morph 弹簧（生长/合并），勿与每秒计时绑在一起。
+    private var shellMorphSignature: String {
+        if usesNotchRightOrb { return "orb" }
+        if usesDualFlushChrome {
+            return usesDualFlushWithRightOrb ? "dualOrb" : "dual"
         }
-        return .spring(response: settings.springDuration, dampingFraction: settings.springDamping)
+        if capsuleSoloTipBodySize != nil { return "soloTip" }
+        if isExpandedHere { return "expanded" }
+        if showsMediaFocusCompactDual || showsMediaDownloadCompactDual || showsDownloadFocusCompactDual {
+            return "compactDual"
+        }
+        if showsMediaCompactStandby { return "media" }
+        if showsDownloadCompactStandby { return "download" }
+        if focusTimer.showsCompactStandby { return "focus" }
+        return "compact"
     }
 }
 

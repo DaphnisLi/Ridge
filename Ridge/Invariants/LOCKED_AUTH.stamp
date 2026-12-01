@@ -1,4 +1,4 @@
 AUTHORIZED
-authorized-at: 2026-12-01T08:35:00Z
-reason: Capsule 注释与定义收口（有刘海=非胶囊 / 无刘海=胶囊）；无行为数值变更
-lock-id: ridge.locked-invariants.v4
+authorized-at: 2026-12-01T09:07:00Z
+reason: 用户授权：展开保展开取消几何外扩（pad/底边额外），仅保留离开后时间延迟再收起
+lock-id: ridge.locked-invariants.v5

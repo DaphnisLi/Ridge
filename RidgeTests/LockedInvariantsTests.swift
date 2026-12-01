@@ -4,7 +4,7 @@ import XCTest
 /// 钉死 `LockedInvariants`：未授权改锁定文件时，数值漂移会红。
 final class LockedInvariantsTests: XCTestCase {
     func test_lockedInvariants_lockIDStable() {
-        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v4")
+        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v5")
     }
 
     func test_lockedInvariants_hoverRetentionFloorAndPads() {
@@ -15,8 +15,9 @@ final class LockedInvariantsTests: XCTestCase {
         XCTAssertEqual(LockedInvariants.HoverRetention.accidentalShrinkThreshold, 28, accuracy: 0.01)
         XCTAssertEqual(LockedInvariants.HoverRetention.contentScrollHoldGrace, 0.55, accuracy: 0.001)
         XCTAssertEqual(LockedInvariants.HoverRetention.collapsedInteractivePadX, 32, accuracy: 0.01)
-        XCTAssertEqual(LockedInvariants.HoverRetention.retentionPanelPad, 16, accuracy: 0.01)
-        XCTAssertEqual(LockedInvariants.HoverRetention.retentionPanelBottomExtra, 20, accuracy: 0.01)
+        // 展开保展开贴可见轮廓；防抖只靠离开后的时间延迟。
+        XCTAssertEqual(LockedInvariants.HoverRetention.retentionPanelPad, 0, accuracy: 0.01)
+        XCTAssertEqual(LockedInvariants.HoverRetention.retentionPanelBottomExtra, 0, accuracy: 0.01)
     }
 
     func test_lockedInvariants_shortWidePickingAlwaysFloors() {

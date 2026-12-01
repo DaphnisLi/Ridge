@@ -102,6 +102,7 @@
 		567D6175D02B968E56D3BA29 /* OnboardingProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA88427516EC5F38E80C0C2B /* OnboardingProgress.swift */; };
 		56F80F2B77DBD2C3F3395F38 /* NetworkLinkLocationAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59AC7AE814EE68D16475357A /* NetworkLinkLocationAccess.swift */; };
 		5816657FA1E8280B1D18CDF8 /* AIUsageSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E76D4C9AC130438848E5DD30 /* AIUsageSettings.swift */; };
+		59BCF0A10DF3830C52E34217 /* IslandMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E49E4866C5751507322B848 /* IslandMotion.swift */; };
 		5A5FAF628460840B773CAA96 /* ControlDeckSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1795489812D91800F557AA88 /* ControlDeckSettingsPane.swift */; };
 		5B179643451CD3B2B0612E4A /* SoundSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CAAD888892D784B7830797 /* SoundSettings.swift */; };
 		5C9DB2E08020853AE2F64B7F /* BatteryCoreBluetoothMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A89C6CF2F1E33BD5FAE10DE2 /* BatteryCoreBluetoothMonitor.swift */; };
@@ -398,6 +399,7 @@
 		5C0FB04FDEAC7E9DF4DCED06 /* TransferCompleteOpenHotKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferCompleteOpenHotKey.swift; sourceTree = "<group>"; };
 		5C1CE8183C9AB3757E2A5B69 /* MeetingLeadSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingLeadSession.swift; sourceTree = "<group>"; };
 		5C37BDB2DF0AB19CED15BE41 /* IOBluetooth.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOBluetooth.framework; path = System/Library/Frameworks/IOBluetooth.framework; sourceTree = SDKROOT; };
+		5E49E4866C5751507322B848 /* IslandMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandMotion.swift; sourceTree = "<group>"; };
 		5E5749E20E05BB84808D3ED8 /* CoreBluetooth.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreBluetooth.framework; path = System/Library/Frameworks/CoreBluetooth.framework; sourceTree = SDKROOT; };
 		605B95BC2937B374FAD86F20 /* SystemFocusModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemFocusModels.swift; sourceTree = "<group>"; };
 		60B42ED40E0C22D308ED7D51 /* IslandNoticeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandNoticeWidget.swift; sourceTree = "<group>"; };
@@ -715,6 +717,7 @@
 				0DED1FE914E22C6B0AE949B4 /* IslandFocusPolicy.swift */,
 				63EB74980E216CC89C8434E2 /* IslandFullscreenHidePolicy.swift */,
 				41BD6C83C37407C7AF9F9F64 /* IslandHaptics.swift */,
+				5E49E4866C5751507322B848 /* IslandMotion.swift */,
 				D8FD82C0FC96B0AF7A5E10DC /* IslandOpaqueFillView.swift */,
 				F3F3BB91A94D231864830BCB /* IslandOverlaySession.swift */,
 				3674425432CF0FC40B1093A4 /* IslandPanelShape.swift */,
@@ -1299,6 +1302,7 @@
 				38E07147B859BA2648E95197 /* IslandFocusPolicy.swift in Sources */,
 				E88E90B16C5B12FFEAA211D7 /* IslandFullscreenHidePolicy.swift in Sources */,
 				7270DDA4E7CC5E6C3BDFA6D5 /* IslandHaptics.swift in Sources */,
+				59BCF0A10DF3830C52E34217 /* IslandMotion.swift in Sources */,
 				E7A6831D193A0EDECB31799E /* IslandNoticeCenter.swift in Sources */,
 				54C390432E7ED1FBF327739E /* IslandNoticeDismissPolicy.swift in Sources */,
 				04588D2B16EB2B73971C9703 /* IslandNoticeDisplayLane.swift in Sources */,

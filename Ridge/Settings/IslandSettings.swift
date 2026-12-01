@@ -146,13 +146,13 @@ final class IslandSettings: ObservableObject {
         }
     }
 
-    /// 弹簧 response：默认约 0.16s（1.5×），旧默认约 0.35s。
+    /// 兼容旧调用的弹簧 response；岛壳展开/形态请用 `IslandMotion`（按 animationSpeed 缩放）。
     var springDuration: Double {
-        0.24 / max(animationSpeed, 0.25)
+        IslandMotion.expandResponseAt1x / max(animationSpeed, 0.25)
     }
 
-    /// 略提高阻尼，少回弹、更快落稳。
-    var springDamping: Double { 0.88 }
+    /// 兼容旧调用；岛壳以 `IslandMotion.expandDamping` 为准。
+    var springDamping: Double { IslandMotion.expandDamping }
 
     func restoreDefaults() {
         animationSpeed = Defaults.animationSpeed

@@ -918,6 +918,31 @@ final class RegressionCatalogTests: XCTestCase {
         )
     }
 
+    func test_uiStyleLock_islandMotion() {
+        XCTAssertEqual(IslandMotion.expandResponseAt1x, 0.54, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandDamping, 0.94, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandCapsuleDamping, 0.92, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.morphResponseAt1x, 0.74, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.morphDamping, 0.98, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.capsuleCollapsedScale, 0.988, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.notchCollapsedScale, 1.0, accuracy: 0.001)
+        XCTAssertEqual(
+            IslandMotion.shellScale(isExpanded: false, isCapsule: true),
+            IslandMotion.capsuleCollapsedScale,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            IslandMotion.shellScale(isExpanded: true, isCapsule: true),
+            1.0,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            IslandMotion.shellScale(isExpanded: false, isCapsule: false),
+            1.0,
+            accuracy: 0.001
+        )
+    }
+
     func test_uiStyleLock_capsulePresentation() {
         XCTAssertEqual(IslandCapsulePresentation.topGap, 4, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.dualWingCenterGap, 2, accuracy: 0.01)
@@ -3180,6 +3205,25 @@ final class RegressionCatalogTests: XCTestCase {
             accuracy: 0.5
         )
         XCTAssertGreaterThanOrEqual(MediaExpandedContentSize.minContentHeight, 140)
+    }
+
+    /// 媒体展开不得把控制台等它页残留大尺寸继续 max 抬高（否则保展开热区远大于可见媒体岛）。
+    func test_islandHoverRetention_mediaExpandStripsOtherPagePanelResidue() {
+        let floor = MediaExpandedContentSize.panelSize()
+        let controlDeckResidue = CGSize(width: 660, height: 300)
+        let stripped = MediaExpandedContentSize.resolvedExpandPanelSize(current: controlDeckResidue)
+        XCTAssertEqual(stripped.width, floor.width, accuracy: 0.5)
+        XCTAssertEqual(stripped.height, floor.height, accuracy: 0.5)
+
+        let compactPending = CGSize(width: 171, height: 32)
+        let grown = MediaExpandedContentSize.resolvedExpandPanelSize(current: compactPending)
+        XCTAssertEqual(grown.width, floor.width, accuracy: 0.5)
+        XCTAssertEqual(grown.height, floor.height, accuracy: 0.5)
+
+        let alreadyMedia = CGSize(width: floor.width + 12, height: floor.height + 8)
+        let kept = MediaExpandedContentSize.resolvedExpandPanelSize(current: alreadyMedia)
+        XCTAssertEqual(kept.width, alreadyMedia.width, accuracy: 0.5)
+        XCTAssertEqual(kept.height, alreadyMedia.height, accuracy: 0.5)
     }
 
     /// 媒体设置预览：收起贴真岛定高；展开顶用可见 inset（>0），底=contentBottom。
