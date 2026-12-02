@@ -1233,21 +1233,24 @@ final class RegressionCatalogTests: XCTestCase {
 
     @MainActor
     func test_uiStyleLock_islandMotion() {
-        XCTAssertEqual(IslandMotion.expandResponseAt1x, 0.72, accuracy: 0.001)
+        XCTAssertFalse(IslandMotion.expandAnimationEnabled)
+        XCTAssertNil(IslandMotion.expandSpring(animationSpeed: 1.0, isCapsule: false))
+        XCTAssertNil(IslandMotion.expandSpring(animationSpeed: 1.5, isCapsule: true))
+        XCTAssertEqual(IslandMotion.expandResponseAt1x, 0.90, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandDamping, 0.90, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandCapsuleDamping, 0.88, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.morphResponseAt1x, 0.70, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.morphDamping, 0.92, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.collapseContentHoldAt1x, 0.42, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.collapseContentHoldAt1x, 0, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.contentFadeAt1x, 0.32, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.launchShellMorphSuppressNanoseconds, 1_500_000_000)
         XCTAssertEqual(
             IslandMotion.collapseContentHoldNanoseconds(animationSpeed: 1.0),
-            420_000_000
+            0
         )
         XCTAssertEqual(
             IslandMotion.collapseContentHoldNanoseconds(animationSpeed: 1.5),
-            280_000_000
+            0
         )
         // 门闩默认关；解禁由 ContentView onAppear 调度，勿在单测里误开成常开。
         IslandLaunchShellMorphGate.shared.resetForTests()

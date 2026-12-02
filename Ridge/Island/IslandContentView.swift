@@ -740,8 +740,8 @@ struct IslandContentView: View {
         viewModel.panelSize = next
     }
 
-    /// 展开/收起顶心撑开。
-    private var expandSpring: Animation {
+    /// 展开/收起壳层动画；关闭时为 nil（瞬时）。
+    private var expandSpring: Animation? {
         IslandMotion.expandSpring(
             animationSpeed: settings.animationSpeed,
             isCapsule: overlayUsesCapsule
@@ -763,7 +763,7 @@ struct IslandContentView: View {
         launchShellMorphGate.scheduleUnlockIfNeeded()
     }
 
-    /// 展开：内容与壳同开。收起：内容滞后，先随壳裁切再切待命。
+    /// 展开/收起：无壳动画时内容与壳同帧切换。
     private func syncContentShowsExpanded(logicalExpanded: Bool) {
         collapseContentHoldTask?.cancel()
         collapseContentHoldTask = nil
@@ -774,6 +774,11 @@ struct IslandContentView: View {
         let holdNs = IslandMotion.collapseContentHoldNanoseconds(
             animationSpeed: settings.animationSpeed
         )
+        if holdNs == 0 {
+            contentShowsExpanded = false
+            AppLog.info("Island", "收起内容瞬时切换（无壳动画）")
+            return
+        }
         AppLog.info("Island", "收起内容滞后裁切", [
             "holdMs": Int(holdNs / 1_000_000),
             "speed": String(format: "%.1f", settings.animationSpeed)
