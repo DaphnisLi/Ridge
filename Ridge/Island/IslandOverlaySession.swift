@@ -44,6 +44,8 @@ final class IslandOverlaySession {
         hosting.appearance = NSAppearance(named: .darkAqua)
         hosting.wantsLayer = true
         hosting.layer?.backgroundColor = NSColor.clear.cgColor
+        // 必须非不透明，否则 clear 岛底也挡不住/合成发黑。
+        hosting.layer?.isOpaque = false
         hosting.onHorizontalPageSwipe = onHorizontalPageSwipe
         hostingView = hosting
         hitTestView.subviews.forEach { $0.removeFromSuperview() }

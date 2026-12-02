@@ -7,7 +7,8 @@ alwaysApply: true
 
 ## 目标平台
 
-- **当前**：仅 macOS **26+**（主开发与验收；Liquid Glass 官方 API）
+- **当前**：仅 macOS **26+**（主开发与验收）
+- **媒体展开黑磨砂**：SwiftUI 岛底——`.glassEffect(.regular.tint(黑).interactive(false), in: 岛形)`（对照 Droppy）+ 轻渐变；禁厚纱盖死；展开 makeKey 稳色；禁外层 clipShape；禁止自写 blur
 - **产品形态**：屏幕顶部灵动岛式浮层（通知 / 媒体 / 状态等），非传统主窗口优先
 - **暂缓**：Windows 及其它平台（本阶段不写、不预留双端目录）
 

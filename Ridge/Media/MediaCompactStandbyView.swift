@@ -16,10 +16,15 @@ struct MediaCompactStandbyView: View {
 
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
-    /// 律动跟封面主色；切歌封面未到时沿用上一首（粘性，不闪回默认色）。
-    private var artworkAccent: NSColor { MediaArtworkAccent.stickyColor(from: artwork) }
-    private var equalizerTint: Color { Color(nsColor: artworkAccent) }
-    private var artworkAccentToken: Int { MediaArtworkAccent.token(for: artworkAccent) }
+    /// 律动跟封面最多三主色；切歌封面未到时沿用上一首调色板。
+    private var equalizerPalette: [NSColor] {
+        MediaArtworkAccent.stickyPalette(from: artwork)
+    }
+    private var artworkAccentToken: Int {
+        MediaArtworkAccent.paletteToken(
+            for: MediaArtworkAccent.stickyPalette(from: artwork)
+        )
+    }
 
     private var artworkSide: CGFloat { MediaCompactStandbyMetrics.artworkSide }
 
@@ -39,10 +44,11 @@ struct MediaCompactStandbyView: View {
         let row = HStack(spacing: 0) {
             artworkThumb
             Spacer(minLength: spacer)
-            MediaCompactEqualizerBars(
+            MediaRhythmEqualizerBars(
                 isPlaying: isPlaying,
-                tint: equalizerTint,
-                animated: animatedEqualizer
+                colors: equalizerPalette,
+                animated: animatedEqualizer,
+                style: .compact
             )
             .id(artworkAccentToken)
             .transaction { $0.animation = nil }
@@ -63,10 +69,11 @@ struct MediaCompactStandbyView: View {
         HStack(spacing: 0) {
             artworkThumb
             Spacer(minLength: MediaCompactStandbyMetrics.leftClusterSpacing)
-            MediaCompactEqualizerBars(
+            MediaRhythmEqualizerBars(
                 isPlaying: isPlaying,
-                tint: equalizerTint,
-                animated: animatedEqualizer
+                colors: equalizerPalette,
+                animated: animatedEqualizer,
+                style: .compact
             )
             .id(artworkAccentToken)
             .transaction { $0.animation = nil }
@@ -127,42 +134,5 @@ struct MediaCompactStandbyView: View {
         let m = total / 60
         let s = total % 60
         return String(format: "%02d:%02d", m, s)
-    }
-}
-
-
-/// 收起态右侧三柱律动：播放跳动，暂停静止。
-struct MediaCompactEqualizerBars: View {
-    let isPlaying: Bool
-    let tint: Color
-    var animated: Bool = true
-
-    private let periods: [Double] = [0.55, 0.38, 0.62]
-    private let minHeights: [CGFloat] = [5, 9, 5]
-    private let maxHeights: [CGFloat] = [10, 14, 10]
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !isPlaying || !animated)) { context in
-            HStack(alignment: .center, spacing: 2.5) {
-                ForEach(0..<3, id: \.self) { index in
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: 2.5, height: height(for: index, at: context.date))
-                }
-            }
-            .frame(width: 12, height: 14, alignment: .center)
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func height(for index: Int, at date: Date) -> CGFloat {
-        if !animated {
-            return (minHeights[index] + maxHeights[index]) * 0.5
-        }
-        guard isPlaying else { return minHeights[index] }
-        let t = date.timeIntervalSinceReferenceDate
-        let phase = sin(t * (.pi * 2 / periods[index]) + Double(index) * 1.35)
-        let normalized = (phase + 1) * 0.5
-        return minHeights[index] + (maxHeights[index] - minHeights[index]) * normalized
     }
 }

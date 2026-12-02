@@ -864,22 +864,39 @@ final class RegressionCatalogTests: XCTestCase {
     }
 
     func test_uiStyleLock_mediaExpandedPanel() {
-        XCTAssertEqual(MediaExpandedMetrics.artworkSide, 56)
-        XCTAssertEqual(MediaExpandedMetrics.titleFontSize, 15)
-        XCTAssertEqual(MediaExpandedMetrics.artistFontSize, 12)
+        XCTAssertEqual(MediaExpandedMetrics.artworkSide, 52)
+        XCTAssertEqual(MediaExpandedMetrics.titleFontSize, 13)
+        XCTAssertEqual(MediaExpandedMetrics.artistFontSize, 11)
+        XCTAssertEqual(MediaExpandedMetrics.titleArtistSpacing, 0)
+        XCTAssertEqual(MediaExpandedMetrics.titleArtistBlockHeight, 30)
         XCTAssertEqual(MediaExpandedMetrics.metaSpacing, 10)
-        XCTAssertEqual(MediaExpandedMetrics.stackSpacing, 10)
-        XCTAssertEqual(MediaExpandedMetrics.progressTrackHeight, 4)
-        XCTAssertEqual(MediaExpandedMetrics.progressThumb, 10)
-        XCTAssertEqual(MediaExpandedMetrics.transportDiameter, 58)
-        XCTAssertEqual(MediaExpandedMetrics.skipDiameter, 42)
+        XCTAssertEqual(MediaExpandedMetrics.notchSideGap, 8)
+        XCTAssertEqual(MediaExpandedMetrics.notchTitleTopGap, 3)
+        XCTAssertEqual(MediaExpandedMetrics.stackSpacing, 6)
+        XCTAssertEqual(MediaExpandedMetrics.progressToTransportSpacing, 0)
+        XCTAssertEqual(MediaExpandedMetrics.progressTrackHeight, 10)
+        XCTAssertEqual(MediaExpandedMetrics.progressHitHeight, 14)
+        XCTAssertEqual(MediaExpandedMetrics.progressTrackFillOpacity, 0.18, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.progressValueFillOpacity, 0.55, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.progressTimeSpacing, 8)
+        XCTAssertEqual(MediaExpandedMetrics.transportDiameter, 64)
+        XCTAssertEqual(MediaExpandedMetrics.skipDiameter, 50)
+        // 路由角钮尺寸保持，勿跟运输键一起放大。
         XCTAssertEqual(MediaExpandedMetrics.cornerControlDiameter, 42)
         XCTAssertEqual(MediaExpandedMetrics.cornerControlCornerRadius, 12)
-        XCTAssertEqual(MediaExpandedMetrics.transportIconPointSize, 28)
-        XCTAssertEqual(MediaExpandedMetrics.skipIconPointSize, 17)
+        XCTAssertEqual(MediaExpandedMetrics.transportIconPointSize, 32)
+        XCTAssertEqual(MediaExpandedMetrics.skipIconPointSize, 21)
         XCTAssertEqual(MediaExpandedMetrics.cornerIconPointSize, 17)
         XCTAssertEqual(MediaExpandedMetrics.secondaryControlAlpha, 0.55, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.transportClusterSpacing, 8)
+        XCTAssertEqual(MediaExpandedMetrics.transportPressScale, 0.84, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPressAlpha, 0.72, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPressInDuration, 0.06, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPressOutDuration, 0.26, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPressOvershootScale, 1.08, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPressOvershootDuration, 0.14, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportIconMorphDuration, 0.30, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportIconMorphScale, 0.86, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.sheetMaxVisibleRows, 3)
         XCTAssertEqual(MediaExpandedMetrics.sheetRowHeight, 36)
         XCTAssertEqual(MediaExpandedMetrics.sheetRowSpacing, 8)
@@ -918,38 +935,68 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(MediaExpandedMetrics.sheetHairlineBottomPadding, 8, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.sheetChromeOpacity, 0, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.sheetRowFillOpacity, 0.08, accuracy: 0.001)
-        // 音乐展开态：顶段刘海级最黑 + 羽化 + 下半 clear 玻璃。
+        // 音乐展开态：HUD 磨砂 + 上黑下透渐变蒙版（禁把渐变画进 VEV.layer）。
         XCTAssertEqual(MediaExpandedMetrics.expandedPanelGlassActive, 1, accuracy: 0.001)
-        XCTAssertFalse(MediaExpandedMetrics.expandedGlassUsesClearVariant)
-        XCTAssertEqual(MediaExpandedMetrics.expandedGlassTopSolidRatio, 0.28, accuracy: 0.001)
-        XCTAssertEqual(MediaExpandedMetrics.expandedGlassTopFeatherRatio, 0.50, accuracy: 0.001)
-        XCTAssertEqual(
-            MediaExpandedMetrics.expandedGlassTopFeatherStopOpacities,
-            [1.0, 0.96, 0.90, 0.82, 0.72, 0.60, 0.46, 0.32, 0.20, 0.10, 0.04, 0]
-        )
-        XCTAssertEqual(
-            MediaExpandedMetrics.expandedGlassTopFeatherStopLocations,
-            [0, 0.08, 0.16, 0.24, 0.33, 0.42, 0.52, 0.62, 0.72, 0.82, 0.91, 1.0]
-        )
+        XCTAssertTrue(MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect)
+        XCTAssertFalse(MediaExpandedMetrics.expandedFrostedGlassInteractive)
+        XCTAssertEqual(MediaExpandedMetrics.expandedFrostedTintAlpha, 0.52, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.expandedFrostedGradientTopAlpha, 0.18, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.expandedFrostedGradientBottomAlpha, 0, accuracy: 0.001)
+        // 厚纱会盖死玻璃；变色靠 interactive(false) + 媒体展开 makeKey。
+        XCTAssertEqual(MediaExpandedMetrics.expandedFrostedIdleVeilAlpha, 0, accuracy: 0.001)
         XCTAssertEqual(IslandTheme.notchDeviceBlack.redComponent, 0, accuracy: 0.001)
         XCTAssertEqual(IslandTheme.notchDeviceBlack.greenComponent, 0, accuracy: 0.001)
         XCTAssertEqual(IslandTheme.notchDeviceBlack.blueComponent, 0, accuracy: 0.001)
-        XCTAssertEqual(MediaExpandedContentSize.contentWidth, 280)
-        XCTAssertEqual(MediaExpandedContentSize.minContentHeight, 146)
-        XCTAssertEqual(MediaExpandedContentSize.capsuleMinContentHeight, 154)
+        XCTAssertEqual(MediaExpandedContentSize.contentWidth, 300)
+        // 底对齐上探后：顶距 = notch − (封面−文案高) + 小缝；禁 notchHeight+6，也禁歌名贴死。
+        let overhang = MediaExpandedMetrics.artworkSide - MediaExpandedMetrics.titleArtistBlockHeight
         XCTAssertEqual(
-            MediaExpandedContentSize.panelSizeWithSheet(isCapsule: false).height,
-            MediaExpandedContentSize.panelSize(isCapsule: false).height
+            MediaExpandedContentSize.topInset(notchHeight: 32),
+            32 - overhang + MediaExpandedMetrics.notchTitleTopGap
+        )
+        XCTAssertEqual(
+            MediaExpandedContentSize.topInset(notchHeight: 37),
+            37 - overhang + MediaExpandedMetrics.notchTitleTopGap
+        )
+        XCTAssertGreaterThan(MediaExpandedMetrics.notchTitleTopGap, 0)
+        XCTAssertLessThan(
+            MediaExpandedContentSize.topInset(notchHeight: 32),
+            IslandChrome.expandedTopInset(notchHeight: 32)
+        )
+        // 媒体专用底距小于 Locked 壳层底距；禁改 contentBottom 冒充收底。
+        XCTAssertEqual(MediaExpandedContentSize.bottomInset, 2)
+        XCTAssertEqual(IslandChrome.contentBottom, 7)
+        XCTAssertLessThan(MediaExpandedContentSize.bottomInset, IslandChrome.contentBottom)
+        // 实高公式钉死：改间距/钮径而不改此项会红；禁止再写偏高字面量冒充底距。
+        // 52 + 6 + 14 + 0 + 64
+        XCTAssertEqual(MediaExpandedContentSize.idealContentHeight, 136)
+        XCTAssertEqual(MediaExpandedContentSize.minContentHeight, 136)
+        XCTAssertEqual(MediaExpandedContentSize.capsuleMinContentHeight, 136)
+        XCTAssertEqual(
+            MediaExpandedContentSize.minContentHeight,
+            MediaExpandedContentSize.idealContentHeight
+        )
+        XCTAssertEqual(LiveIslandGate.mediaID, MediaNowPlayingWidget.manifest.id)
+        XCTAssertTrue(MediaExpandedContentSize.usesMediaChromeInsets(activeID: LiveIslandGate.mediaID))
+        XCTAssertTrue(
+            MediaExpandedContentSize.usesMediaChromeInsets(activeID: MediaNowPlayingWidget.manifest.id)
+        )
+        XCTAssertFalse(MediaExpandedContentSize.usesMediaChromeInsets(activeID: "builtin.meeting"))
+        XCTAssertFalse(MediaExpandedContentSize.usesMediaChromeInsets(activeID: nil))
+        let notchH: CGFloat = 32
+        XCTAssertEqual(
+            MediaExpandedContentSize.panelSizeWithSheet(isCapsule: false, notchHeight: notchH).height,
+            MediaExpandedContentSize.panelSize(isCapsule: false, notchHeight: notchH).height
                 + MediaExpandedContentSize.sheetPanelExtraHeight,
             accuracy: 0.5
         )
         XCTAssertEqual(
-            MediaExpandedContentSize.panelSize(isCapsule: false).height,
-            MediaExpandedContentSize.topInset
+            MediaExpandedContentSize.panelSize(isCapsule: false, notchHeight: notchH).height,
+            MediaExpandedContentSize.topInset(notchHeight: notchH)
                 + MediaExpandedContentSize.minContentHeight
-                + IslandChrome.contentBottom
+                + MediaExpandedContentSize.bottomInset
         )
-        // 胶囊面板下限必须跟壳层对称 inset 对齐，禁止再按刘海 topInset+contentBottom 算矮框裁底栏。
+        // 胶囊面板下限必须跟壳层对称 inset 对齐，禁止再按刘海 topInset+bottomInset 算矮框裁底栏。
         let capsuleInset = IslandCapsulePresentation.expandedContentInset
         XCTAssertEqual(
             MediaExpandedContentSize.panelSize(isCapsule: true).height,
@@ -961,11 +1008,7 @@ final class RegressionCatalogTests: XCTestCase {
             MediaExpandedContentSize.panelSize(isCapsule: true).width,
             MediaExpandedContentSize.contentWidth + capsuleInset * 2
         )
-        XCTAssertGreaterThan(
-            MediaExpandedContentSize.panelSize(isCapsule: true).height,
-            MediaExpandedContentSize.panelSize(isCapsule: false).height,
-            "胶囊壳 inset 更大，面板下限应高于刘海态"
-        )
+        // 刘海顶距≈notchHeight 后，刘海面板可能高于胶囊；不再断言胶囊一定更高。
         // 无 chrome 的内容高 Preference 必须抬回面板下限，否则底栏被裁。
         let contentOnly = CGSize(width: MediaExpandedContentSize.contentWidth, height: 140)
         let flooredCapsule = MediaExpandedContentSize.resolvedPreferenceSize(
@@ -1021,6 +1064,57 @@ final class RegressionCatalogTests: XCTestCase {
             NotchGeometry.mediaCompactWidth,
             accuracy: 0.5
         )
+        // 律动：7 柱中间高；暂停齐平；音量调幅度。
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedBarCount, 7)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.compactBarCount, 5)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.barCount, 7)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.paletteMaxColors, 3)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedPlayingEnvelope.count, 7)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedPeriods.count, 7)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.compactPlayingEnvelope.count, 5)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.compactPeriods.count, 5)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.playingEnvelope.count, 7)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.periods.count, 7)
+        XCTAssertEqual(
+            MediaRhythmEqualizerMetrics.compactFrameWidth,
+            MediaRhythmEqualizerMetrics.frameWidth(
+                barCount: 5,
+                barWidth: MediaRhythmEqualizerMetrics.compactBarWidth,
+                spacing: MediaRhythmEqualizerMetrics.compactBarSpacing
+            ),
+            accuracy: 0.001
+        )
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedBarWidth, 2, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedBarSpacing, 2, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedIdleHeight, 7, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedMaxHeight, 22, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.compactBarWidth, 1.8, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.compactBarSpacing, 1.8, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.compactIdleHeight, 5, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.compactMaxHeight, 14, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.minAmplitudeScale, 0.28, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.maxAmplitudeScale, 1.0, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.minEnergy, 0.35, accuracy: 0.001)
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedPlayingEnvelope[3], 1.0, accuracy: 0.001)
+        XCTAssertLessThan(
+            MediaRhythmEqualizerMetrics.expandedPlayingEnvelope[0],
+            MediaRhythmEqualizerMetrics.expandedPlayingEnvelope[3]
+        )
+        XCTAssertEqual(MediaRhythmEqualizerMetrics.compactPlayingEnvelope[2], 1.0, accuracy: 0.001)
+        XCTAssertLessThan(
+            MediaRhythmEqualizerMetrics.compactPlayingEnvelope[0],
+            MediaRhythmEqualizerMetrics.compactPlayingEnvelope[2]
+        )
+        XCTAssertEqual(
+            MediaRhythmEqualizerMetrics.amplitudeScale(volume: 0),
+            MediaRhythmEqualizerMetrics.minAmplitudeScale,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            MediaRhythmEqualizerMetrics.amplitudeScale(volume: 1),
+            MediaRhythmEqualizerMetrics.maxAmplitudeScale,
+            accuracy: 0.001
+        )
     }
 
     /// 切歌封面暂缺时沿用上一首主色，不闪回 fallback；采样 64 + 中心加权；偏鲜饱和。
@@ -1033,12 +1127,18 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(MediaArtworkAccent.displayBrightnessFloor, 0.78, accuracy: 0.001)
         XCTAssertEqual(MediaArtworkAccent.averageBlendTowardAvg, 0.12, accuracy: 0.001)
         XCTAssertEqual(MediaArtworkAccent.progressSoftWhiteBlend, 0.12, accuracy: 0.001)
+        XCTAssertEqual(MediaArtworkAccent.histogramBitsPerChannel, 5)
+        XCTAssertEqual(MediaArtworkAccent.paletteMinHueSeparationDegrees, 18, accuracy: 0.001)
         MediaArtworkAccent.resetStickyAccentForTesting()
         let blue = NSColor(calibratedRed: 0.1, green: 0.3, blue: 0.9, alpha: 1)
         // 无图时尚未抽过 → fallback
         XCTAssertEqual(
             MediaArtworkAccent.token(for: MediaArtworkAccent.stickyColor(from: nil)),
             MediaArtworkAccent.token(for: MediaArtworkAccent.fallback)
+        )
+        XCTAssertEqual(
+            MediaArtworkAccent.paletteToken(for: MediaArtworkAccent.stickyPalette(from: nil)),
+            MediaArtworkAccent.paletteToken(for: [MediaArtworkAccent.fallback])
         )
         let swatch = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
             blue.setFill()
@@ -1052,6 +1152,25 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(
             MediaArtworkAccent.token(for: MediaArtworkAccent.stickyColor(from: nil)),
             resolvedToken
+        )
+        // 三色图：占比 Top ≤3；粘性调色板封面暂缺仍保留。
+        let tri = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
+            let w = rect.width / 3
+            NSColor(calibratedRed: 0.2, green: 0.8, blue: 0.2, alpha: 1).setFill()
+            NSRect(x: 0, y: 0, width: w, height: rect.height).fill()
+            NSColor(calibratedRed: 0.95, green: 0.85, blue: 0.2, alpha: 1).setFill()
+            NSRect(x: w, y: 0, width: w, height: rect.height).fill()
+            NSColor(calibratedRed: 0.9, green: 0.25, blue: 0.35, alpha: 1).setFill()
+            NSRect(x: w * 2, y: 0, width: rect.width - w * 2, height: rect.height).fill()
+            return true
+        }
+        let palette = MediaArtworkAccent.stickyPalette(from: tri)
+        XCTAssertGreaterThanOrEqual(palette.count, 1)
+        XCTAssertLessThanOrEqual(palette.count, MediaRhythmEqualizerMetrics.paletteMaxColors)
+        let paletteToken = MediaArtworkAccent.paletteToken(for: palette)
+        XCTAssertEqual(
+            MediaArtworkAccent.paletteToken(for: MediaArtworkAccent.stickyPalette(from: nil)),
+            paletteToken
         )
         MediaArtworkAccent.resetStickyAccentForTesting()
     }
@@ -1106,11 +1225,12 @@ final class RegressionCatalogTests: XCTestCase {
     }
 
     func test_uiStyleLock_islandMotion() {
-        XCTAssertEqual(IslandMotion.expandResponseAt1x, 0.54, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.expandDamping, 0.94, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.expandCapsuleDamping, 0.92, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.morphResponseAt1x, 0.74, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandResponseAt1x, 0.62, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandDamping, 0.96, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandCapsuleDamping, 0.95, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.morphResponseAt1x, 0.80, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.morphDamping, 0.98, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.contentFadeAt1x, 0.32, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.capsuleCollapsedScale, 0.988, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.notchCollapsedScale, 1.0, accuracy: 0.001)
         XCTAssertEqual(
@@ -1176,13 +1296,14 @@ final class RegressionCatalogTests: XCTestCase {
             overlaySnapshot: staleFloor
         )
         XCTAssertEqual(resolved, live)
-        // 媒体展开底距必须等于通用 contentBottom（非胶囊大边距）。
-        XCTAssertEqual(MediaPreviewChrome.expandedBottom, IslandChrome.contentBottom)
+        // 媒体展开底距专用收紧（小于通用 contentBottom）；预览与真机同令牌。
+        XCTAssertEqual(MediaPreviewChrome.expandedBottom, MediaExpandedContentSize.bottomInset)
+        XCTAssertLessThan(MediaExpandedContentSize.bottomInset, IslandChrome.contentBottom)
         XCTAssertEqual(
             MediaExpandedContentSize.panelSize().height,
-            MediaExpandedContentSize.topInset
+            MediaExpandedContentSize.topInset(notchHeight: MediaExpandedContentSize.fallbackNotchHeight)
                 + MediaExpandedContentSize.minContentHeight
-                + IslandChrome.contentBottom,
+                + MediaExpandedContentSize.bottomInset,
             accuracy: 0.5
         )
         // Preference 未到时才回退快照。
@@ -3413,7 +3534,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(kept.height, alreadyMedia.height, accuracy: 0.5)
     }
 
-    /// 媒体设置预览：收起贴真岛定高；展开顶用可见 inset（>0），底=contentBottom。
+    /// 媒体设置预览：收起贴真岛定高；展开顶用可见 inset（>0），底=媒体专用 bottomInset。
     func test_mediaPreviewChrome_matchesLiveIslandInsets() {
         XCTAssertEqual(MediaPreviewChrome.compactHorizontal, 10)
         XCTAssertEqual(
@@ -3427,16 +3548,22 @@ final class RegressionCatalogTests: XCTestCase {
             accuracy: 0.5
         )
         XCTAssertGreaterThan(MediaPreviewChrome.expandedTop, 0)
-        XCTAssertEqual(MediaPreviewChrome.expandedBottom, IslandChrome.contentBottom)
+        XCTAssertEqual(MediaPreviewChrome.expandedBottom, MediaExpandedContentSize.bottomInset)
         XCTAssertEqual(MediaPreviewChrome.expandedHorizontal, IslandChrome.contentHorizontal)
-        // 真岛面板下限 = 顶空隙 + 内容 + 底距；预览顶距另走 MediaPreviewChrome.expandedTop。
-        let panel = MediaExpandedContentSize.panelSize()
-        XCTAssertEqual(MediaExpandedContentSize.topInset, 4, accuracy: 0.5)
+        // 真岛面板下限 = 底对齐上探后的顶距 + 内容 + 媒体底距；预览顶距另走 MediaPreviewChrome.expandedTop。
+        let notchH = MediaExpandedContentSize.fallbackNotchHeight
+        let panel = MediaExpandedContentSize.panelSize(notchHeight: notchH)
+        let overhang = MediaExpandedMetrics.artworkSide - MediaExpandedMetrics.titleArtistBlockHeight
+        XCTAssertEqual(
+            MediaExpandedContentSize.topInset(notchHeight: notchH),
+            notchH - overhang + MediaExpandedMetrics.notchTitleTopGap,
+            accuracy: 0.5
+        )
         XCTAssertEqual(
             panel.height,
-            MediaExpandedContentSize.topInset
+            MediaExpandedContentSize.topInset(notchHeight: notchH)
                 + MediaExpandedContentSize.minContentHeight
-                + IslandChrome.contentBottom,
+                + MediaExpandedContentSize.bottomInset,
             accuracy: 0.5
         )
     }

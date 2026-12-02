@@ -253,8 +253,11 @@ struct IslandContentView: View {
     }
 
     /// 双槽不对外层做 panel clip：左右翼各自 flush；右圆岛禁止被裁成异形。
+    /// 媒体黑磨砂也不做外层 clipShape：SwiftUI clip 会拍扁 NSVisualEffectView.behindWindow，看起来仍是实心黑。
     private var appliesOuterClipShape: Bool {
-        !usesDualFlushChrome
+        if usesDualFlushChrome { return false }
+        if mediaExpandedLiquidGlassActive > 0.5 { return false }
+        return true
     }
 
     private var usesNotchRightOrb: Bool {
@@ -318,9 +321,15 @@ struct IslandContentView: View {
 
     private var palette: IslandPalette { settings.theme.palette }
 
-    /// 媒体展开整岛 Liquid Glass：Preference >0 即启用（高度语义已废弃，仅作开关）。
+    /// 媒体展开整岛黑磨砂：以「本屏展开 + 媒体页」直判为主。
+    /// 禁止只靠 Preference——首次展开常未送达，要点按钮触发布局才亮磨砂。
     private var mediaExpandedLiquidGlassActive: CGFloat {
-        mediaSheetGlassBand > 0.5 ? 1 : 0
+        guard isExpandedHere else { return 0 }
+        let id = runtime.activeID
+        if id == MediaNowPlayingWidget.manifest.id || id == LiveIslandGate.mediaID {
+            return 1
+        }
+        return mediaSheetGlassBand > 0.5 ? 1 : 0
     }
 
     /// 面板高度接近收起态时内容垂直居中，避免「上贴下空」。
@@ -383,7 +392,7 @@ struct IslandContentView: View {
                         )
                     }
                 } else if drawsIslandChrome, !usesNotchRightOrb {
-                    // 媒体展开：整岛 Liquid Glass；其它态不透明黑底（见 MediaIslandPanelGlassFill）。
+                    // 媒体展开：整岛 NSVisualEffectView 黑磨砂；其它态不透明黑底。
                     MediaIslandPanelGlassFill(
                         panelWidth: bodySize.width,
                         panelHeight: bodySize.height,
@@ -578,7 +587,8 @@ struct IslandContentView: View {
             {
                 let floored = MediaExpandedContentSize.resolvedPreferenceSize(
                     resolved,
-                    isCapsule: overlayUsesCapsule
+                    isCapsule: overlayUsesCapsule,
+                    notchHeight: overlayNotchHeight
                 )
                 if floored.height + 0.5 > resolved.height
                     || floored.width + 0.5 > resolved.width
@@ -834,6 +844,16 @@ private struct IslandBody: View {
         return true
     }
 
+    /// 内容分支签名：切换时禁透明度交叉淡入（壳尺寸仍可走外层弹簧）。
+    private var contentBranchSignature: String {
+        if prefersDownloadCompactOverExpanded { return "downloadCompact" }
+        if prefersFocusCompactOverExpanded { return "focusCompact" }
+        if isExpanded { return "expanded:\(runtime.activeID ?? "nil")" }
+        if showsMediaCompactStandby { return "mediaCompact" }
+        if showsDownloadCompactStandby { return "downloadCompactIdle" }
+        return "empty"
+    }
+
     var body: some View {
         Group {
             if prefersDownloadCompactOverExpanded, let item = downloadSession.pending {
@@ -890,6 +910,14 @@ private struct IslandBody: View {
             } else {
                 Color.clear
                     .frame(width: 1, height: 1)
+            }
+        }
+        // PRODUCT：展开/收起只缓动壳外形；内容分支瞬时替换，禁叠影幻影。
+        .animation(nil, value: contentBranchSignature)
+        .transaction { transaction in
+            if transaction.animation != nil {
+                // 外层 expand/morph 弹簧会灌进 if/else，强制本层内容切换无动画。
+                transaction.animation = nil
             }
         }
     }
@@ -1052,11 +1080,11 @@ private struct IslandBody: View {
         if usesCapsuleExpandedInsets {
             return IslandCapsulePresentation.expandedContentInset
         }
-        // 媒体展开：顶行贴近刘海，仅留一小段空隙（勿用负 padding，否则命中区收缩点不中控件）。
+        // 媒体展开：内容顶 = 刘海下沿，歌名顶挨着；禁 notchHeight+6，也禁贴屏顶的 2pt。
         if chromeSurface == .expanded,
-           runtime.activeID == MediaNowPlayingWidget.manifest.id
+           MediaExpandedContentSize.usesMediaChromeInsets(activeID: runtime.activeID)
         {
-            return MediaExpandedContentSize.topInset
+            return MediaExpandedContentSize.topInset(notchHeight: notchHeight)
         }
         return chromeInsets.top
     }
@@ -1066,6 +1094,12 @@ private struct IslandBody: View {
         if usesFocusCompletedWingTip { return 0 }
         if usesCapsuleExpandedInsets {
             return IslandCapsulePresentation.expandedContentInset
+        }
+        // 媒体展开：专用收紧底距（小于通用 contentBottom）；勿改 Locked 壳层底距。
+        if chromeSurface == .expanded,
+           MediaExpandedContentSize.usesMediaChromeInsets(activeID: runtime.activeID)
+        {
+            return MediaExpandedContentSize.bottomInset
         }
         return chromeInsets.bottom
     }

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 媒体展开卡上报：>0 表示整岛启用 Liquid Glass（仅音乐展开态）。
+/// 媒体展开卡上报：>0 表示整岛启用黑磨砂（仅音乐展开态）。
 enum MediaIslandSheetGlassBandKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -10,11 +10,11 @@ enum MediaIslandSheetGlassBandKey: PreferenceKey {
 }
 
 extension MediaExpandedMetrics {
-    /// Preference 哨兵：媒体展开卡在屏即整岛玻璃（与列表是否打开无关）。
+    /// Preference 哨兵：媒体展开卡在屏即整岛磨砂。
     static let expandedPanelGlassActive: CGFloat = 1
 }
 
-/// 读取媒体展开玻璃 Preference，离开媒体页时清零。
+/// 读取媒体展开磨砂 Preference，离开媒体页时清零。
 struct MediaIslandSheetGlassBandReader: ViewModifier {
     @Binding var band: CGFloat
     let isCapsule: Bool
@@ -32,7 +32,7 @@ struct MediaIslandSheetGlassBandReader: ViewModifier {
         let next = max(0, height)
         guard abs(band - next) > 0.5 else { return }
         band = next
-        AppLog.info("Island", "媒体展开 Liquid Glass 状态", [
+        AppLog.warn("Island", "媒体展开黑磨砂 Preference", [
             "active": next > 0.5,
             "capsule": isCapsule
         ])
@@ -42,77 +42,69 @@ struct MediaIslandSheetGlassBandReader: ViewModifier {
         let isMedia = id == MediaNowPlayingWidget.manifest.id || id == LiveIslandGate.mediaID
         guard !isMedia, band > 0.5 else { return }
         band = 0
-        AppLog.debug("Island", "离开媒体页，已关闭 Liquid Glass")
+        AppLog.warn("Island", "离开媒体页，已关闭黑磨砂 Preference")
     }
 }
 
-/// 岛壳填充：媒体展开时整岛官方 Liquid Glass；其它态保持不透明黑底。
-/// 禁止再叠 NSVisualEffect；仅音乐展开态启用。
+/// 岛壳填充：媒体展开 = 一块深色 Liquid Glass；其它态实心黑。
+/// 控件不要塞进 `GlassEffectContainer`（会把底栏钮粘成一团）。
 struct MediaIslandPanelGlassFill: View {
     let panelWidth: CGFloat
     let panelHeight: CGFloat
     let bottomRadius: CGFloat
     let outlineStyle: IslandOutlineStyle
     let fill: NSColor
-    /// >0.5 → 整岛玻璃；否则实心黑底。
     let glassBandHeight: CGFloat
 
-    private var usesLiquidGlass: Bool { glassBandHeight > 0.5 }
+    private var usesFrostedGlass: Bool { glassBandHeight > 0.5 }
 
     private var outline: IslandOutlineShape {
         IslandOutlineShape(style: outlineStyle, bottomRadius: bottomRadius)
     }
 
+    private var mediaGlass: Glass {
+        .regular
+            .tint(Color.black.opacity(MediaExpandedMetrics.expandedFrostedTintAlpha))
+            .interactive(MediaExpandedMetrics.expandedFrostedGlassInteractive)
+    }
+
     var body: some View {
+        // 磨砂 ↔ 实心黑必须瞬时替换；跟壳弹簧交叉淡入会叠出幻影。
         Group {
-            if usesLiquidGlass {
-                let solidH = panelHeight * MediaExpandedMetrics.expandedGlassTopSolidRatio
-                let featherH = panelHeight * MediaExpandedMetrics.expandedGlassTopFeatherRatio
-                // 羽化 mask：白=保留 AppKit device 黑，清=露出下半玻璃。
-                let maskStops = zip(
-                    MediaExpandedMetrics.expandedGlassTopFeatherStopOpacities,
-                    MediaExpandedMetrics.expandedGlassTopFeatherStopLocations
-                ).map { opacity, location in
-                    Gradient.Stop(color: Color.white.opacity(opacity), location: location)
-                }
+            if usesFrostedGlass {
                 ZStack {
-                    // 下半玻璃感：clear 比 regular 透；禁止黑 tint 把透视闷掉。
-                    GlassEffectContainer {
-                        Color.clear
+                    Color.clear
+                        .frame(width: panelWidth, height: panelHeight)
+                        .glassEffect(mediaGlass, in: outline)
+                    // 可选轻纱；厚纱会把玻璃盖成实心黑。
+                    if MediaExpandedMetrics.expandedFrostedIdleVeilAlpha > 0.01 {
+                        Color.black.opacity(MediaExpandedMetrics.expandedFrostedIdleVeilAlpha)
                             .frame(width: panelWidth, height: panelHeight)
-                            .glassEffect(
-                                MediaExpandedMetrics.expandedGlassUsesClearVariant
-                                    ? .clear
-                                    : .regular,
-                                in: outline
-                            )
+                            .clipShape(outline)
                     }
-                    // 顶段必须用 OpaqueFill + notchDeviceBlack：SwiftUI Color 经透明窗会被抬灰。
-                    IslandOpaqueFillView(
-                        bottomRadius: bottomRadius,
-                        outlineStyle: outlineStyle,
-                        fill: IslandTheme.notchDeviceBlack
+                    // 上浓下淡，压歌名区对比度。
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(MediaExpandedMetrics.expandedFrostedGradientTopAlpha),
+                            Color.black.opacity(MediaExpandedMetrics.expandedFrostedGradientBottomAlpha)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
-                    .mask {
-                        VStack(spacing: 0) {
-                            Rectangle()
-                                .fill(Color.white)
-                                .frame(height: solidH)
-                            LinearGradient(
-                                stops: maskStops,
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                            .frame(height: featherH)
-                            Spacer(minLength: 0)
-                        }
-                        .frame(width: panelWidth, height: panelHeight, alignment: .top)
-                    }
                     .frame(width: panelWidth, height: panelHeight)
-                    .allowsHitTesting(false)
+                    .clipShape(outline)
                 }
-                .frame(width: panelWidth, height: panelHeight)
                 .allowsHitTesting(false)
+                .onAppear {
+                    AppLog.warn("Island", "媒体深色 Liquid Glass 已画入岛底", [
+                        "w": Int(panelWidth),
+                        "h": Int(panelHeight),
+                        "tint": MediaExpandedMetrics.expandedFrostedTintAlpha,
+                        "interactive": MediaExpandedMetrics.expandedFrostedGlassInteractive,
+                        "idleVeil": MediaExpandedMetrics.expandedFrostedIdleVeilAlpha,
+                        "topAlpha": MediaExpandedMetrics.expandedFrostedGradientTopAlpha
+                    ])
+                }
             } else {
                 IslandOpaqueFillView(
                     bottomRadius: bottomRadius,
@@ -123,5 +115,7 @@ struct MediaIslandPanelGlassFill: View {
                 .allowsHitTesting(false)
             }
         }
+        .animation(nil, value: usesFrostedGlass)
+        .transaction { $0.animation = nil }
     }
 }

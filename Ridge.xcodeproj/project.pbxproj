@@ -31,6 +31,7 @@
 		125A99601F4340E549E6C82B /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0D5C6F4586A20CFA8FC4A1 /* AppIdentity.swift */; };
 		13E3955C0A42DF5B0AF75847 /* ResourceMonitorModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 320447A0767D17981EE0BC19 /* ResourceMonitorModels.swift */; };
 		144F875A907F7F99A93DBFF0 /* SoundMixerDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30F74F4493B8E0BA2978AC22 /* SoundMixerDeckView.swift */; };
+		15D93EE5250B6AAE58500E97 /* MediaRhythmEqualizerMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F0CCF766736B8A33AAB7E5E /* MediaRhythmEqualizerMetrics.swift */; };
 		15ED45EEA5F1B38520FD18AA /* NetworkLinkMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F03BE483AF59E044F0C720B4 /* NetworkLinkMetrics.swift */; };
 		17D8B756CEA66A2607E3E335 /* MediaIslandCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 864E2F6942A036A432A26F3D /* MediaIslandCardView.swift */; };
 		19167EB80BB407F50CC8069A /* ResourceChipInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29BF922104186A14028CD0D8 /* ResourceChipInfo.swift */; };
@@ -106,6 +107,7 @@
 		56F80F2B77DBD2C3F3395F38 /* NetworkLinkLocationAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59AC7AE814EE68D16475357A /* NetworkLinkLocationAccess.swift */; };
 		5816657FA1E8280B1D18CDF8 /* AIUsageSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E76D4C9AC130438848E5DD30 /* AIUsageSettings.swift */; };
 		59BCF0A10DF3830C52E34217 /* IslandMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E49E4866C5751507322B848 /* IslandMotion.swift */; };
+		59CC70C1A8E7C566E57A3ABE /* MediaRhythmEqualizerBars.swift in Sources */ = {isa = PBXBuildFile; fileRef = 310A5B6944721D5699EA2892 /* MediaRhythmEqualizerBars.swift */; };
 		5A5FAF628460840B773CAA96 /* ControlDeckSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1795489812D91800F557AA88 /* ControlDeckSettingsPane.swift */; };
 		5B179643451CD3B2B0612E4A /* SoundSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CAAD888892D784B7830797 /* SoundSettings.swift */; };
 		5C9DB2E08020853AE2F64B7F /* BatteryCoreBluetoothMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A89C6CF2F1E33BD5FAE10DE2 /* BatteryCoreBluetoothMonitor.swift */; };
@@ -356,6 +358,7 @@
 		2F9F964A7A2CBC61BE826B2A /* WidgetFlyAnimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetFlyAnimator.swift; sourceTree = "<group>"; };
 		2FD7E0310012B7B3F70CDB47 /* ResourceKeystrokeMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceKeystrokeMonitor.swift; sourceTree = "<group>"; };
 		30F74F4493B8E0BA2978AC22 /* SoundMixerDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundMixerDeckView.swift; sourceTree = "<group>"; };
+		310A5B6944721D5699EA2892 /* MediaRhythmEqualizerBars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaRhythmEqualizerBars.swift; sourceTree = "<group>"; };
 		31D6FE6113D33151D7DDBFB1 /* MediaQueueProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaQueueProvider.swift; sourceTree = "<group>"; };
 		320447A0767D17981EE0BC19 /* ResourceMonitorModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceMonitorModels.swift; sourceTree = "<group>"; };
 		332B0D3038D08730E2B73A38 /* StockSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockSettings.swift; sourceTree = "<group>"; };
@@ -430,6 +433,7 @@
 		6CA68C1C0AA936A3E9840031 /* WidgetLibraryFamily.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLibraryFamily.swift; sourceTree = "<group>"; };
 		6D3812EB79B21806D4A37916 /* IslandFlushWingStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandFlushWingStyle.swift; sourceTree = "<group>"; };
 		6ECE154103BEFEDA8D48A4DD /* BatteryDeckIslandPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryDeckIslandPreview.swift; sourceTree = "<group>"; };
+		6F0CCF766736B8A33AAB7E5E /* MediaRhythmEqualizerMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaRhythmEqualizerMetrics.swift; sourceTree = "<group>"; };
 		6FD8589B22DFD6CF327C4AC5 /* Ridge-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Ridge-Bridging-Header.h"; sourceTree = "<group>"; };
 		6FE493B8006D7D7FD4162B96 /* CaptureHotKeySummaryLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureHotKeySummaryLabel.swift; sourceTree = "<group>"; };
 		713C1AA8A96EE5D91D96C981 /* WorldClockSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldClockSession.swift; sourceTree = "<group>"; };
@@ -953,6 +957,8 @@
 				7B93B5CC32A1A1FD6BEFBF53 /* MediaIslandSheetGlass.swift */,
 				B77E3EA2C8F95610EAE42A18 /* MediaNowPlayingWidget.swift */,
 				31D6FE6113D33151D7DDBFB1 /* MediaQueueProvider.swift */,
+				310A5B6944721D5699EA2892 /* MediaRhythmEqualizerBars.swift */,
+				6F0CCF766736B8A33AAB7E5E /* MediaRhythmEqualizerMetrics.swift */,
 				078A14EDE555EAE012EE20BB /* MediaRouteDebugMock.swift */,
 				BE22E9C8BAD05F8F70BC6B9E /* MediaSettingsPane.swift */,
 				2D5047AA5E636C0BAB3B1CD1 /* NowPlayingService.swift */,
@@ -1362,6 +1368,8 @@
 				4EE7021EF1CBD7BD43498BA9 /* MediaIslandSheetGlass.swift in Sources */,
 				72640086A3A43F5FA93E7432 /* MediaNowPlayingWidget.swift in Sources */,
 				2C4F616EF59210FAC17AEC62 /* MediaQueueProvider.swift in Sources */,
+				59CC70C1A8E7C566E57A3ABE /* MediaRhythmEqualizerBars.swift in Sources */,
+				15D93EE5250B6AAE58500E97 /* MediaRhythmEqualizerMetrics.swift in Sources */,
 				B1BF53978A2D1C337A0D57A8 /* MediaRouteDebugMock.swift in Sources */,
 				5F8170AFD69C5D0FB0C3FEDF /* MediaSettingsPane.swift in Sources */,
 				471A0815FAD97EDE07C14EF9 /* MeetingCalendarService.swift in Sources */,

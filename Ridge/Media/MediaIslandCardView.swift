@@ -3,15 +3,51 @@ import SwiftUI
 
 /// 媒体展开面板下限：展开瞬间先写入，避免可点区仍停在小岛高度导致底栏按钮点空。
 enum MediaExpandedContentSize {
-    /// 展开内容宽（不含壳层 inset）；略收窄，避免展开态过宽。
-    static let contentWidth: CGFloat = 280
-    /// 有刘海展开：翼行 + 歌名作者 + 进度 + 底栏角钮（不含壳层顶/底距）。
-    /// 须贴近真实内容高：偏高会在顶对齐后面板底下留空黑，像「底边距被改大」。
-    static let minContentHeight: CGFloat = 146
-    /// 胶囊态展开：大封面旁文案 + 进度 + 底栏角钮（不含壳层对称 inset）。
-    static let capsuleMinContentHeight: CGFloat = 154
-    /// 有刘海展开：相对顶边的可见空隙（略离开刘海；勿回 0 贴顶，也勿用整段 `expandedTopInset`）。
-    static let topInset: CGFloat = 4
+    /// 展开内容宽（不含壳层 inset）；相对过宽版向中间收。
+    static let contentWidth: CGFloat = 300
+    /// 媒体展开专用底距（PRODUCT §5.2.1：2；小于通用 `IslandChrome.contentBottom`）；禁改 Locked 壳层底距来「收底」。
+    static let bottomInset: CGFloat = 2
+    /// 无实测刘海时的顶距回退（≈常见 notchHeight）。
+    static let fallbackNotchHeight: CGFloat = 32
+
+    /// 有刘海：封面底与歌手底齐平后封面高出文案上探；歌名顶 = 刘海下沿 + `notchTitleTopGap`。
+    /// 禁 `notchHeight+6`，也禁把歌名贴死刘海。
+    static func topInset(notchHeight: CGFloat) -> CGFloat {
+        let h = notchHeight > 10 ? notchHeight : fallbackNotchHeight
+        let overhang = max(
+            0,
+            MediaExpandedMetrics.artworkSide - MediaExpandedMetrics.titleArtistBlockHeight
+        )
+        return max(0, h - overhang + MediaExpandedMetrics.notchTitleTopGap)
+    }
+
+    /// 由令牌算出的实高：封面 + stack + 进度命中 + 进度↔钮 + 运输行。
+    /// 面板内容下限必须用它——禁另写偏高常量，否则顶对齐后底下空黑，像「底边距被改大」。
+    static var idealContentHeight: CGFloat {
+        MediaExpandedMetrics.artworkSide
+            + MediaExpandedMetrics.stackSpacing
+            + MediaExpandedMetrics.progressHitHeight
+            + MediaExpandedMetrics.progressToTransportSpacing
+            + max(
+                MediaExpandedMetrics.transportDiameter,
+                MediaExpandedMetrics.cornerControlDiameter
+            )
+    }
+
+    /// 有刘海展开内容高下限：始终等于 `idealContentHeight`。
+    static var minContentHeight: CGFloat { idealContentHeight }
+    /// 胶囊内容下限与刘海同高（壳层对称 inset 另算）。
+    static var capsuleMinContentHeight: CGFloat { idealContentHeight }
+
+    /// 媒体展开走专用顶/底距。`LiveIslandGate.mediaID` 现与 `builtin.media` 同值，两路都认。
+    static func usesMediaChromeInsets(activeID: String?) -> Bool {
+        activeID == MediaNowPlayingWidget.manifest.id || activeID == LiveIslandGate.mediaID
+    }
+
+    /// 兼容旧名。
+    static func usesTightTopInset(activeID: String?) -> Bool {
+        usesMediaChromeInsets(activeID: activeID)
+    }
 
     /// 点开列表/设备时相对无 sheet 面板多出来的高度（按可见行数；默认按上限 3 行）。
     static func sheetPanelExtraHeight(visibleRows: Int = MediaExpandedMetrics.sheetMaxVisibleRows) -> CGFloat {
@@ -24,9 +60,11 @@ enum MediaExpandedContentSize {
         sheetPanelExtraHeight(visibleRows: MediaExpandedMetrics.sheetMaxVisibleRows)
     }
 
-    /// 面板下限须与真机壳层 inset 一致：胶囊用对称 `expandedContentInset`，刘海用 topInset + contentBottom。
-    /// 若胶囊仍按刘海 4+7 算高度，底栏运输键/角钮会被圆弧裁掉。
-    static func panelSize(isCapsule: Bool = false) -> CGSize {
+    /// 面板下限须与真机壳层 inset 一致：胶囊用对称 `expandedContentInset`，刘海用 topInset(notch)+bottomInset。
+    static func panelSize(
+        isCapsule: Bool = false,
+        notchHeight: CGFloat = MediaExpandedContentSize.fallbackNotchHeight
+    ) -> CGSize {
         let contentH = isCapsule ? capsuleMinContentHeight : minContentHeight
         if isCapsule {
             let inset = IslandCapsulePresentation.expandedContentInset
@@ -37,16 +75,17 @@ enum MediaExpandedContentSize {
         }
         return CGSize(
             width: contentWidth + IslandChrome.horizontalInsetTotal,
-            height: topInset + contentH + IslandChrome.contentBottom
+            height: topInset(notchHeight: notchHeight) + contentH + bottomInset
         )
     }
 
     /// 内嵌列表/设备展开时的面板目标高：按可见行数抬高，避免设备少时底下留空。
     static func panelSizeWithSheet(
         isCapsule: Bool = false,
-        visibleRows: Int = MediaExpandedMetrics.sheetMaxVisibleRows
+        visibleRows: Int = MediaExpandedMetrics.sheetMaxVisibleRows,
+        notchHeight: CGFloat = MediaExpandedContentSize.fallbackNotchHeight
     ) -> CGSize {
-        let base = panelSize(isCapsule: isCapsule)
+        let base = panelSize(isCapsule: isCapsule, notchHeight: notchHeight)
         return CGSize(
             width: base.width,
             height: base.height + sheetPanelExtraHeight(visibleRows: visibleRows)
@@ -54,8 +93,12 @@ enum MediaExpandedContentSize {
     }
 
     /// Preference 上报尺寸不得低于媒体下限（防无 chrome 内容高压矮面板）。
-    static func resolvedPreferenceSize(_ measured: CGSize, isCapsule: Bool) -> CGSize {
-        let floor = panelSize(isCapsule: isCapsule)
+    static func resolvedPreferenceSize(
+        _ measured: CGSize,
+        isCapsule: Bool,
+        notchHeight: CGFloat = MediaExpandedContentSize.fallbackNotchHeight
+    ) -> CGSize {
+        let floor = panelSize(isCapsule: isCapsule, notchHeight: notchHeight)
         return CGSize(
             width: max(measured.width, floor.width),
             height: max(measured.height, floor.height)
@@ -67,10 +110,11 @@ enum MediaExpandedContentSize {
     static func resolvedExpandPanelSize(
         current: CGSize,
         isCapsule: Bool = false,
+        notchHeight: CGFloat = MediaExpandedContentSize.fallbackNotchHeight,
         otherPageWidthSlop: CGFloat = 80,
         otherPageHeightSlop: CGFloat = 40
     ) -> CGSize {
-        let floor = panelSize(isCapsule: isCapsule)
+        let floor = panelSize(isCapsule: isCapsule, notchHeight: notchHeight)
         if current.width > floor.width + otherPageWidthSlop
             || current.height > floor.height + otherPageHeightSlop
         {
@@ -95,12 +139,13 @@ enum MediaPreviewChrome {
     static var expandedTop: CGFloat {
         IslandChrome.previewExpandedVisibleTopInset()
     }
-    static var expandedBottom: CGFloat { IslandChrome.contentBottom }
+    /// 与真机媒体底距一致（小于通用 contentBottom）。
+    static var expandedBottom: CGFloat { MediaExpandedContentSize.bottomInset }
     static var expandedHorizontal: CGFloat { IslandChrome.contentHorizontal }
 }
 
 /// 媒体岛卡：设置预览与岛上真机共用。
-/// 律动 / 进度一律跟封面主色；刘海与胶囊仅歌名·歌手位置不同（刘海在顶行下，胶囊在封面旁）。
+/// 刘海：封面与律动分列刘海左右，歌名/歌手在封面右侧；胶囊：同行左封面右文案。
 struct MediaIslandCardView: View {
     let title: String
     let artist: String
@@ -118,12 +163,6 @@ struct MediaIslandCardView: View {
     var onSeek: ((Double) -> Void)?
     /// 设置预览关动画，避免库卡/详情 TimelineView 30fps 拖垮设置窗。
     var animatedEqualizer: Bool = true
-    /// 设置预览无真刘海时的占位宽。
-    var previewNotchWidth: CGFloat = 110
-    var previewNotchHeight: CGFloat = 32
-
-    @Environment(\.islandNotchWidth) private var envNotchWidth
-    @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
     @ObservedObject private var soundSession = SoundSession.shared
 
@@ -153,40 +192,18 @@ struct MediaIslandCardView: View {
         optimisticPlaying ?? isPlaying
     }
 
-    private var notchWidth: CGFloat {
-        envNotchWidth > 40 ? envNotchWidth : previewNotchWidth
-    }
-
-    private var notchHeight: CGFloat {
-        envNotchHeight > 10 ? envNotchHeight : previewNotchHeight
-    }
-
-    /// 有刘海封面边长贴合刘海高度，避免翼行高于刘海。
-    private var notchArtworkSide: CGFloat {
-        min(32, max(26, notchHeight - 4))
-    }
-
-    /// 封面主色：律动/进度共用；切歌封面未到时沿用上一首（粘性）。
-    private var artworkAccent: NSColor { MediaArtworkAccent.stickyColor(from: artwork) }
-    private var artworkAccentColor: Color { Color(nsColor: artworkAccent) }
-    private var artworkAccentSoft: Color {
-        Color(nsColor: MediaArtworkAccent.softProgressColor(from: artworkAccent))
+    /// 律动调色板：封面占比最高至多 3 色。
+    private var equalizerPalette: [NSColor] {
+        MediaArtworkAccent.stickyPalette(from: artwork)
     }
 
     /// 切歌换色令牌：配合 `.animation(nil, value:)`，禁止从旧封面色插值过渡。
     private var artworkAccentToken: Int {
-        MediaArtworkAccent.token(for: artworkAccent)
-    }
-
-    private var progressFill: LinearGradient {
-        LinearGradient(
-            colors: [artworkAccentSoft, artworkAccentColor],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
+        MediaArtworkAccent.paletteToken(for: equalizerPalette)
     }
 
     var body: some View {
+        // 禁止用 GlassEffectContainer 包运输键：spacing>0 会把底栏钮粘成一块。
         Group {
             if usesCapsulePresentation {
                 capsuleBody
@@ -195,7 +212,7 @@ struct MediaIslandCardView: View {
             }
         }
         .frame(width: MediaExpandedContentSize.contentWidth)
-        // 整卡在屏即整岛 Liquid Glass（仅音乐展开态；与列表是否打开无关）。
+        // 整卡在屏即整岛黑磨砂（仅音乐展开态；与列表是否打开无关）。
         .background(
             Color.clear.preference(
                 key: MediaIslandSheetGlassBandKey.self,
@@ -242,44 +259,45 @@ struct MediaIslandCardView: View {
         }
     }
 
-    /// 有刘海：顶行封面 / 中空 / 律动，歌名·歌手在下一行；进度与律动跟封面色。
+    /// 刘海：封面底与歌手底齐平（封面上探）；歌名/歌手紧贴；歌名顶距刘海一小缝；律动右翼居中。
     private var notchBody: some View {
         VStack(alignment: .leading, spacing: MediaExpandedMetrics.stackSpacing) {
-            HStack(alignment: .center, spacing: 0) {
-                artworkView(side: notchArtworkSide)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Color.clear
-                    .frame(width: min(notchWidth, MediaExpandedContentSize.contentWidth * 0.55))
-                MediaAudioEqualizerView(
-                    isPlaying: shownPlaying,
-                    tint: artworkAccentColor,
-                    animated: animatedEqualizer
-                )
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .accessibilityHidden(true)
-                .id(artworkAccentToken)
-                .transaction { $0.animation = nil }
-            }
-            .frame(height: max(notchArtworkSide, 28))
+            HStack(alignment: .bottom, spacing: MediaExpandedMetrics.notchSideGap) {
+                artworkView(side: MediaExpandedMetrics.artworkSide)
 
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title)
-                    .font(.system(size: MediaExpandedMetrics.titleFontSize, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(artist.isEmpty ? " " : artist)
-                    .font(.system(size: MediaExpandedMetrics.artistFontSize, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.55))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                ZStack(alignment: .bottomLeading) {
+                    // 与封面同高：律动在右翼相对封面垂直居中。
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        MediaRhythmEqualizerBars(
+                            isPlaying: shownPlaying,
+                            colors: equalizerPalette,
+                            animated: animatedEqualizer,
+                            style: .expanded
+                        )
+                        .id(artworkAccentToken)
+                        .transaction { $0.animation = nil }
+                    }
+                    .frame(
+                        maxWidth: .infinity,
+                        minHeight: MediaExpandedMetrics.artworkSide,
+                        maxHeight: MediaExpandedMetrics.artworkSide,
+                        alignment: .center
+                    )
+
+                    // 歌名/歌手紧贴、底对齐封面；右侧让出律动。
+                    titleArtistStack
+                        .padding(
+                            .trailing,
+                            MediaRhythmEqualizerMetrics.expandedFrameWidth + 6
+                        )
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: MediaExpandedMetrics.artworkSide, alignment: .bottom)
             }
 
-            progressBar(fill: progressFill, glow: artworkAccentColor)
-                .id(artworkAccentToken)
-                .transaction { $0.animation = nil }
-            transportCluster()
+            progressAndTransport
 
             if expandedSheet != .none {
                 expandedSheetPanel
@@ -289,44 +307,54 @@ struct MediaIslandCardView: View {
         }
     }
 
-    /// 胶囊：封面旁歌名·歌手，右侧律动；进度与律动跟封面色（与刘海仅文案位置不同）。
+    /// 胶囊：左封面 · 右歌名/歌手紧贴且底齐封面 · 最右律动。
     private var capsuleBody: some View {
         VStack(alignment: .leading, spacing: MediaExpandedMetrics.stackSpacing) {
-            HStack(alignment: .center, spacing: MediaExpandedMetrics.metaSpacing) {
+            HStack(alignment: .bottom, spacing: MediaExpandedMetrics.metaSpacing) {
                 artworkView(side: MediaExpandedMetrics.artworkSide)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.system(size: MediaExpandedMetrics.titleFontSize, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Text(artist.isEmpty ? " " : artist)
-                        .font(.system(size: MediaExpandedMetrics.artistFontSize, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.55))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                titleArtistStack
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                MediaAudioEqualizerView(
+                MediaRhythmEqualizerBars(
                     isPlaying: shownPlaying,
-                    tint: artworkAccentColor,
-                    animated: animatedEqualizer
+                    colors: equalizerPalette,
+                    animated: animatedEqualizer,
+                    style: .expanded
                 )
-                .accessibilityHidden(true)
                 .id(artworkAccentToken)
                 .transaction { $0.animation = nil }
+                .frame(height: MediaExpandedMetrics.artworkSide, alignment: .center)
             }
 
-            progressBar(fill: progressFill, glow: artworkAccentColor)
-                .id(artworkAccentToken)
-                .transaction { $0.animation = nil }
-            transportCluster()
+            progressAndTransport
 
             if expandedSheet != .none {
                 expandedSheetPanel
                     .transition(.opacity)
             }
+        }
+    }
+
+    /// 歌名与歌手紧贴（spacing 0）；禁 Spacer 拉开。
+    private var titleArtistStack: some View {
+        VStack(alignment: .leading, spacing: MediaExpandedMetrics.titleArtistSpacing) {
+            Text(title)
+                .font(.system(size: MediaExpandedMetrics.titleFontSize, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Text(artist.isEmpty ? " " : artist)
+                .font(.system(size: MediaExpandedMetrics.artistFontSize, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.55))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+    }
+
+    private var progressAndTransport: some View {
+        VStack(alignment: .leading, spacing: MediaExpandedMetrics.progressToTransportSpacing) {
+            progressBar()
+            transportCluster()
         }
     }
 
@@ -364,7 +392,6 @@ struct MediaIslandCardView: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(.horizontal, 2)
         .padding(.bottom, 2)
-        // 玻璃由岛壳整岛 `.glassEffect` 绘制；此处禁止再叠一层。
         .allowsHitTesting(true)
     }
 
@@ -587,7 +614,7 @@ struct MediaIslandCardView: View {
         .zIndex(2)
     }
 
-    /// 角钮：列表仍用圆角方半透底；设备路由钮无底色，仅图标（固定 AirPlay）。
+    /// 角钮：列表仍用圆角方半透底；设备路由钮无底色，仅图标。
     private func cornerChromeButton(
         symbol: String,
         highlighted: Bool,
@@ -723,7 +750,6 @@ struct MediaIslandCardView: View {
         }
         .frame(width: diameter, height: diameter)
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(Circle())
         .contentShape(Circle())
     }
 
@@ -772,35 +798,28 @@ struct MediaIslandCardView: View {
         .frame(width: side, height: side)
     }
 
-    private func progressBar(fill: LinearGradient, glow: Color) -> some View {
+    /// 灰胶囊进度：时间与轨同一行；无封面色、无拇指（对照系统媒体岛）。
+    private func progressBar() -> some View {
         let trackH = MediaExpandedMetrics.progressTrackHeight
-        let thumb = MediaExpandedMetrics.progressThumb
-        return VStack(spacing: 4) {
+        return HStack(spacing: MediaExpandedMetrics.progressTimeSpacing) {
+            Text(elapsedText)
+                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Color.white.opacity(0.45))
+                .fixedSize()
+
             GeometryReader { geo in
                 let width = max(geo.size.width, 1)
-                let thumbX = width * shownProgress
+                let fillW = width * shownProgress
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.white.opacity(0.20))
+                        .fill(Color.white.opacity(MediaExpandedMetrics.progressTrackFillOpacity))
                         .frame(height: trackH)
-
                     Capsule()
-                        .fill(fill)
-                        .frame(width: max(thumbX, shownProgress > 0 ? trackH : 0), height: trackH)
-                        .shadow(color: glow.opacity(0.40), radius: 3, y: 0)
-
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: thumb, height: thumb)
-                        .shadow(color: glow.opacity(0.65), radius: 4)
-                        .shadow(color: Color.white.opacity(0.50), radius: 1.5)
-                        .overlay(
-                            Circle()
-                                .fill(glow)
-                                .frame(width: 3, height: 3)
+                        .fill(Color.white.opacity(MediaExpandedMetrics.progressValueFillOpacity))
+                        .frame(
+                            width: max(fillW, shownProgress > 0 ? trackH : 0),
+                            height: trackH
                         )
-                        .offset(x: thumbX - thumb / 2)
-                        .opacity(shownProgress > 0.01 || isDragging ? 1 : 0)
                 }
                 .frame(maxHeight: .infinity, alignment: .center)
                 .contentShape(Rectangle())
@@ -818,17 +837,12 @@ struct MediaIslandCardView: View {
                         }
                 )
             }
-            .frame(height: 12)
+            .frame(height: MediaExpandedMetrics.progressHitHeight)
 
-            HStack {
-                Text(elapsedText)
-                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(Color.white.opacity(0.45))
-                Spacer(minLength: 0)
-                Text(durationText)
-                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(Color.white.opacity(0.45))
-            }
+            Text(durationText)
+                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Color.white.opacity(0.45))
+                .fixedSize()
         }
     }
 
@@ -885,7 +899,8 @@ struct MediaIslandCardView: View {
 
 // MARK: - AppKit 播放控件（岛上首击可靠）
 
-/// 暂停 / 切歌：`NSButton` + 按下缩放闪白；避免 `NSHostingView` 吞掉 SwiftUI 首击。
+/// 暂停 / 切歌：`NSButton` + 按下缩放回弹；播放/暂停换图交叉淡入。
+/// 避免 `NSHostingView` 吞掉 SwiftUI 首击。
 private struct MediaTransportAppKitButton: NSViewRepresentable {
     let symbolName: String
     let pointSize: CGFloat
@@ -907,7 +922,8 @@ private struct MediaTransportAppKitButton: NSViewRepresentable {
             pointSize: pointSize,
             foreground: foreground,
             background: background,
-            accessibilityLabel: accessibilityLabel
+            accessibilityLabel: accessibilityLabel,
+            animated: false
         )
         return button
     }
@@ -920,7 +936,8 @@ private struct MediaTransportAppKitButton: NSViewRepresentable {
             pointSize: pointSize,
             foreground: foreground,
             background: background,
-            accessibilityLabel: accessibilityLabel
+            accessibilityLabel: accessibilityLabel,
+            animated: true
         )
     }
 
@@ -930,7 +947,9 @@ private struct MediaTransportAppKitButton: NSViewRepresentable {
         init(action: @escaping () -> Void) { self.action = action }
 
         @objc func tap(_ sender: Any?) {
-            AppLog.info("Media", "AppKit 播放控件已点击")
+            AppLog.info("Media", "AppKit 播放控件已点击", [
+                "symbol": button?.currentSymbolName ?? ""
+            ])
             button?.playTapFeedback()
             action()
         }
@@ -943,6 +962,10 @@ private final class MediaTransportNSButton: NSButton {
     private var currentSymbol = ""
     private var currentForegroundToken: Int = 0
     private var isPressing = false
+    private var isMorphing = false
+
+    /// 供日志读取当前符号。
+    var currentSymbolName: String { currentSymbol }
 
     init(diameter: CGFloat) {
         self.diameter = diameter
@@ -1001,22 +1024,59 @@ private final class MediaTransportNSButton: NSButton {
         super.mouseExited(with: event)
     }
 
-    /// 点击回弹：仅透明度，禁止闪白底 / scale（路由钮点开会叠岛高动画，易显晃）。
+    /// 点击回弹：缩进 → 过冲 → 回正（切歌 / 播放共用）。
     func playTapFeedback() {
         setPressed(true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
             self?.setPressed(false)
         }
+    }
+
+    private func prepareLayerAnchor() {
+        wantsLayer = true
+        guard let layer else { return }
+        let mid = CGPoint(x: bounds.midX, y: bounds.midY)
+        layer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        layer.position = mid
     }
 
     private func setPressed(_ pressed: Bool) {
         guard isPressing != pressed else { return }
         isPressing = pressed
-        // 只用透明度，不用 layer scale / 白底闪（scale + 非正方 bounds 会显成椭圆；白底像抖动）。
+        prepareLayerAnchor()
+        let pressIn = MediaExpandedMetrics.transportPressInDuration
+        let pressOut = MediaExpandedMetrics.transportPressOutDuration
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = pressed ? 0.05 : 0.12
+            ctx.duration = pressed ? pressIn : pressOut
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animator().alphaValue = pressed ? 0.62 : 1.0
+            animator().alphaValue = pressed
+                ? MediaExpandedMetrics.transportPressAlpha
+                : 1.0
+        }
+        if pressed {
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(pressIn)
+            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+            let s = MediaExpandedMetrics.transportPressScale
+            layer?.transform = CATransform3DMakeScale(s, s, 1)
+            CATransaction.commit()
+        } else if !isMorphing {
+            // 抬起：先过冲再回 1.0，点击后有一截弹感。
+            let overshoot = MediaExpandedMetrics.transportPressOvershootScale
+            let overshootDur = MediaExpandedMetrics.transportPressOvershootDuration
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(pressOut * 0.55)
+            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+            CATransaction.setCompletionBlock { [weak self] in
+                guard let self, !self.isPressing, !self.isMorphing else { return }
+                CATransaction.begin()
+                CATransaction.setAnimationDuration(overshootDur)
+                CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
+                self.layer?.transform = CATransform3DIdentity
+                CATransaction.commit()
+            }
+            layer?.transform = CATransform3DMakeScale(overshoot, overshoot, 1)
+            CATransaction.commit()
         }
         layer?.backgroundColor = NSColor.clear.cgColor
     }
@@ -1026,32 +1086,90 @@ private final class MediaTransportNSButton: NSButton {
         pointSize: CGFloat,
         foreground: NSColor,
         background: NSColor,
-        accessibilityLabel: String
+        accessibilityLabel: String,
+        animated: Bool
     ) {
         baseBackground = background
         let fgToken = MediaArtworkAccent.token(for: foreground)
-        // 符号或前景变化才换图；高亮改 alpha 也要刷新，但不能每帧打断按下态。
-        if currentSymbol != symbolName || currentForegroundToken != fgToken {
-            currentSymbol = symbolName
-            currentForegroundToken = fgToken
-            image = Self.makeCenteredIcon(
+        let symbolChanged = currentSymbol != symbolName
+        let fgChanged = currentForegroundToken != fgToken
+        if symbolChanged || fgChanged {
+            let newImage = Self.makeCenteredIcon(
                 symbolName: symbolName,
                 canvas: diameter,
                 pointSize: pointSize,
                 foreground: foreground
             )
+            let shouldMorph = animated
+                && symbolChanged
+                && Self.isPlayPauseTransition(from: currentSymbol, to: symbolName)
+            if shouldMorph {
+                morphIcon(to: newImage, symbolName: symbolName, foregroundToken: fgToken)
+            } else {
+                currentSymbol = symbolName
+                currentForegroundToken = fgToken
+                image = newImage
+            }
         }
         contentTintColor = nil
         layer?.masksToBounds = true
         layer?.cornerRadius = 0
         layer?.backgroundColor = NSColor.clear.cgColor
-        layer?.transform = CATransform3DIdentity
-        if !isPressing {
+        // 按下 / 换图动画中勿重置 transform / alpha，避免 updateNSView 掐掉回弹。
+        if !isPressing, !isMorphing {
+            layer?.transform = CATransform3DIdentity
             alphaValue = 1
         }
         layer?.shadowOpacity = 0
         toolTip = accessibilityLabel
         setAccessibilityLabel(accessibilityLabel)
+    }
+
+    private static func isPlayPauseTransition(from: String, to: String) -> Bool {
+        let pair: Set<String> = ["play.fill", "pause.fill"]
+        return pair.contains(from) && pair.contains(to) && from != to
+    }
+
+    /// 播放 ↔ 暂停：交叉淡入 + 轻微缩放弹回。
+    private func morphIcon(to newImage: NSImage, symbolName: String, foregroundToken: Int) {
+        prepareLayerAnchor()
+        isMorphing = true
+        let duration = MediaExpandedMetrics.transportIconMorphDuration
+        let morphScale = MediaExpandedMetrics.transportIconMorphScale
+
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = duration
+        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer?.add(fade, forKey: "mediaTransportIconMorph")
+
+        currentSymbol = symbolName
+        currentForegroundToken = foregroundToken
+        image = newImage
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.transform = CATransform3DMakeScale(morphScale, morphScale, 1)
+        CATransaction.commit()
+
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(duration)
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
+        CATransaction.setCompletionBlock { [weak self] in
+            guard let self else { return }
+            self.isMorphing = false
+            if !self.isPressing {
+                self.layer?.transform = CATransform3DIdentity
+                self.alphaValue = 1
+            }
+            AppLog.debug("Media", "播放/暂停图标切换动画结束", ["symbol": symbolName])
+        }
+        layer?.transform = CATransform3DIdentity
+        CATransaction.commit()
+        AppLog.info("Media", "播放/暂停图标切换动画", [
+            "symbol": symbolName,
+            "duration": duration
+        ])
     }
 
     /// 在 diameter×diameter 画布上几何居中画播放控件图标。
@@ -1126,41 +1244,3 @@ private final class MediaTransportNSButton: NSButton {
     }
 }
 
-// MARK: - Audio equalizer
-
-/// 右侧音乐律动条：播放时持续跳动，暂停时静止；设置样张可关 `animated`。
-private struct MediaAudioEqualizerView: View {
-    let isPlaying: Bool
-    let tint: Color
-    var animated: Bool = true
-
-    private let barCount = 5
-    /// 各柱相位周期（秒），错开形成律动感。
-    private let periods: [Double] = [0.70, 0.45, 0.90, 0.55, 0.80]
-    private let minHeights: [CGFloat] = [7, 12, 5, 16, 9]
-    private let maxHeights: [CGFloat] = [13, 20, 11, 22, 16]
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !isPlaying || !animated)) { context in
-            HStack(alignment: .bottom, spacing: 3) {
-                ForEach(0..<barCount, id: \.self) { index in
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: 3, height: height(for: index, at: context.date))
-                }
-            }
-            .frame(width: 27, height: 22, alignment: .bottom)
-        }
-    }
-
-    private func height(for index: Int, at date: Date) -> CGFloat {
-        if !animated {
-            return (minHeights[index] + maxHeights[index]) * 0.5
-        }
-        guard isPlaying else { return minHeights[index] }
-        let t = date.timeIntervalSinceReferenceDate
-        let phase = sin(t * (.pi * 2 / periods[index]) + Double(index) * 1.1)
-        let normalized = (phase + 1) * 0.5
-        return minHeights[index] + (maxHeights[index] - minHeights[index]) * normalized
-    }
-}

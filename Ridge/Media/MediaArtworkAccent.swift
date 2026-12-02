@@ -22,6 +22,12 @@ enum MediaArtworkAccent {
 
     /// 最近一次从封面抽到的主色；切歌封面未到时继续用，禁止闪回 fallback。
     private static var lastResolved = fallback
+    /// 律动用调色板（最多 3 色，按占比）；封面暂缺时沿用上一首。
+    private static var lastPalette: [NSColor] = [fallback]
+    /// 直方图量化位数（每通道）；5 → 32³ 桶，兼顾占比统计与性能。
+    static let histogramBitsPerChannel: Int = 5
+    /// 两主色最小色相差（度），过近则合并，避免三色几乎一样。
+    static let paletteMinHueSeparationDegrees: CGFloat = 18
 
     /// 量化 RGB 作 SwiftUI `animation(nil, value:)` 令牌，切歌换色瞬间切换、不插值。
     static func token(for color: NSColor) -> Int {
@@ -32,6 +38,13 @@ enum MediaArtworkAccent {
         let gi = Int((g * 255).rounded())
         let bi = Int((b * 255).rounded())
         return (ri << 16) | (gi << 8) | bi
+    }
+
+    /// 调色板令牌：任一主色变了就换，供律动 `.id` 用。
+    static func paletteToken(for colors: [NSColor]) -> Int {
+        colors.reduce(0) { partial, color in
+            partial &* 31 &+ token(for: color)
+        }
     }
 
     /// 进度条软端：轻微混白保留渐变层次，但不过度冲淡主色。
@@ -56,9 +69,153 @@ enum MediaArtworkAccent {
         return next
     }
 
-    /// 测试用：复位粘性主色。
+    /// 律动调色板：占比最高的至多 `maxCount` 色；封面暂缺沿用上一组。
+    static func stickyPalette(
+        from image: NSImage?,
+        maxCount: Int = MediaRhythmEqualizerMetrics.paletteMaxColors
+    ) -> [NSColor] {
+        guard let image else { return lastPalette }
+        let next = dominantColors(from: image, maxCount: maxCount)
+        let resolved = next.isEmpty ? [fallback] : next
+        if paletteToken(for: resolved) != paletteToken(for: lastPalette) {
+            AppLog.debug("Media", "封面律动调色板已更新", [
+                "count": resolved.count,
+                "token": paletteToken(for: resolved)
+            ])
+        }
+        lastPalette = resolved
+        return lastPalette
+    }
+
+    /// 测试用：复位粘性主色与调色板。
     static func resetStickyAccentForTesting() {
         lastResolved = fallback
+        lastPalette = [fallback]
+    }
+
+    /// 按像素占比取最多 `maxCount` 个主色，再按色相排序便于左右渐变。
+    static func dominantColors(from image: NSImage, maxCount: Int) -> [NSColor] {
+        let limit = max(1, maxCount)
+        guard let samples = samplePixels(image) else { return [fallback] }
+
+        let bits = histogramBitsPerChannel
+        let shift = 8 - bits
+        var buckets: [Int: (count: CGFloat, r: CGFloat, g: CGFloat, b: CGFloat)] = [:]
+        buckets.reserveCapacity(64)
+
+        for sample in samples {
+            let qi = (Int(sample.r * 255) >> shift)
+            let qj = (Int(sample.g * 255) >> shift)
+            let qk = (Int(sample.b * 255) >> shift)
+            let key = (qi << (bits * 2)) | (qj << bits) | qk
+            var entry = buckets[key] ?? (0, 0, 0, 0)
+            entry.count += sample.weight
+            entry.r += sample.r * sample.weight
+            entry.g += sample.g * sample.weight
+            entry.b += sample.b * sample.weight
+            buckets[key] = entry
+        }
+
+        let ranked = buckets.values
+            .sorted { $0.count > $1.count }
+            .compactMap { entry -> (NSColor, CGFloat, CGFloat)? in
+                guard entry.count > 0.001 else { return nil }
+                let color = liftForDisplay(
+                    NSColor(
+                        calibratedRed: entry.r / entry.count,
+                        green: entry.g / entry.count,
+                        blue: entry.b / entry.count,
+                        alpha: 1
+                    )
+                )
+                var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                (color.usingColorSpace(.deviceRGB) ?? color)
+                    .getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+                return (color, entry.count, h)
+            }
+
+        var picked: [(NSColor, CGFloat)] = []
+        for item in ranked {
+            let tooClose = picked.contains {
+                hueDistanceDegrees(item.2, $0.1) < paletteMinHueSeparationDegrees
+            }
+            if tooClose { continue }
+            picked.append((item.0, item.2))
+            if picked.count >= limit { break }
+        }
+
+        if picked.isEmpty {
+            return [liftForDisplay(fallback)]
+        }
+        // 按色相排，左→右渐变更顺（对照参考稿绿→黄→粉）。
+        return picked.sorted { $0.1 < $1.1 }.map(\.0)
+    }
+
+    private struct SamplePixel {
+        let r: CGFloat
+        let g: CGFloat
+        let b: CGFloat
+        let weight: CGFloat
+    }
+
+    private static func samplePixels(_ image: NSImage) -> [SamplePixel]? {
+        let side = sampleSide
+        let size = NSSize(width: side, height: side)
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: side,
+            pixelsHigh: side,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )
+        guard let rep else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        guard let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+        NSGraphicsContext.current = ctx
+        image.draw(
+            in: NSRect(origin: .zero, size: size),
+            from: .zero,
+            operation: .copy,
+            fraction: 1
+        )
+
+        let mid = CGFloat(side - 1) * 0.5
+        let radius = max(mid * centerWeightRadiusRatio, 1)
+        var samples: [SamplePixel] = []
+        samples.reserveCapacity(side * side / 2)
+
+        for y in 0..<side {
+            for x in 0..<side {
+                guard let c = rep.colorAt(x: x, y: y) else { continue }
+                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                c.getRed(&r, green: &g, blue: &b, alpha: &a)
+                guard a > 0.2 else { continue }
+                let maxC = max(r, g, b)
+                let minC = min(r, g, b)
+                let sat = maxC <= 0.001 ? 0 : (maxC - minC) / maxC
+                let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                guard lum >= minSampleLuminance, lum < 0.90 else { continue }
+                guard sat >= 0.12 else { continue }
+
+                let dx = CGFloat(x) - mid
+                let dy = CGFloat(y) - mid
+                let dist = sqrt(dx * dx + dy * dy)
+                let centerWeight = max(0.25, 1 - dist / radius * 0.75)
+                samples.append(SamplePixel(r: r, g: g, b: b, weight: centerWeight))
+            }
+        }
+        return samples.isEmpty ? nil : samples
+    }
+
+    private static func hueDistanceDegrees(_ a: CGFloat, _ b: CGFloat) -> CGFloat {
+        let d = abs(a - b)
+        return min(d, 1 - d) * 360
     }
 
     static func color(from image: NSImage?) -> NSColor {

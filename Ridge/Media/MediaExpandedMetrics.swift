@@ -1,31 +1,65 @@
+import AppKit
 import CoreGraphics
 
-/// 媒体展开面板易漂令牌。胶囊顶栏（封面/字号）与两侧底栏角钮、运输键共用；有刘海顶行仍用贴刘海尺寸。
+/// 媒体展开面板易漂令牌。刘海：封面/律动分列刘海左右；胶囊：同行左封面右文案。
 /// 改长相须同步 `test_uiStyleLock_mediaExpandedPanel`。
 enum MediaExpandedMetrics {
-    static let artworkSide: CGFloat = 56
+    /// 展开封面边长（禁为「齐底」擅自缩小）。
+    static let artworkSide: CGFloat = 52
     static let artworkCornerRatio: CGFloat = 0.22
-    static let titleFontSize: CGFloat = 15
-    static let artistFontSize: CGFloat = 12
+    static let titleFontSize: CGFloat = 13
+    static let artistFontSize: CGFloat = 11
+    /// 歌名与歌手间距：必须为 0，禁止 Spacer 拉开。
+    static let titleArtistSpacing: CGFloat = 0
+    /// 紧贴歌名+歌手块的约高（用于底对齐后把封面高出的部分上探，歌名仍靠近刘海）。
+    static let titleArtistBlockHeight: CGFloat = 30
     static let metaSpacing: CGFloat = 10
-    static let stackSpacing: CGFloat = 10
-    static let progressTrackHeight: CGFloat = 4
-    static let progressThumb: CGFloat = 10
+    /// 封面与刘海占位之间的空隙（贴刘海，勿再往中心挤进刘海）。
+    static let notchSideGap: CGFloat = 8
+    /// 歌名顶相对刘海下沿的小缝（略大于 0；禁贴死、也禁大块空）。
+    static let notchTitleTopGap: CGFloat = 3
+    /// 顶栏与进度行间距（收紧，禁叠外圈 padding 冒充底距）。
+    static let stackSpacing: CGFloat = 6
+    /// 进度行与运输键间距（PRODUCT §5.2.1：收紧为 0）。
+    static let progressToTransportSpacing: CGFloat = 0
+    /// 进度条轨高。
+    static let progressTrackHeight: CGFloat = 10
+    /// 进度条命中高度（须 ≥ track）。
+    static let progressHitHeight: CGFloat = 14
+    /// 进度轨底（无彩色）。
+    static let progressTrackFillOpacity: CGFloat = 0.18
+    /// 进度已走段（无彩色，灰白）。
+    static let progressValueFillOpacity: CGFloat = 0.55
+    /// 时间与进度条间距。
+    static let progressTimeSpacing: CGFloat = 8
     /// 中间播放/暂停外框（明显大于切歌/角钮，图标跟 canvas 画）。
-    static let transportDiameter: CGFloat = 58
+    static let transportDiameter: CGFloat = 64
     /// 切歌钮外框。
-    static let skipDiameter: CGFloat = 42
-    /// 左列表 / 右路由角钮外框。
+    static let skipDiameter: CGFloat = 50
+    /// 左列表 / 右路由角钮外框（路由图标尺寸不动）。
     static let cornerControlDiameter: CGFloat = 42
     static let cornerControlCornerRadius: CGFloat = 12
     /// 中间播放钮 pointSize 令牌（自绘 play/pause 主要跟 diameter）。
-    static let transportIconPointSize: CGFloat = 28
-    static let skipIconPointSize: CGFloat = 17
+    static let transportIconPointSize: CGFloat = 32
+    static let skipIconPointSize: CGFloat = 21
     static let cornerIconPointSize: CGFloat = 17
     /// 切歌 / 列表 / 路由图标灰阶。
     static let secondaryControlAlpha: CGFloat = 0.55
     /// 切歌与中间播放钮间距（收紧，避免中间放大后显得空）。
     static let transportClusterSpacing: CGFloat = 8
+    /// 运输键按下缩放（正方形 canvas，可安全 scale）。
+    static let transportPressScale: CGFloat = 0.84
+    static let transportPressAlpha: CGFloat = 0.72
+    /// 按下缩进 / 抬起回弹时长。
+    static let transportPressInDuration: TimeInterval = 0.06
+    static let transportPressOutDuration: TimeInterval = 0.26
+    /// 抬起时短暂过冲（再回 1.0）。
+    static let transportPressOvershootScale: CGFloat = 1.08
+    static let transportPressOvershootDuration: TimeInterval = 0.14
+    /// 播放 ↔ 暂停图标交叉淡入时长。
+    static let transportIconMorphDuration: TimeInterval = 0.30
+    /// 切换图标时轻微缩放到此再弹回。
+    static let transportIconMorphScale: CGFloat = 0.86
     /// 设备/列表同时可见行数上限；超出无滚动条滚动。
     static let sheetMaxVisibleRows: Int = 3
     static let sheetRowHeight: CGFloat = 36
@@ -68,20 +102,22 @@ enum MediaExpandedMetrics {
     }
     /// 内嵌区不再铺 chrome 灰底（历史误用会显成白线下灰带）。
     static let sheetChromeOpacity: CGFloat = 0
-    /// 列表行在整岛 Liquid Glass 上的半透底（勿再铺实心灰底）。
+    /// 列表行在整岛黑磨砂上的半透底（勿再铺实心灰底）；液态玻璃行改用 tint，本值作回退/对照。
     static let sheetRowFillOpacity: CGFloat = 0.08
     static let routeButtonFillOpacity: CGFloat = 0.18
-    /// 下半用 regular 玻璃（比 clear 少透一点，仍有玻璃感）。
-    static let expandedGlassUsesClearVariant: Bool = false
-    /// 顶段刘海级实心黑（相对面板高）；透明区不要太大。
-    static let expandedGlassTopSolidRatio: CGFloat = 0.28
-    /// 实心黑下方长羽化：占大半高度，过渡更平、纯玻璃区更小。
-    static let expandedGlassTopFeatherRatio: CGFloat = 0.50
-    /// 羽化带内均匀缓出（步进小，避免中间断层或陡降）。
-    static let expandedGlassTopFeatherStopOpacities: [CGFloat] = [
-        1.0, 0.96, 0.90, 0.82, 0.72, 0.60, 0.46, 0.32, 0.20, 0.10, 0.04, 0
-    ]
-    static let expandedGlassTopFeatherStopLocations: [CGFloat] = [
-        0, 0.08, 0.16, 0.24, 0.33, 0.42, 0.52, 0.62, 0.72, 0.82, 0.91, 1.0
-    ]
+
+    // MARK: - 黑磨砂（对照 Droppy：SwiftUI `.glassEffect`）
+
+    /// 岛底用 SwiftUI `.glassEffect`（整岛一块；控件不要进 GlassEffectContainer，会粘成一团）。
+    static let expandedFrostedUsesSwiftUIGlassEffect: Bool = true
+    /// 禁止 interactive：系统默认 interactive 会在点按/失焦时改玻璃观感（灰↔黑）。
+    static let expandedFrostedGlassInteractive: Bool = false
+    /// 黑 tint：够深但仍透出磨砂；勿再叠厚纱，否则玻璃直接没了。
+    static let expandedFrostedTintAlpha: CGFloat = 0.52
+    /// 上层渐变顶压暗（轻，留给玻璃透视）。
+    static let expandedFrostedGradientTopAlpha: CGFloat = 0.18
+    /// 上层纱底全透。
+    static let expandedFrostedGradientBottomAlpha: CGFloat = 0
+    /// 额外黑纱：默认关。变色靠 `interactive(false)` + 媒体展开 makeKey，不靠纱盖差。
+    static let expandedFrostedIdleVeilAlpha: CGFloat = 0
 }

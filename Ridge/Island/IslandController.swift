@@ -854,6 +854,8 @@ final class IslandController: NSObject {
                     "externalTool": isExternalPointerToolActive
                 ])
             }
+            // 媒体玻璃：非 key 会发灰；展开后立刻 makeKey（不 activate），避免要点一下才变黑。
+            stabilizeMediaGlassKeyIfNeeded(reason: "expandAlready:\(reason)")
             return
         }
         AppLog.warn("Island", "展开灵动岛", [
@@ -896,6 +898,8 @@ final class IslandController: NSObject {
                 "externalTool": isExternalPointerToolActive
             ])
         }
+        // 媒体玻璃：非 key 会发灰；展开后立刻 makeKey（不 activate），避免要点一下才变黑。
+        stabilizeMediaGlassKeyIfNeeded(reason: "expand:\(reason)")
         startScrollPagingMonitors()
     }
 
@@ -1028,7 +1032,8 @@ final class IslandController: NSObject {
         let rows = max(0, min(visibleRows, MediaExpandedMetrics.sheetMaxVisibleRows))
         let target = MediaExpandedContentSize.panelSizeWithSheet(
             isCapsule: isCapsule,
-            visibleRows: max(rows, 1)
+            visibleRows: max(rows, 1),
+            notchHeight: viewModel.notchHeight
         )
         let previous = viewModel.panelSize
         guard abs(previous.height - target.height) > 0.5
@@ -1062,7 +1067,10 @@ final class IslandController: NSObject {
         guard page == MediaNowPlayingWidget.manifest.id || page == LiveIslandGate.mediaID else { return }
         guard viewModel.isExpanded else { return }
         let isCapsule = viewModel.usesCapsulePresentation
-        let floor = MediaExpandedContentSize.panelSize(isCapsule: isCapsule)
+        let floor = MediaExpandedContentSize.panelSize(
+            isCapsule: isCapsule,
+            notchHeight: viewModel.notchHeight
+        )
         let previous = viewModel.panelSize
         guard previous.height + 0.5 > floor.height else {
             viewModel.allowPanelShrink(for: 0.6, reason: reason)
@@ -1094,9 +1102,14 @@ final class IslandController: NSObject {
         guard WidgetRuntime.shared.activeID == MediaNowPlayingWidget.manifest.id else { return }
         guard viewModel.isExpanded || reason.hasPrefix("expand:") else { return }
         let isCapsule = viewModel.usesCapsulePresentation
-        let floor = MediaExpandedContentSize.panelSize(isCapsule: isCapsule)
+        let notchH = viewModel.notchHeight
+        let floor = MediaExpandedContentSize.panelSize(isCapsule: isCapsule, notchHeight: notchH)
         let current = viewModel.panelSize
-        let next = MediaExpandedContentSize.resolvedExpandPanelSize(current: current, isCapsule: isCapsule)
+        let next = MediaExpandedContentSize.resolvedExpandPanelSize(
+            current: current,
+            isCapsule: isCapsule,
+            notchHeight: notchH
+        )
         let strippedOtherPage =
             next.width + 0.5 < current.width || next.height + 0.5 < current.height
         if strippedOtherPage {
@@ -1487,11 +1500,22 @@ final class IslandController: NSObject {
         if reason != "settingsPreviewEnd", !anyOverlayExpanded {
             WidgetRuntime.shared.restoreRememberedBrowseAfterCollapse(reason: reason)
         }
-        if window.isKeyWindow, !anyOverlayExpanded {
-            window.resignKey()
-            AppLog.debug("Island", "收起后 resignKey", ["key": Self.describeKeyWindow()])
+        // 先让玻璃切回实心黑，再 resign / 开穿透，避免收起动画里灰一下。
+        if !anyOverlayExpanded {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                guard !self.anyOverlayExpanded else { return }
+                if self.window.isKeyWindow {
+                    self.window.resignKey()
+                    AppLog.debug("Island", "收起后 resignKey", ["key": Self.describeKeyWindow()])
+                }
+                self.demoteIslandInteractionIfNeeded(reason: "collapse:\(reason)")
+                // 收起后恢复整窗穿透（展开期为稳玻璃曾强制保持收事件）。
+                self.setClickThrough(true, reason: "collapseDone:\(reason)")
+            }
+        } else {
+            demoteIslandInteractionIfNeeded(reason: "collapse:\(reason)")
         }
-        demoteIslandInteractionIfNeeded(reason: "collapse:\(reason)")
         // 收起后立刻结算胶囊空闲可视，禁止留下空黑条。
         refreshCapsuleIdleVisual(reason: "collapse:\(reason)")
     }
@@ -2261,10 +2285,17 @@ final class IslandController: NSObject {
     /// 多屏：关穿透时仅焦点屏接收事件，其它屏保持穿透。
     private func setClickThrough(_ enabled: Bool, reason: String) {
         let focusID = pointerFocusDisplayID ?? overlays.first?.displayID
+        // 媒体玻璃展开：禁止开穿透。`ignoresMouseEvents=true` 时系统 Liquid Glass
+        // 会按「窗上无指针」发灰（移入黑、移出灰）；可点区外仍靠 hitTest→nil 漏点。
+        let holdMediaGlass = shouldHoldKeyForMediaGlass
+        let wantIgnore = enabled && !holdMediaGlass
+        if enabled, holdMediaGlass {
+            stabilizeMediaGlassKeyIfNeeded(reason: "clickThroughHold:\(reason)")
+        }
         var changed = false
         for overlay in overlays {
             let ignore: Bool
-            if enabled {
+            if wantIgnore {
                 ignore = true
             } else {
                 ignore = overlay.displayID != focusID
@@ -2275,24 +2306,33 @@ final class IslandController: NSObject {
             }
         }
         guard changed else { return }
+        if enabled, holdMediaGlass {
+            AppLog.warn("Overlay", "媒体玻璃展开中保持收事件（防玻璃发灰）", [
+                "reason": reason,
+                "key": window.isKeyWindow
+            ])
+        }
         // 关穿透：只收鼠标，禁止 activate（会议 tip 贴顶时指针常扫过，一悬停就抢前台）。
         // 开穿透：立刻 resignKey + 降 accessory，否则常驻展开会把键盘粘在 Ridge 上。
-        if enabled, IslandFocusPolicy.shouldResignKeyWhenEnablingClickThrough {
+        if wantIgnore, IslandFocusPolicy.shouldResignKeyWhenEnablingClickThrough {
             releaseIslandKeyboardFocusIfNeeded(reason: "clickThroughOn:\(reason)")
-        } else if !enabled, IslandFocusPolicy.shouldActivateAppWhenDisablingClickThrough {
+        } else if !wantIgnore, IslandFocusPolicy.shouldActivateAppWhenDisablingClickThrough {
             ensureIslandInteractionReady(reason: "clickThroughOff:\(reason)")
-        } else if !enabled {
+        } else if !wantIgnore {
             AppLog.debug("Overlay", "关闭穿透但不抢前台", [
                 "reason": reason,
                 "expanded": viewModel.isExpanded,
                 "focus": focusID.map { Int($0) } ?? -1,
                 "appActive": NSApp.isActive
             ])
+            // 悬停关上穿透时也稳一下媒体玻璃 key（不必等用户点）。
+            stabilizeMediaGlassKeyIfNeeded(reason: "clickThroughOff:\(reason)")
         }
-        AppLog.debug("Overlay", enabled ? "开启点击穿透" : "关闭点击穿透", [
+        AppLog.debug("Overlay", wantIgnore ? "开启点击穿透" : "关闭点击穿透", [
             "reason": reason,
             "overlays": overlays.count,
-            "focus": focusID.map { Int($0) } ?? -1
+            "focus": focusID.map { Int($0) } ?? -1,
+            "mediaGlassHold": holdMediaGlass
         ])
     }
 
@@ -2315,10 +2355,42 @@ final class IslandController: NSObject {
         IslandInteractionFocus.prepare(window: window, reason: "islandReady:\(reason)")
     }
 
+    /// 媒体展开且仍画玻璃时，须保持 key：指针移出一 resignKey，系统玻璃立刻发灰。
+    private var shouldHoldKeyForMediaGlass: Bool {
+        let id = WidgetRuntime.shared.activeID
+        let isMedia = id == MediaNowPlayingWidget.manifest.id || id == LiveIslandGate.mediaID
+        return isMedia && overlays.contains(where: \.isExpanded)
+    }
+
+    /// 媒体展开玻璃：系统 Liquid Glass 在非 key 窗会发灰。
+    /// 只 `makeKey`、不 `activate`；展开期间穿透也不 resign，收起后再交还。
+    private func stabilizeMediaGlassKeyIfNeeded(reason: String) {
+        guard shouldHoldKeyForMediaGlass else { return }
+        if isSettingsSessionActive { return }
+        if isExternalPointerToolActive { return }
+        if MenuBarController.shared?.isPointerOverPresentedSettings() == true { return }
+        for overlay in overlays where overlay.isExpanded {
+            IslandInteractionFocus.makeKeyOnly(
+                window: overlay.window,
+                reason: "mediaGlass:\(reason)"
+            )
+        }
+    }
+
     /// 指针离开可点区 / 收起：交还 key，避免其它 App 点不进输入框。
     private func releaseIslandKeyboardFocusIfNeeded(reason: String) {
         if isSettingsSessionActive { return }
         if MenuBarController.shared?.settingsWindow != nil { return }
+        // 媒体玻璃仍在屏：禁止因穿透 resignKey（移出变灰、移入变黑）。
+        if shouldHoldKeyForMediaGlass {
+            AppLog.warn("Overlay", "媒体玻璃展开中跳过 resignKey", [
+                "reason": reason,
+                "key": window.isKeyWindow
+            ])
+            // 再钉一次 key，避免别处已卸焦后穿透路径把它晾成灰。
+            stabilizeMediaGlassKeyIfNeeded(reason: "holdThroughResign:\(reason)")
+            return
+        }
         if IslandInteractionFocus.isEditing(in: window) {
             _ = window.makeFirstResponder(nil)
             AppLog.warn("Overlay", "穿透前结束岛内编辑", ["reason": reason])

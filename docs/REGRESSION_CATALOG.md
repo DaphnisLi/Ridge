@@ -37,7 +37,7 @@
 | `island-notice-behavior` | 免打扰 / 自动收 / 收岛策略漏测 | 2 | 点免打扰 tip 仍挂；改阈值 mute 不失效；悬停空岛 | `shouldDismissNow` 时钟注入 + Center FIFO + 专注待命；`test_islandNoticeBehavior_*` |
 | `ui-style-drift` | 修行为时顺手改样式 | ≥3 | 间距/字号/圆角/写死宽被「微调」；律动-时长距、胶囊宽、圆钮视觉径反复漂 | 令牌进 `*Metrics`/`UIStyleLock`；`test_uiStyleLock_*` 钉死数值 |
 | `capsule-idle-empty-black` | 无刘海空闲仍露出空黑胶囊 / 外接悬停不显 | ≥9 | 外接空黑；跨屏漏收；它屏压坏媒体；**勾选 Combine sink 落后一拍乱套** | `LockedInvariants.MultiDisplay` / `Capsule`；**硬拦截** `LOCKED_AUTH.stamp` + guard 脚本；Policy 只转发；`test_lockedInvariants_*` / `test_multiDisplay_*` |
-| `media-capsule-expanded-clipped` | 媒体展开裁切底栏 / 角钮缺失 | 4 | 底栏裁切；收起列表空白不缩；未点开底空黑过大；开路由 slide 顶晃 | 禁无 chrome report；开/收 `expand/collapseMediaExpandedSheetPanel`；淡入+渐隐；内容高 146/154；`test_uiStyleLock_mediaExpandedPanel` |
+| `media-capsule-expanded-clipped` | 媒体展开裁切底栏 / 角钮缺失 | 5 | 底栏裁切；底空黑；开路由晃；顶距/虚高下限 | 禁无 chrome report；顶上探公式；`bottomInset` 2；进度↔钮 0；`idealContentHeight`；禁动 Locked `contentBottom`；`test_uiStyleLock_mediaExpandedPanel` |
 | `launch-quiet-tip-flood` | 冷启动刷环境 tip / 晚到接入 tip | 2 | 启动或十余秒内外设接入连弹 | 12s present 静默 + 30s 接入宽限并入已知；`test_islandNoticeBehavior_launchQuiet*` |
 
 ---
@@ -607,11 +607,11 @@
 ### media-capsule-expanded-clipped — 媒体展开裁切底栏 / 角钮缺失 / 开路由晃动
 
 - **recurring:** true  
-- **occurrences:** 4（2026-12-01：① 裁切底栏；② report 无 chrome 高压矮；③ 收起列表后空白区不收回 / 未点开底空黑；④ 点右侧路由 slide+面板抢帧底栏晃）  
-- **症状:** 底栏裁切/角钮缺失；点开列表后再点收起，增高区域不缩回；未点开时底边距像被撑大；点路由/列表岛身晃一下  
-- **根因倾向:** ①② 面板 floor / 无 chrome Preference；③ 展开态拒大缩高，收起 sheet 未 `forcePanelSize` 回下限；④ `.move(edge: .bottom)` + Preference 晚抬高与按压白底闪叠加  
-- **防护:** 禁内容卡 report；Preference 下限；开 `expandMediaExpandedSheetPanel` 预抬、收 `collapseMediaExpandedSheetPanel`；淡入+纵向渐隐；内容高 146/154；`test_uiStyleLock_mediaExpandedPanel`  
-- **相关代码:** `MediaExpandedContentSize`、`MediaIslandCardView`、`IslandController.expand/collapseMediaExpandedSheetPanel`  
+- **occurrences:** 5（2026-12-01：① 裁切底栏；② report 无 chrome 高压矮；③ 收起列表后空白区不收回 / 未点开底空黑；④ 点右侧路由 slide+面板抢帧底栏晃；2026-12-02：⑤ 歌名顶距退回 notchHeight+6 + 虚高内容下限再造底空黑）  
+- **症状:** 底栏裁切/角钮缺失；点开列表后再点收起，增高区域不缩回；未点开时底边距像被撑大；点路由/列表岛身晃一下；歌名离刘海一大截  
+- **根因倾向:** ①② 面板 floor / 无 chrome Preference；③ 展开态拒大缩高，收起 sheet 未 `forcePanelSize` 回下限；④ `.move(edge: .bottom)` + Preference 晚抬高与按压白底闪叠加；⑤ `contentTopInset` 未走 `topInset`；内容下限写成偏高字面量  
+- **防护:** 禁内容卡 report；Preference 下限；开 `expandMediaExpandedSheetPanel` 预抬、收 `collapseMediaExpandedSheetPanel`；淡入+纵向渐隐；`usesTightTopInset`；`minContentHeight` 转发 `idealContentHeight`（钉 136）；`bottomInset` 2；进度↔钮 0；禁动 `IslandChrome.contentBottom`；`test_uiStyleLock_mediaExpandedPanel`  
+- **相关代码:** `MediaExpandedContentSize`、`MediaIslandCardView`、`IslandContentView.contentTopInset`、`IslandController.expand/collapseMediaExpandedSheetPanel`  
 - **自动化:** `test_uiStyleLock_mediaExpandedPanel`
 
 ### launch-quiet-tip-flood — 冷启动刷一串环境 tip
@@ -632,6 +632,23 @@
 |---|---|
 | 2026-12-02 | 媒体路由/列表改 AlwaysVisibleScrollView；滚轮监视不限控制台页 |
 | 2026-12-01 | 媒体设备列表按台数收高（最多 3、无滚动条）；禁固定 sheet 空白 |
+| 2026-12-02 | 媒体顶距禁退回 notchHeight+6；内容下限改 idealContentHeight；钉 usesTightTopInset |
+| 2026-12-02 | 媒体展开底空：收 minContentHeight/间距，禁动 IslandChrome.contentBottom |
+| 2026-12-02 | 媒体律动：7 柱包络+音量幅度；暂停齐平；封面占比 Top3 色 |
+| 2026-12-02 | 媒体玻璃：展开期禁整窗穿透+禁 resignKey（移出变灰）；收起后恢复 |
+| 2026-12-02 | 媒体玻璃：展开期禁穿透 resignKey（移出变灰）；interactive(false)+makeKey |
+| 2026-12-02 | 媒体玻璃：interactive(false)+展开 makeKey；去掉厚纱（盖死透视） |
+| 2026-12-02 | 媒体加深 tint/idleVeil；拆掉底栏 GlassEffectContainer（钮粘合）；压非 key 发灰 |
+| 2026-12-02 | 媒体内容 `GlassEffectContainer` + glass 钮/行（掘金 Liquid Glass 写法） |
+| 2026-12-02 | 媒体观感对齐 Droppy：改 `SwiftUI.glassEffect`（二进制同链 API） |
+| 2026-12-02 | 媒体观感对齐 Droppy：改 `NSGlassEffectView`（hudWindow 再亮也差一截） |
+| 2026-12-02 | 媒体磨砂禁外层 clipShape（会拍扁 behindWindow）；须画在岛底而非 Hosting 下兄弟层 |
+| 2026-12-02 | 媒体磨砂须画在 SwiftUI 岛底；Hosting 下兄弟层会被挡住看起来仍实心黑 |
+| 2026-12-02 | 媒体磨砂改 Droppy 公开路径：`NSGlassEffectView` + tint + 渐变（弃错用的 hudWindow） |
+| 2026-12-02 | 媒体 HUD：禁 CAShapeLayer mask（拍透明）；窗层 Hosting 下 + cornerRadius；独立渐变层 |
+| 2026-12-02 | 媒体展开改 NSVisualEffectView hud 黑磨砂（behindWindow）；弃 `.glassEffect` |
+| 2026-12-02 | 媒体玻璃展开直判（禁只靠 Preference）；regular 黑 tint；封面贴刘海、律动右翼居中 |
+| 2026-12-02 | 媒体展开玻璃去掉实心罩/veil，恢复系统 `.glassEffect` 透视 |
 | 2026-12-01 | 音乐展开态整岛 Liquid Glass（替换黑底；列表不再局部切带） |
 | 2026-12-01 | 最低 macOS 26；媒体列表 Liquid Glass（`.glassEffect`）+ 黑底软切空 |
 | 2026-12-01 | 媒体列表磨砂：切 OpaqueFill + NSVisualEffect；`test_uiStyleLock_mediaExpandedPanel` |
