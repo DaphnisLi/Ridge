@@ -52,6 +52,7 @@ struct MediaCompactStandbyView: View {
             )
             .id(artworkAccentToken)
             .transaction { $0.animation = nil }
+            .padding(.trailing, MediaCompactStandbyMetrics.equalizerTrailingInset)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityCaption)
@@ -77,6 +78,7 @@ struct MediaCompactStandbyView: View {
             )
             .id(artworkAccentToken)
             .transaction { $0.animation = nil }
+            .padding(.trailing, MediaCompactStandbyMetrics.equalizerTrailingInset)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .onAppear {

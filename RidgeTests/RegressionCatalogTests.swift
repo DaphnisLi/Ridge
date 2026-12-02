@@ -1046,6 +1046,7 @@ final class RegressionCatalogTests: XCTestCase {
     func test_uiStyleLock_mediaCompactStandby() {
         XCTAssertEqual(MediaCompactStandbyMetrics.artworkSide, 22)
         XCTAssertEqual(MediaCompactStandbyMetrics.leftClusterSpacing, 8)
+        XCTAssertEqual(MediaCompactStandbyMetrics.equalizerTrailingInset, 10)
         XCTAssertEqual(MediaCompactStandbyMetrics.equalizerElapsedSpacing, 12)
         XCTAssertEqual(MediaCompactStandbyMetrics.titleFontSize, 12)
         XCTAssertEqual(MediaCompactStandbyMetrics.elapsedFontSize, 13)

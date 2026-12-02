@@ -8,6 +8,8 @@ enum MediaCompactStandbyMetrics {
     static let artworkSide: CGFloat = 22
     /// 历史：封面 ↔ 歌名（收起已不展示歌名，数值仍锁）。
     static let leftClusterSpacing: CGFloat = 8
+    /// 半岛收起：律动相对右缘内缩，靠左一点（PRODUCT §5.2）。
+    static let equalizerTrailingInset: CGFloat = 10
     /// 历史：律动 ↔ 时长（收起已不展示时长，数值仍锁）。
     static let equalizerElapsedSpacing: CGFloat = 12
     /// 历史：满岛歌名 / 时长字号（收起已不展示，数值仍锁）。
