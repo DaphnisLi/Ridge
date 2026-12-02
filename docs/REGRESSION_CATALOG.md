@@ -37,7 +37,7 @@
 | `island-notice-behavior` | 免打扰 / 自动收 / 收岛策略漏测 | 2 | 点免打扰 tip 仍挂；改阈值 mute 不失效；悬停空岛 | `shouldDismissNow` 时钟注入 + Center FIFO + 专注待命；`test_islandNoticeBehavior_*` |
 | `ui-style-drift` | 修行为时顺手改样式 | ≥3 | 间距/字号/圆角/写死宽被「微调」；律动-时长距、胶囊宽、圆钮视觉径反复漂 | 令牌进 `*Metrics`/`UIStyleLock`；`test_uiStyleLock_*` 钉死数值 |
 | `capsule-idle-empty-black` | 无刘海空闲仍露出空黑胶囊 / 外接悬停不显 | ≥9 | 外接空黑；跨屏漏收；它屏压坏媒体；**勾选 Combine sink 落后一拍乱套** | `LockedInvariants.MultiDisplay` / `Capsule`；**硬拦截** `LOCKED_AUTH.stamp` + guard 脚本；Policy 只转发；`test_lockedInvariants_*` / `test_multiDisplay_*` |
-| `media-capsule-expanded-clipped` | 媒体展开裁切底栏 / 角钮缺失 | 3 | 底栏裁切；收起列表空白不缩；未点开底空黑过大 | 禁无 chrome report；收起 `collapseMediaExpandedSheetPanel`；内容高 136/144；`test_uiStyleLock_mediaExpandedPanel` |
+| `media-capsule-expanded-clipped` | 媒体展开裁切底栏 / 角钮缺失 | 4 | 底栏裁切；收起列表空白不缩；未点开底空黑过大；开路由 slide 顶晃 | 禁无 chrome report；开/收 `expand/collapseMediaExpandedSheetPanel`；淡入+渐隐；内容高 146/154；`test_uiStyleLock_mediaExpandedPanel` |
 | `launch-quiet-tip-flood` | 冷启动刷环境 tip / 晚到接入 tip | 2 | 启动或十余秒内外设接入连弹 | 12s present 静默 + 30s 接入宽限并入已知；`test_islandNoticeBehavior_launchQuiet*` |
 
 ---
@@ -604,14 +604,14 @@
 - **相关代码:** `DownloadCompactStandbyView` / `DownloadCompleteSession` / `IslandController.ensureDownloadCompactClickable` / `IslandExpandedPanelPolicy.shouldBlockFocusCompletedSticky`
 - **自动化:** 不强制；`test_downloadComplete_resolveFinalAfterTempRename` / `test_downloadComplete_openSuppressesHoverExpand`
 
-### media-capsule-expanded-clipped — 媒体展开裁切底栏 / 角钮缺失
+### media-capsule-expanded-clipped — 媒体展开裁切底栏 / 角钮缺失 / 开路由晃动
 
 - **recurring:** true  
-- **occurrences:** 3（2026-12-01：① 裁切底栏；② report 无 chrome 高压矮；③ 收起列表后空白区不收回；未点开时底边空黑过大——内容高下限虚高）  
-- **症状:** 底栏裁切/角钮缺失；点开列表后再点收起，增高区域不缩回；未点开时底边距像被撑大  
-- **根因倾向:** ①② 面板 floor / 无 chrome Preference；③ 展开态拒大缩高，收起 sheet 未 `forcePanelSize` 回下限；内容高下限（152/168）高于真布局，顶对齐留下底空黑  
-- **防护:** 禁内容卡 report；Preference 下限；`collapseMediaExpandedSheetPanel` 收起强制回 floor；内容高贴真布局（136/144）；`test_uiStyleLock_mediaExpandedPanel`  
-- **相关代码:** `MediaExpandedContentSize`、`MediaIslandCardView`、`IslandController.collapseMediaExpandedSheetPanel`  
+- **occurrences:** 4（2026-12-01：① 裁切底栏；② report 无 chrome 高压矮；③ 收起列表后空白区不收回 / 未点开底空黑；④ 点右侧路由 slide+面板抢帧底栏晃）  
+- **症状:** 底栏裁切/角钮缺失；点开列表后再点收起，增高区域不缩回；未点开时底边距像被撑大；点路由/列表岛身晃一下  
+- **根因倾向:** ①② 面板 floor / 无 chrome Preference；③ 展开态拒大缩高，收起 sheet 未 `forcePanelSize` 回下限；④ `.move(edge: .bottom)` + Preference 晚抬高与按压白底闪叠加  
+- **防护:** 禁内容卡 report；Preference 下限；开 `expandMediaExpandedSheetPanel` 预抬、收 `collapseMediaExpandedSheetPanel`；淡入+纵向渐隐；内容高 146/154；`test_uiStyleLock_mediaExpandedPanel`  
+- **相关代码:** `MediaExpandedContentSize`、`MediaIslandCardView`、`IslandController.expand/collapseMediaExpandedSheetPanel`  
 - **自动化:** `test_uiStyleLock_mediaExpandedPanel`
 
 ### launch-quiet-tip-flood — 冷启动刷一串环境 tip
@@ -630,6 +630,12 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-02 | 媒体路由/列表改 AlwaysVisibleScrollView；滚轮监视不限控制台页 |
+| 2026-12-01 | 媒体设备列表按台数收高（最多 3、无滚动条）；禁固定 sheet 空白 |
+| 2026-12-01 | 音乐展开态整岛 Liquid Glass（替换黑底；列表不再局部切带） |
+| 2026-12-01 | 最低 macOS 26；媒体列表 Liquid Glass（`.glassEffect`）+ 黑底软切空 |
+| 2026-12-01 | 媒体列表磨砂：切 OpaqueFill + NSVisualEffect；`test_uiStyleLock_mediaExpandedPanel` |
+| 2026-12-01 | 媒体底栏 42；路由预抬+淡入防晃；sheet 纵向渐隐；`test_uiStyleLock_mediaExpandedPanel` |
 | 2026-12-01 | 封面主色提亮：preferredLum 0.62、brightnessFloor 0.78；`test_mediaArtworkAccent_*` |
 | 2026-12-01 | 封面主色偏鲜：avg 混 0.12、软端混白 0.12、sat 权重 2.4；`test_mediaArtworkAccent_*` |
 | 2026-12-01 | 封面主色 64 采样 + 中心加权；`test_mediaArtworkAccent_*` |

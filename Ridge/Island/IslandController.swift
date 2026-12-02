@@ -1015,6 +1015,47 @@ final class IslandController: NSObject {
         ])
     }
 
+    /// 打开媒体列表/设备内嵌区：先抬到含 sheet 的高度，再淡入内容，避免底栏与岛壳抢帧晃动。
+    /// `visibleRows`：设备列表按实际台数（上限 3）；队列等可按上限。
+    func expandMediaExpandedSheetPanel(
+        reason: String,
+        visibleRows: Int = MediaExpandedMetrics.sheetMaxVisibleRows
+    ) {
+        let page = WidgetRuntime.shared.activeID
+        guard page == MediaNowPlayingWidget.manifest.id || page == LiveIslandGate.mediaID else { return }
+        guard viewModel.isExpanded else { return }
+        let isCapsule = viewModel.usesCapsulePresentation
+        let rows = max(0, min(visibleRows, MediaExpandedMetrics.sheetMaxVisibleRows))
+        let target = MediaExpandedContentSize.panelSizeWithSheet(
+            isCapsule: isCapsule,
+            visibleRows: max(rows, 1)
+        )
+        let previous = viewModel.panelSize
+        guard abs(previous.height - target.height) > 0.5
+            || abs(previous.width - target.width) > 0.5
+        else {
+            AppLog.debug("Island", "媒体内嵌面板已在目标高，跳过预抬", [
+                "reason": reason,
+                "h": Int(previous.height),
+                "rows": rows
+            ])
+            return
+        }
+        withAnimation(.easeOut(duration: 0.22)) {
+            viewModel.forcePanelSize(target, reason: reason)
+        }
+        updateInteractiveFrame(expanded: true)
+        AppLog.info("Island", "媒体内嵌面板已预抬高度", [
+            "reason": reason,
+            "fromW": Int(previous.width),
+            "fromH": Int(previous.height),
+            "toW": Int(target.width),
+            "toH": Int(target.height),
+            "rows": rows,
+            "capsule": isCapsule
+        ])
+    }
+
     /// 收起媒体列表/设备内嵌区：强制缩回媒体下限（展开态默认拒大缩高，否则空白区留下）。
     func collapseMediaExpandedSheetPanel(reason: String) {
         let page = WidgetRuntime.shared.activeID

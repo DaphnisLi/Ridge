@@ -3,14 +3,26 @@ import SwiftUI
 
 /// 媒体展开面板下限：展开瞬间先写入，避免可点区仍停在小岛高度导致底栏按钮点空。
 enum MediaExpandedContentSize {
-    static let contentWidth: CGFloat = 320
+    /// 展开内容宽（不含壳层 inset）；略收窄，避免展开态过宽。
+    static let contentWidth: CGFloat = 280
     /// 有刘海展开：翼行 + 歌名作者 + 进度 + 底栏角钮（不含壳层顶/底距）。
     /// 须贴近真实内容高：偏高会在顶对齐后面板底下留空黑，像「底边距被改大」。
-    static let minContentHeight: CGFloat = 140
+    static let minContentHeight: CGFloat = 146
     /// 胶囊态展开：大封面旁文案 + 进度 + 底栏角钮（不含壳层对称 inset）。
-    static let capsuleMinContentHeight: CGFloat = 148
+    static let capsuleMinContentHeight: CGFloat = 154
     /// 有刘海展开：相对顶边的可见空隙（略离开刘海；勿回 0 贴顶，也勿用整段 `expandedTopInset`）。
     static let topInset: CGFloat = 4
+
+    /// 点开列表/设备时相对无 sheet 面板多出来的高度（按可见行数；默认按上限 3 行）。
+    static func sheetPanelExtraHeight(visibleRows: Int = MediaExpandedMetrics.sheetMaxVisibleRows) -> CGFloat {
+        MediaExpandedMetrics.stackSpacing
+            + MediaExpandedMetrics.sheetContentHeight(visibleRows: visibleRows)
+    }
+
+    /// 兼容旧调用：按三行上限。
+    static var sheetPanelExtraHeight: CGFloat {
+        sheetPanelExtraHeight(visibleRows: MediaExpandedMetrics.sheetMaxVisibleRows)
+    }
 
     /// 面板下限须与真机壳层 inset 一致：胶囊用对称 `expandedContentInset`，刘海用 topInset + contentBottom。
     /// 若胶囊仍按刘海 4+7 算高度，底栏运输键/角钮会被圆弧裁掉。
@@ -26,6 +38,18 @@ enum MediaExpandedContentSize {
         return CGSize(
             width: contentWidth + IslandChrome.horizontalInsetTotal,
             height: topInset + contentH + IslandChrome.contentBottom
+        )
+    }
+
+    /// 内嵌列表/设备展开时的面板目标高：按可见行数抬高，避免设备少时底下留空。
+    static func panelSizeWithSheet(
+        isCapsule: Bool = false,
+        visibleRows: Int = MediaExpandedMetrics.sheetMaxVisibleRows
+    ) -> CGSize {
+        let base = panelSize(isCapsule: isCapsule)
+        return CGSize(
+            width: base.width,
+            height: base.height + sheetPanelExtraHeight(visibleRows: visibleRows)
         )
     }
 
@@ -171,6 +195,13 @@ struct MediaIslandCardView: View {
             }
         }
         .frame(width: MediaExpandedContentSize.contentWidth)
+        // 整卡在屏即整岛 Liquid Glass（仅音乐展开态；与列表是否打开无关）。
+        .background(
+            Color.clear.preference(
+                key: MediaIslandSheetGlassBandKey.self,
+                value: MediaExpandedMetrics.expandedPanelGlassActive
+            )
+        )
         // 禁止在此 reportIslandPanelSize：上报的是无 chrome 内容高，会在 allowPanelShrink
         // 窗口内把面板压矮，IslandBody 仍加 inset → 底栏/角钮被圆弧裁掉。
         .onAppear {
@@ -199,6 +230,14 @@ struct MediaIslandCardView: View {
                 AppLog.info("Media", "播放源不支持列表，已收起列表面板", [
                     "bundle": sourceBundleID ?? "nil"
                 ])
+            }
+        }
+        .onChange(of: soundSession.outputDevices.count) { _, _ in
+            syncDevicesSheetHeight(reason: "mediaDevicesCount")
+        }
+        .onAppear {
+            if MediaRouteDebugMock.enabled, expandedSheet == .devices {
+                syncDevicesSheetHeight(reason: "mediaRouteMockAppear")
             }
         }
     }
@@ -244,7 +283,8 @@ struct MediaIslandCardView: View {
 
             if expandedSheet != .none {
                 expandedSheetPanel
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    // 只用透明度：slide 会把底栏一起顶晃。
+                    .transition(.opacity)
             }
         }
     }
@@ -285,17 +325,31 @@ struct MediaIslandCardView: View {
 
             if expandedSheet != .none {
                 expandedSheetPanel
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.opacity)
             }
         }
     }
 
+    /// 路由列表数据：调试 mock 开着时用假设备（验收高度）。
+    private var routeDevices: [SoundOutputDevice] {
+        MediaRouteDebugMock.enabled ? MediaRouteDebugMock.devices : soundSession.outputDevices
+    }
+
+    /// 设备列表可见行数（空态按 1；上限 3）。
+    private var devicesSheetVisibleRows: Int {
+        let count = routeDevices.count
+        if count <= 0 { return 1 }
+        return min(count, MediaExpandedMetrics.sheetMaxVisibleRows)
+    }
+
     private var expandedSheetPanel: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // 细短分隔线；禁止全宽粗线 + 灰底（会像「白线下灰带」）。
             Rectangle()
                 .fill(Color.white.opacity(MediaExpandedMetrics.sheetHairlineOpacity))
-                .frame(height: 1)
-                .padding(.bottom, 10)
+                .frame(height: MediaExpandedMetrics.sheetHairlineHeight)
+                .padding(.horizontal, MediaExpandedMetrics.sheetHairlineHorizontalInset)
+                .padding(.bottom, MediaExpandedMetrics.sheetHairlineBottomPadding)
 
             switch expandedSheet {
             case .queue:
@@ -306,18 +360,12 @@ struct MediaIslandCardView: View {
                 EmptyView()
             }
         }
-        // 固定预留高度：避免「空态/加载 → 列表」二次撑高。
-        .frame(
-            maxWidth: .infinity,
-            minHeight: MediaExpandedMetrics.sheetMaxHeight,
-            alignment: .topLeading
-        )
+        // 高度跟内容走；设备少时禁止再 minHeight 撑出底下空白。
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(.horizontal, 2)
         .padding(.bottom, 2)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(MediaExpandedMetrics.sheetChromeOpacity))
-        )
+        // 玻璃由岛壳整岛 `.glassEffect` 绘制；此处禁止再叠一层。
+        .allowsHitTesting(true)
     }
 
     @ViewBuilder
@@ -333,7 +381,10 @@ struct MediaIslandCardView: View {
                 .foregroundStyle(Color.white.opacity(0.45))
                 .padding(.vertical, 8)
         } else {
-            ScrollView(.vertical, showsIndicators: false) {
+            let visible = min(queueItems.count, MediaExpandedMetrics.sheetMaxVisibleRows)
+            let listH = MediaExpandedMetrics.sheetListHeight(visibleRows: max(visible, 1))
+            // 浮层 NSPanel 上系统 ScrollView 经常滚不动；与控制台同用手动滚轮区。
+            AlwaysVisibleScrollView(viewportFill: nil, usesCompositingGroup: false) {
                 LazyVStack(alignment: .leading, spacing: MediaExpandedMetrics.sheetRowSpacing) {
                     ForEach(queueItems) { item in
                         Button {
@@ -369,23 +420,37 @@ struct MediaIslandCardView: View {
                     }
                 }
             }
-            .frame(maxHeight: MediaExpandedMetrics.sheetMaxHeight - 20)
+            .frame(height: listH)
         }
     }
 
     @ViewBuilder
     private var devicesSheetContent: some View {
-        let devices = soundSession.outputDevices
+        let devices = routeDevices
         if devices.isEmpty {
             Text(L10n.Media.routeEmpty)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.white.opacity(0.45))
-                .padding(.vertical, 8)
+                .frame(
+                    maxWidth: .infinity,
+                    minHeight: MediaExpandedMetrics.sheetEmptyContentHeight,
+                    alignment: .leading
+                )
         } else {
-            ScrollView(.vertical, showsIndicators: false) {
+            let listH = MediaExpandedMetrics.sheetListHeight(
+                visibleRows: min(devices.count, MediaExpandedMetrics.sheetMaxVisibleRows)
+            )
+            // 浮层上系统 ScrollView 滚不动；手动滚轮监视（无滚动条）。
+            AlwaysVisibleScrollView(viewportFill: nil, usesCompositingGroup: false) {
                 LazyVStack(alignment: .leading, spacing: MediaExpandedMetrics.sheetRowSpacing) {
                     ForEach(devices) { device in
                         Button {
+                            if MediaRouteDebugMock.enabled {
+                                AppLog.debug("Media", "路由 mock 中，跳过真实切换", [
+                                    "uid": device.uid
+                                ])
+                                return
+                            }
                             soundSession.selectOutput(uid: device.uid)
                             AppLog.info("Media", "切换输出设备", [
                                 "uid": device.uid,
@@ -398,8 +463,23 @@ struct MediaIslandCardView: View {
                     }
                 }
             }
-            .frame(maxHeight: MediaExpandedMetrics.sheetMaxHeight - 20)
+            .frame(height: listH)
         }
+    }
+
+    private func syncDevicesSheetHeight(reason: String) {
+        guard expandedSheet == .devices else { return }
+        let count = routeDevices.count
+        let rows = count <= 0 ? 1 : min(count, MediaExpandedMetrics.sheetMaxVisibleRows)
+        IslandController.shared?.expandMediaExpandedSheetPanel(
+            reason: "\(reason):\(count)",
+            visibleRows: rows
+        )
+        AppLog.debug("Media", "输出设备数变化，已同步内嵌高度", [
+            "count": count,
+            "rows": rows,
+            "mock": MediaRouteDebugMock.enabled
+        ])
     }
 
     private func deviceRouteRow(_ device: SoundOutputDevice) -> some View {
@@ -552,7 +632,7 @@ struct MediaIslandCardView: View {
 
     private func toggleExpandedSheet(_ sheet: ExpandedSheet) {
         if expandedSheet == sheet {
-            withAnimation(.easeOut(duration: 0.26)) {
+            withAnimation(.easeOut(duration: 0.22)) {
                 expandedSheet = .none
             }
             queueItems = []
@@ -561,20 +641,33 @@ struct MediaIslandCardView: View {
                 "sheet": "\(sheet)",
                 "capsule": usesCapsulePresentation
             ])
-            // 等底出动画收完再缩面板，避免高度与过渡抢帧跳动。
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
-                IslandController.shared?.collapseMediaExpandedSheetPanel(
-                    reason: "mediaSheetDismiss:\(sheet)"
-                )
-            }
+            // 先缩面板再等内容淡出结束，避免底栏随高度回弹晃一下。
+            IslandController.shared?.collapseMediaExpandedSheetPanel(
+                reason: "mediaSheetDismiss:\(sheet)"
+            )
             return
         }
-        withAnimation(.easeOut(duration: 0.28)) {
+        // 先抬到含 sheet 的面板高，再淡入内容；禁止 slide + Preference 抢帧。
+        // 设备：按当前台数（上限 3）抬高，避免底下空白。
+        let openRows: Int = {
+            switch sheet {
+            case .devices:
+                return devicesSheetVisibleRows
+            case .queue, .none:
+                return MediaExpandedMetrics.sheetMaxVisibleRows
+            }
+        }()
+        IslandController.shared?.expandMediaExpandedSheetPanel(
+            reason: "mediaSheetOpen:\(sheet)",
+            visibleRows: openRows
+        )
+        withAnimation(.easeOut(duration: 0.22)) {
             expandedSheet = sheet
         }
         AppLog.info("Media", "展开媒体内嵌面板", [
             "sheet": "\(sheet)",
             "bundle": sourceBundleID ?? "nil",
+            "rows": openRows,
             "capsule": usesCapsulePresentation
         ])
         if sheet == .queue {
@@ -585,7 +678,14 @@ struct MediaIslandCardView: View {
                 guard expandedSheet == .queue else { return }
                 queueItems = items
                 queueLoading = false
-                AppLog.debug("Media", "播放列表已载入", ["count": items.count])
+                let rows = items.isEmpty
+                    ? 1
+                    : min(items.count, MediaExpandedMetrics.sheetMaxVisibleRows)
+                IslandController.shared?.expandMediaExpandedSheetPanel(
+                    reason: "mediaQueueLoaded",
+                    visibleRows: rows
+                )
+                AppLog.debug("Media", "播放列表已载入", ["count": items.count, "rows": rows])
             }
         } else if sheet == .devices {
             soundSession.start()
@@ -841,6 +941,7 @@ private final class MediaTransportNSButton: NSButton {
     private let diameter: CGFloat
     private var baseBackground = NSColor.clear
     private var currentSymbol = ""
+    private var currentForegroundToken: Int = 0
     private var isPressing = false
 
     init(diameter: CGFloat) {
@@ -900,7 +1001,7 @@ private final class MediaTransportNSButton: NSButton {
         super.mouseExited(with: event)
     }
 
-    /// 点击回弹：略缩 + 半透明，松手弹回。
+    /// 点击回弹：仅透明度，禁止闪白底 / scale（路由钮点开会叠岛高动画，易显晃）。
     func playTapFeedback() {
         setPressed(true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) { [weak self] in
@@ -911,17 +1012,13 @@ private final class MediaTransportNSButton: NSButton {
     private func setPressed(_ pressed: Bool) {
         guard isPressing != pressed else { return }
         isPressing = pressed
-        // 只用透明度，不用 layer scale（scale + 非正方 bounds 会显成椭圆）。
+        // 只用透明度，不用 layer scale / 白底闪（scale + 非正方 bounds 会显成椭圆；白底像抖动）。
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = pressed ? 0.05 : 0.14
+            ctx.duration = pressed ? 0.05 : 0.12
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animator().alphaValue = pressed ? 0.55 : 1.0
+            animator().alphaValue = pressed ? 0.62 : 1.0
         }
-        if baseBackground.alphaComponent <= 0.05 {
-            layer?.backgroundColor = pressed
-                ? NSColor.white.withAlphaComponent(0.18).cgColor
-                : NSColor.clear.cgColor
-        }
+        layer?.backgroundColor = NSColor.clear.cgColor
     }
 
     func apply(
@@ -932,9 +1029,11 @@ private final class MediaTransportNSButton: NSButton {
         accessibilityLabel: String
     ) {
         baseBackground = background
-        // 仅符号变化时换图，避免每帧 apply 打断按下动画。
-        if currentSymbol != symbolName {
+        let fgToken = MediaArtworkAccent.token(for: foreground)
+        // 符号或前景变化才换图；高亮改 alpha 也要刷新，但不能每帧打断按下态。
+        if currentSymbol != symbolName || currentForegroundToken != fgToken {
             currentSymbol = symbolName
+            currentForegroundToken = fgToken
             image = Self.makeCenteredIcon(
                 symbolName: symbolName,
                 canvas: diameter,

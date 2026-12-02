@@ -871,21 +871,78 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(MediaExpandedMetrics.stackSpacing, 10)
         XCTAssertEqual(MediaExpandedMetrics.progressTrackHeight, 4)
         XCTAssertEqual(MediaExpandedMetrics.progressThumb, 10)
-        XCTAssertEqual(MediaExpandedMetrics.transportDiameter, 36)
-        XCTAssertEqual(MediaExpandedMetrics.skipDiameter, 36)
-        XCTAssertEqual(MediaExpandedMetrics.cornerControlDiameter, 36)
-        XCTAssertEqual(MediaExpandedMetrics.cornerControlCornerRadius, 10)
-        XCTAssertEqual(MediaExpandedMetrics.transportIconPointSize, 16)
-        XCTAssertEqual(MediaExpandedMetrics.skipIconPointSize, 15)
-        XCTAssertEqual(MediaExpandedMetrics.cornerIconPointSize, 15)
+        XCTAssertEqual(MediaExpandedMetrics.transportDiameter, 58)
+        XCTAssertEqual(MediaExpandedMetrics.skipDiameter, 42)
+        XCTAssertEqual(MediaExpandedMetrics.cornerControlDiameter, 42)
+        XCTAssertEqual(MediaExpandedMetrics.cornerControlCornerRadius, 12)
+        XCTAssertEqual(MediaExpandedMetrics.transportIconPointSize, 28)
+        XCTAssertEqual(MediaExpandedMetrics.skipIconPointSize, 17)
+        XCTAssertEqual(MediaExpandedMetrics.cornerIconPointSize, 17)
         XCTAssertEqual(MediaExpandedMetrics.secondaryControlAlpha, 0.55, accuracy: 0.001)
-        XCTAssertEqual(MediaExpandedMetrics.transportClusterSpacing, 26)
-        XCTAssertEqual(MediaExpandedMetrics.sheetMaxHeight, 120)
+        XCTAssertEqual(MediaExpandedMetrics.transportClusterSpacing, 8)
+        XCTAssertEqual(MediaExpandedMetrics.sheetMaxVisibleRows, 3)
         XCTAssertEqual(MediaExpandedMetrics.sheetRowHeight, 36)
         XCTAssertEqual(MediaExpandedMetrics.sheetRowSpacing, 8)
         XCTAssertEqual(MediaExpandedMetrics.sheetRowCornerRadius, 12)
-        XCTAssertEqual(MediaExpandedContentSize.minContentHeight, 140)
-        XCTAssertEqual(MediaExpandedContentSize.capsuleMinContentHeight, 148)
+        XCTAssertEqual(MediaExpandedMetrics.sheetEmptyContentHeight, 28)
+        XCTAssertEqual(MediaExpandedMetrics.sheetListBottomPadding, 2)
+        // 1 台：单行高；3 台：上限；设备少时面板额外高度须小于三行上限。
+        XCTAssertEqual(MediaExpandedMetrics.sheetListHeight(visibleRows: 1), 36, accuracy: 0.001)
+        XCTAssertEqual(
+            MediaExpandedMetrics.sheetListHeight(visibleRows: 2),
+            36 + 8 + 36,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            MediaExpandedMetrics.sheetListHeight(visibleRows: 3),
+            36 + 8 + 36 + 8 + 36,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            MediaExpandedMetrics.sheetListHeight(visibleRows: 9),
+            MediaExpandedMetrics.sheetListHeight(visibleRows: 3),
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            MediaExpandedMetrics.sheetMaxHeight,
+            MediaExpandedMetrics.sheetContentHeight(visibleRows: 3),
+            accuracy: 0.001
+        )
+        XCTAssertLessThan(
+            MediaExpandedContentSize.panelSizeWithSheet(isCapsule: false, visibleRows: 1).height,
+            MediaExpandedContentSize.panelSizeWithSheet(isCapsule: false, visibleRows: 3).height
+        )
+        XCTAssertEqual(MediaExpandedMetrics.sheetHairlineHeight, 0.5, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.sheetHairlineOpacity, 0.16, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.sheetHairlineHorizontalInset, 104, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.sheetHairlineBottomPadding, 8, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.sheetChromeOpacity, 0, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.sheetRowFillOpacity, 0.08, accuracy: 0.001)
+        // 音乐展开态：顶段刘海级最黑 + 羽化 + 下半 clear 玻璃。
+        XCTAssertEqual(MediaExpandedMetrics.expandedPanelGlassActive, 1, accuracy: 0.001)
+        XCTAssertFalse(MediaExpandedMetrics.expandedGlassUsesClearVariant)
+        XCTAssertEqual(MediaExpandedMetrics.expandedGlassTopSolidRatio, 0.28, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.expandedGlassTopFeatherRatio, 0.50, accuracy: 0.001)
+        XCTAssertEqual(
+            MediaExpandedMetrics.expandedGlassTopFeatherStopOpacities,
+            [1.0, 0.96, 0.90, 0.82, 0.72, 0.60, 0.46, 0.32, 0.20, 0.10, 0.04, 0]
+        )
+        XCTAssertEqual(
+            MediaExpandedMetrics.expandedGlassTopFeatherStopLocations,
+            [0, 0.08, 0.16, 0.24, 0.33, 0.42, 0.52, 0.62, 0.72, 0.82, 0.91, 1.0]
+        )
+        XCTAssertEqual(IslandTheme.notchDeviceBlack.redComponent, 0, accuracy: 0.001)
+        XCTAssertEqual(IslandTheme.notchDeviceBlack.greenComponent, 0, accuracy: 0.001)
+        XCTAssertEqual(IslandTheme.notchDeviceBlack.blueComponent, 0, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedContentSize.contentWidth, 280)
+        XCTAssertEqual(MediaExpandedContentSize.minContentHeight, 146)
+        XCTAssertEqual(MediaExpandedContentSize.capsuleMinContentHeight, 154)
+        XCTAssertEqual(
+            MediaExpandedContentSize.panelSizeWithSheet(isCapsule: false).height,
+            MediaExpandedContentSize.panelSize(isCapsule: false).height
+                + MediaExpandedContentSize.sheetPanelExtraHeight,
+            accuracy: 0.5
+        )
         XCTAssertEqual(
             MediaExpandedContentSize.panelSize(isCapsule: false).height,
             MediaExpandedContentSize.topInset

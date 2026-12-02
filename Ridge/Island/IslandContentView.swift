@@ -27,6 +27,8 @@ struct IslandContentView: View {
     @ObservedObject private var noticeCenter = IslandNoticeCenter.shared
     @ObservedObject private var downloadSession = DownloadCompleteSession.shared
     @State private var shelfDropTargeted = false
+    /// 媒体列表/设备展开：内容上报的玻璃带高度（不含壳层底 inset）。
+    @State private var mediaSheetGlassBand: CGFloat = 0
 
     private var shelfDropEnabled: Bool {
         controlDeck.isModuleEnabled("shelf")
@@ -316,6 +318,11 @@ struct IslandContentView: View {
 
     private var palette: IslandPalette { settings.theme.palette }
 
+    /// 媒体展开整岛 Liquid Glass：Preference >0 即启用（高度语义已废弃，仅作开关）。
+    private var mediaExpandedLiquidGlassActive: CGFloat {
+        mediaSheetGlassBand > 0.5 ? 1 : 0
+    }
+
     /// 面板高度接近收起态时内容垂直居中，避免「上贴下空」。
     private var centersCompactContentInPanel: Bool {
         let compactH = NotchGeometry.compactPanelHeight(notchHeight: overlayNotchHeight)
@@ -376,13 +383,15 @@ struct IslandContentView: View {
                         )
                     }
                 } else if drawsIslandChrome, !usesNotchRightOrb {
-                    IslandOpaqueFillView(
+                    // 媒体展开：整岛 Liquid Glass；其它态不透明黑底（见 MediaIslandPanelGlassFill）。
+                    MediaIslandPanelGlassFill(
+                        panelWidth: bodySize.width,
+                        panelHeight: bodySize.height,
                         bottomRadius: appliedBottomRadius,
                         outlineStyle: outlineStyle,
-                        fill: settings.theme.nsFillColor
+                        fill: settings.theme.nsFillColor,
+                        glassBandHeight: mediaExpandedLiquidGlassActive
                     )
-                    .allowsHitTesting(false)
-                    .frame(width: bodySize.width, height: bodySize.height)
                 }
 
                 if !drawsIslandChrome {
@@ -475,6 +484,11 @@ struct IslandContentView: View {
                 ? 0
                 : 1
         )
+        .modifier(MediaIslandSheetGlassBandReader(
+            band: $mediaSheetGlassBand,
+            isCapsule: overlayUsesCapsule,
+            activeID: runtime.activeID
+        ))
         .onAppear {
             if overlayUsesCapsule {
                 AppLog.warn("Island", "胶囊浮层内容 appear", [

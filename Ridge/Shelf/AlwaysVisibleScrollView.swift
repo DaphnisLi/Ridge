@@ -131,8 +131,8 @@ final class WheelScrollMonitor {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             guard let self else { return event }
-            guard WidgetRuntime.shared.isControlDeckPage else { return event }
-            // 货架 / 项目释放等面板共用；靠指针命中决定滚哪一栏。
+            // 有注册滚动区就处理（控制台 + 媒体路由/列表）；勿再限 isControlDeckPage。
+            guard !self.models.isEmpty else { return event }
 
             let dx: CGFloat
             let dy: CGFloat

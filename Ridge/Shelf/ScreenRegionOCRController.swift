@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ScreenCaptureKit
 import Vision
 
 /// 全屏半透明框选 → 截取区域 → 本地 Vision OCR。
@@ -92,26 +93,28 @@ final class ScreenRegionOCRController {
     }
 
     private func captureAndRecognize(_ screenRect: CGRect) {
-        // AppKit 原点在左下；CGWindowListCreateImage 用的是左上为原点的全局坐标。
+        // AppKit 原点在左下；ScreenCaptureKit `captureImage(in:)` 用显示空间（左上为原点）。
         let cgRect = Self.cgScreenRect(fromAppKit: screenRect)
-        guard let cgImage = CGWindowListCreateImage(
-            cgRect,
-            .optionOnScreenBelowWindow,
-            kCGNullWindowID,
-            [.bestResolution, .boundsIgnoreFraming]
-        ) else {
-            finish(.failure(.captureFailed))
-            return
-        }
-
-        Task.detached(priority: .userInitiated) {
-            let text = Self.recognizeText(in: cgImage)
-            await MainActor.run {
+        Task { @MainActor in
+            do {
+                let cgImage = try await SCScreenshotManager.captureImage(in: cgRect)
+                AppLog.debug("ShelfCapture", "OCR 截屏成功（ScreenCaptureKit）", [
+                    "w": cgImage.width,
+                    "h": cgImage.height
+                ])
+                let text = await Task.detached(priority: .userInitiated) {
+                    Self.recognizeText(in: cgImage)
+                }.value
                 if let text {
                     self.finish(.success(text))
                 } else {
                     self.finish(.failure(.recognitionFailed))
                 }
+            } catch {
+                AppLog.warn("ShelfCapture", "OCR 截屏失败", [
+                    "error": String(describing: error)
+                ])
+                self.finish(.failure(.captureFailed))
             }
         }
     }

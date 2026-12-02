@@ -54,6 +54,7 @@
 		2B8ABD3D0956F772C071FCA9 /* StockYahooClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE2EC5167644AA47B11298CB /* StockYahooClient.swift */; };
 		2C4F616EF59210FAC17AEC62 /* MediaQueueProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31D6FE6113D33151D7DDBFB1 /* MediaQueueProvider.swift */; };
 		2C788BA6744639A237447AD0 /* FocusTimerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95222AB63D89FF5FA90D6EA9 /* FocusTimerModels.swift */; };
+		2CEC57CFE8EF474BF36FF23C /* ScreenCaptureKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7F310043EB7871F91379F11C /* ScreenCaptureKit.framework */; };
 		2D0ACB6972E7E69F1F96A9B2 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4C0C31143233D22C2EF32D30 /* IOKit.framework */; };
 		2E38DE11FA974BC2FAD59FA7 /* DiagnosticsExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87802C0729680940D587DA92 /* DiagnosticsExporter.swift */; };
 		3015458F02E4F9FB0DA5E2A3 /* IslandChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF925D8FB9DFE6C1E3D55A1 /* IslandChrome.swift */; };
@@ -94,6 +95,7 @@
 		4CC44F1C1DB2CC0B1A4A7DC4 /* WorldClockIslandViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AFEC6EA25956E66AB38E1D /* WorldClockIslandViews.swift */; };
 		4DD3FAF78AD08376D9606A4B /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F58B58374B9DBD4D6B6738 /* MenuBarController.swift */; };
 		4E4EF64C76E429208D63F2DE /* NowPlayingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D5047AA5E636C0BAB3B1CD1 /* NowPlayingService.swift */; };
+		4EE7021EF1CBD7BD43498BA9 /* MediaIslandSheetGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B93B5CC32A1A1FD6BEFBF53 /* MediaIslandSheetGlass.swift */; };
 		4FF30F6FAB95049B6303F382 /* ResourceFocusInsightsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF2E36E3A439D6CB5716AD6 /* ResourceFocusInsightsPane.swift */; };
 		506AEFE51A96DEF1D6BF3308 /* ProjectSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440C96AEB669FCE08EA4DC22 /* ProjectSettings.swift */; };
 		513CAB175428D3C3573A7911 /* BatterySystemProfilerProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C5A15082C8F4A8C561D61E7 /* BatterySystemProfilerProbe.swift */; };
@@ -193,6 +195,7 @@
 		ABC4258E654EE63011440E3C /* StockQuoteClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 196FB646034D57301EB78DBE /* StockQuoteClient.swift */; };
 		AC07E517A89D828DEFFB5DCD /* AIUsageWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54E6ABB9A1D52944282FBA09 /* AIUsageWidget.swift */; };
 		AD48555AF9CBD336D5D8E49C /* FullscreenMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20D594544D4E7A03AA8E4A49 /* FullscreenMonitor.swift */; };
+		B1BF53978A2D1C337A0D57A8 /* MediaRouteDebugMock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 078A14EDE555EAE012EE20BB /* MediaRouteDebugMock.swift */; };
 		B1E5D50DB91D355DCD3D6DA6 /* FocusTimerTitleBackfillCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9D5DB26A5CC7BE0E4BCD2BF /* FocusTimerTitleBackfillCard.swift */; };
 		B1F40B5A74394A77EC4BA33D /* SystemFocusTipWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26357E22B6E3C6A65A714225 /* SystemFocusTipWidget.swift */; };
 		B20B99352F2BB4E10A110518 /* MeetingSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 805E8C3EC21B563B5572C0F1 /* MeetingSettingsPane.swift */; };
@@ -307,6 +310,7 @@
 		01537C7FEA92D34C6EFE8309 /* ColorPickWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPickWidget.swift; sourceTree = "<group>"; };
 		0282F0FE5B383EEA9C10CD47 /* ResourceFocusTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceFocusTracker.swift; sourceTree = "<group>"; };
 		03E693DCD67F11AE5B3A00C9 /* ClipboardCopiedNoticeGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardCopiedNoticeGate.swift; sourceTree = "<group>"; };
+		078A14EDE555EAE012EE20BB /* MediaRouteDebugMock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaRouteDebugMock.swift; sourceTree = "<group>"; };
 		07EC22739F9DB8CD07D03E0B /* Ridge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ridge.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		088CFC576E84896E553FC0DD /* WidgetRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetRegistry.swift; sourceTree = "<group>"; };
 		08E50F16624A03338786CE93 /* WidgetPermissionGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPermissionGate.swift; sourceTree = "<group>"; };
@@ -435,10 +439,12 @@
 		7694C35719C53E4F238252E3 /* IslandSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSettings.swift; sourceTree = "<group>"; };
 		77D0B9C84F7346F4A021B1F2 /* SettingsNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsNavigator.swift; sourceTree = "<group>"; };
 		7A27A6C65A9BBEFCD11F9F89 /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
+		7B93B5CC32A1A1FD6BEFBF53 /* MediaIslandSheetGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaIslandSheetGlass.swift; sourceTree = "<group>"; };
 		7D0212DDA3E05C7321242C4D /* DownloadCompactStandbyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadCompactStandbyView.swift; sourceTree = "<group>"; };
 		7D5EA0D02265585850CF8455 /* ResourceFocusPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceFocusPresentation.swift; sourceTree = "<group>"; };
 		7E49E085000DC48C9D18AFDD /* IslandStyleGallerySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandStyleGallerySection.swift; sourceTree = "<group>"; };
 		7EAD5D5EDD9A1AE5C7F18707 /* NetworkLinkNoticeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkLinkNoticeCard.swift; sourceTree = "<group>"; };
+		7F310043EB7871F91379F11C /* ScreenCaptureKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ScreenCaptureKit.framework; path = System/Library/Frameworks/ScreenCaptureKit.framework; sourceTree = SDKROOT; };
 		7F74486A8597A53C7D79CF5F /* WorldClockWidgetConfigSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldClockWidgetConfigSection.swift; sourceTree = "<group>"; };
 		805E8C3EC21B563B5572C0F1 /* MeetingSettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingSettingsPane.swift; sourceTree = "<group>"; };
 		81BB2FAF48572CDD36E2974F /* IslandWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandWidget.swift; sourceTree = "<group>"; };
@@ -593,6 +599,7 @@
 				83DE5CFFE2187051B6644DF0 /* CoreWLAN.framework in Frameworks */,
 				63706C93837A7EDEB2F6EF66 /* CoreLocation.framework in Frameworks */,
 				C6065FAB7E99417C4B781E84 /* SystemConfiguration.framework in Frameworks */,
+				2CEC57CFE8EF474BF36FF23C /* ScreenCaptureKit.framework in Frameworks */,
 				BFD1361FDE8022664B1C8B4F /* MediaRemoteAdapter in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -943,8 +950,10 @@
 				8E20F1209152BF9843DC44EF /* MediaCompactStandbyView.swift */,
 				F86FAE8522D7504C0C738775 /* MediaExpandedMetrics.swift */,
 				864E2F6942A036A432A26F3D /* MediaIslandCardView.swift */,
+				7B93B5CC32A1A1FD6BEFBF53 /* MediaIslandSheetGlass.swift */,
 				B77E3EA2C8F95610EAE42A18 /* MediaNowPlayingWidget.swift */,
 				31D6FE6113D33151D7DDBFB1 /* MediaQueueProvider.swift */,
+				078A14EDE555EAE012EE20BB /* MediaRouteDebugMock.swift */,
 				BE22E9C8BAD05F8F70BC6B9E /* MediaSettingsPane.swift */,
 				2D5047AA5E636C0BAB3B1CD1 /* NowPlayingService.swift */,
 			);
@@ -994,6 +1003,7 @@
 				5C37BDB2DF0AB19CED15BE41 /* IOBluetooth.framework */,
 				4C0C31143233D22C2EF32D30 /* IOKit.framework */,
 				B7459DFCA2174AFE701E7494 /* Network.framework */,
+				7F310043EB7871F91379F11C /* ScreenCaptureKit.framework */,
 				6A211ECE1AF39EDFCFE74A8D /* ServiceManagement.framework */,
 				35FEEB3737E81C40A7CF56CA /* SystemConfiguration.framework */,
 			);
@@ -1349,8 +1359,10 @@
 				DCAC91E2C5FC798857A641BA /* MediaCompactStandbyView.swift in Sources */,
 				FC2AD72757E88A1C98A9F825 /* MediaExpandedMetrics.swift in Sources */,
 				17D8B756CEA66A2607E3E335 /* MediaIslandCardView.swift in Sources */,
+				4EE7021EF1CBD7BD43498BA9 /* MediaIslandSheetGlass.swift in Sources */,
 				72640086A3A43F5FA93E7432 /* MediaNowPlayingWidget.swift in Sources */,
 				2C4F616EF59210FAC17AEC62 /* MediaQueueProvider.swift in Sources */,
+				B1BF53978A2D1C337A0D57A8 /* MediaRouteDebugMock.swift in Sources */,
 				5F8170AFD69C5D0FB0C3FEDF /* MediaSettingsPane.swift in Sources */,
 				471A0815FAD97EDE07C14EF9 /* MeetingCalendarService.swift in Sources */,
 				94145ED790F224EC91A1E6BA /* MeetingCountdownWidget.swift in Sources */,
@@ -1521,7 +1533,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.daphnis.RidgeTests;
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Ridge.app/Contents/MacOS/Ridge";
@@ -1541,7 +1553,7 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.daphnis.RidgeTests;
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Ridge.app/Contents/MacOS/Ridge";
@@ -1602,7 +1614,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1706,7 +1718,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
