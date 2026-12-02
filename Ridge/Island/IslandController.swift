@@ -2355,15 +2355,15 @@ final class IslandController: NSObject {
         IslandInteractionFocus.prepare(window: window, reason: "islandReady:\(reason)")
     }
 
-    /// 媒体展开且仍画玻璃时，须保持 key：指针移出一 resignKey，系统玻璃立刻发灰。
+    /// 曾用于 Liquid Glass 稳色；实心黑底后恒为 false（保留调用点以免大段拆线）。
     private var shouldHoldKeyForMediaGlass: Bool {
+        guard MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect else { return false }
         let id = WidgetRuntime.shared.activeID
         let isMedia = id == MediaNowPlayingWidget.manifest.id || id == LiveIslandGate.mediaID
         return isMedia && overlays.contains(where: \.isExpanded)
     }
 
-    /// 媒体展开玻璃：系统 Liquid Glass 在非 key 窗会发灰。
-    /// 只 `makeKey`、不 `activate`；展开期间穿透也不 resign，收起后再交还。
+    /// 媒体玻璃稳色（仅 `expandedFrostedUsesSwiftUIGlassEffect` 开启时）；实色黑底直接跳过。
     private func stabilizeMediaGlassKeyIfNeeded(reason: String) {
         guard shouldHoldKeyForMediaGlass else { return }
         if isSettingsSessionActive { return }

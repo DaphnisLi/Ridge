@@ -19,7 +19,7 @@
 - [x] `IslandWidget` 协议 + `WidgetModule` / `TypedWidgetModule` 注册单元
 - [x] `WidgetRegistry`：`register` / `unregister`，预留热加载
 - [x] `WidgetRuntime`：优先级 + 时间戳调度；pin 常驻；未 pin 按需销毁
-- [x] 系统空态岛 `system.empty`：无内容争夺时展示引导文案与「去添加小组件」
+- [x] 系统空态岛 `system.empty`：无内容争夺时占页位；**不**再展示「去添加小组件」引导（空白）
 - [x] 设置：库内开关、拖拽排序（右侧手柄）、常驻；空态不进列表
 - [ ] 点击展开 / 点空白收起（可配置）
 - [ ] 采样类 widget 可配置刷新频率

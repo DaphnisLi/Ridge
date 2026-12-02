@@ -570,7 +570,7 @@ struct MediaIslandCardView: View {
                     symbol: "backward.fill",
                     diameter: MediaExpandedMetrics.skipDiameter,
                     pointSize: MediaExpandedMetrics.skipIconPointSize,
-                    foreground: .white.withAlphaComponent(MediaExpandedMetrics.secondaryControlAlpha),
+                    foreground: .white,
                     background: .clear,
                     label: L10n.Media.previousA11y,
                     action: onPrevious
@@ -592,7 +592,7 @@ struct MediaIslandCardView: View {
                     symbol: "forward.fill",
                     diameter: MediaExpandedMetrics.skipDiameter,
                     pointSize: MediaExpandedMetrics.skipIconPointSize,
-                    foreground: .white.withAlphaComponent(MediaExpandedMetrics.secondaryControlAlpha),
+                    foreground: .white,
                     background: .clear,
                     label: L10n.Media.nextA11y,
                     action: onNext
@@ -640,9 +640,7 @@ struct MediaIslandCardView: View {
                 symbol: symbol,
                 diameter: side,
                 pointSize: MediaExpandedMetrics.cornerIconPointSize,
-                foreground: .white.withAlphaComponent(
-                    highlighted ? 0.92 : MediaExpandedMetrics.secondaryControlAlpha
-                ),
+                foreground: .white,
                 background: .clear,
                 label: label,
                 action: action
@@ -1185,9 +1183,9 @@ private final class MediaTransportNSButton: NSButton {
             switch symbolName {
             case "pause.fill":
                 // 紧凑双杠（Apple Music 风格）：杠细、间距窄，避免「猪鼻子」。
-                let barW = canvas * 0.11
-                let barH = canvas * 0.36
-                let gap = canvas * 0.065
+                let barW = canvas * MediaExpandedMetrics.transportPauseBarWidthRatio
+                let barH = canvas * MediaExpandedMetrics.transportPauseBarHeightRatio
+                let gap = canvas * MediaExpandedMetrics.transportPauseGapRatio
                 let totalW = barW * 2 + gap
                 let x0 = rect.midX - totalW / 2
                 let y0 = rect.midY - barH / 2
@@ -1204,9 +1202,9 @@ private final class MediaTransportNSButton: NSButton {
                 ).fill()
             case "play.fill":
                 // 三角略右移光学中心（尖端朝右时视觉偏左）。
-                let w = canvas * 0.30
-                let h = canvas * 0.36
-                let ox = rect.midX - w / 2 + canvas * 0.03
+                let w = canvas * MediaExpandedMetrics.transportPlayWidthRatio
+                let h = canvas * MediaExpandedMetrics.transportPlayHeightRatio
+                let ox = rect.midX - w / 2 + canvas * MediaExpandedMetrics.transportPlayOpticalOffsetRatio
                 let oy = rect.midY - h / 2
                 let path = NSBezierPath()
                 path.move(to: NSPoint(x: ox, y: oy))

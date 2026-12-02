@@ -2,13 +2,13 @@ name: Ridge
 options:
   bundleIdPrefix: app.daphnis
   deploymentTarget:
-    macOS: "26.0"
+    macOS: "15.2"
   createIntermediateGroups: true
   developmentLanguage: zh-Hans
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.2"
     CODE_SIGN_STYLE: Automatic
     # 个人 Team：稳定签名后日历 / 辅助功能等 TCC 才不会每次重装都丢。
     DEVELOPMENT_TEAM: 444ULG6V8C
@@ -85,7 +85,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.daphnis.RidgeTests
         GENERATE_INFOPLIST_FILE: true
-        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        MACOSX_DEPLOYMENT_TARGET: "15.2"
         DEVELOPMENT_TEAM: 444ULG6V8C
         CODE_SIGN_STYLE: Automatic
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Ridge.app/Contents/MacOS/Ridge"

@@ -26,9 +26,13 @@ struct IslandContentView: View {
     @ObservedObject private var widgetSettings = WidgetSettings.shared
     @ObservedObject private var noticeCenter = IslandNoticeCenter.shared
     @ObservedObject private var downloadSession = DownloadCompleteSession.shared
+    @ObservedObject private var launchShellMorphGate = IslandLaunchShellMorphGate.shared
     @State private var shelfDropTargeted = false
     /// 媒体列表/设备展开：内容上报的玻璃带高度（不含壳层底 inset）。
     @State private var mediaSheetGlassBand: CGFloat = 0
+    /// 展开内容是否仍画在壳内：收起时滞后于 `isExpandedHere`，先随壳裁切再切待命（禁空黑）。
+    @State private var contentShowsExpanded = false
+    @State private var collapseContentHoldTask: Task<Void, Never>?
 
     private var shelfDropEnabled: Bool {
         controlDeck.isModuleEnabled("shelf")
@@ -253,10 +257,16 @@ struct IslandContentView: View {
     }
 
     /// 双槽不对外层做 panel clip：左右翼各自 flush；右圆岛禁止被裁成异形。
-    /// 媒体黑磨砂也不做外层 clipShape：SwiftUI clip 会拍扁 NSVisualEffectView.behindWindow，看起来仍是实心黑。
+    /// 若再开 Liquid Glass：稳态勿外层 clip（会拍扁玻璃）。实色黑底可裁。
+    /// 收起滞后（壳已收、内容仍展开）必须裁切，否则大面板内容画出缩小后的壳外。
     private var appliesOuterClipShape: Bool {
         if usesDualFlushChrome { return false }
-        if mediaExpandedLiquidGlassActive > 0.5 { return false }
+        if !isExpandedHere, contentShowsExpanded { return true }
+        if MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect,
+           mediaExpandedLiquidGlassActive > 0.5
+        {
+            return false
+        }
         return true
     }
 
@@ -321,10 +331,10 @@ struct IslandContentView: View {
 
     private var palette: IslandPalette { settings.theme.palette }
 
-    /// 媒体展开整岛黑磨砂：以「本屏展开 + 媒体页」直判为主。
+    /// 媒体展开整岛黑磨砂：跟内容态（可滞后于壳收起），避免收起半途磨砂先灭留空黑。
     /// 禁止只靠 Preference——首次展开常未送达，要点按钮触发布局才亮磨砂。
     private var mediaExpandedLiquidGlassActive: CGFloat {
-        guard isExpandedHere else { return 0 }
+        guard contentShowsExpanded else { return 0 }
         let id = runtime.activeID
         if id == MediaNowPlayingWidget.manifest.id || id == LiveIslandGate.mediaID {
             return 1
@@ -374,6 +384,19 @@ struct IslandContentView: View {
                             height: bodySize.height,
                             alignment: .topLeading
                         )
+                        // 刘海态顶封口：勿整条封（会盖住中空刘海），只封左翼顶。
+                        if !overlayUsesCapsule {
+                            IslandTopEdgeSeal(
+                                fill: settings.theme.nsFillColor,
+                                width: leftFillW,
+                                height: bodySize.height
+                            )
+                            .frame(
+                                width: bodySize.width,
+                                height: bodySize.height,
+                                alignment: .topLeading
+                            )
+                        }
                     }
                     if !usesDualFlushWithRightOrb {
                         // 右翼同宽；「已复制」Ø32 自绘圆，勿再铺长方形黑底。
@@ -390,6 +413,18 @@ struct IslandContentView: View {
                             height: bodySize.height,
                             alignment: .topTrailing
                         )
+                        if !overlayUsesCapsule {
+                            IslandTopEdgeSeal(
+                                fill: settings.theme.nsFillColor,
+                                width: rightFillW,
+                                height: bodySize.height
+                            )
+                            .frame(
+                                width: bodySize.width,
+                                height: bodySize.height,
+                                alignment: .topTrailing
+                            )
+                        }
                     }
                 } else if drawsIslandChrome, !usesNotchRightOrb {
                     // 媒体展开：整岛 NSVisualEffectView 黑磨砂；其它态不透明黑底。
@@ -405,7 +440,7 @@ struct IslandContentView: View {
 
                 if !drawsIslandChrome {
                     Color.clear.frame(width: 1, height: 1)
-                } else if isExpandedHere, shelfMagneticStagingActive {
+                } else if contentShowsExpanded, shelfMagneticStagingActive {
                     // 磁吸拖放：整岛切成双舱（暂存 / 隔空传送）；关闭磁吸后不进此态。
                     // 必须自报控制台画布尺寸——切掉 IslandBody 后 Preference 会停在刘海，吸住又立刻收。
                     ShelfDropStagingView(highlighted: true, fillsIsland: true)
@@ -417,7 +452,7 @@ struct IslandContentView: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 } else {
                     IslandBody(
-                        isExpanded: isExpandedHere,
+                        isExpanded: contentShowsExpanded,
                         notchHeight: overlayNotchHeight,
                         notchWidth: overlayNotchWidth,
                         runtime: runtime
@@ -471,20 +506,20 @@ struct IslandContentView: View {
         .environment(\.islandNotchHeight, overlayNotchHeight)
         .environment(\.islandNotchWidth, overlayNotchWidth)
         .environment(\.islandUsesCapsulePresentation, overlayUsesCapsule)
-        // 展开/收起：顶心 scale 走 expand；宽高与全岛↔半岛 / 单双颗一律走更软的 morph，避免两套弹簧抢帧。
+        // 展开/收起：壳尺寸 + panelSize 同一条 expandSpring（禁再叠 morph 抢帧）。
+        // 待命形态（双翼等）才走 morph。冷启动约 1.5s 内 morph=nil。
         .animation(expandSpring, value: isExpandedHere)
-        .animation(morphSpring, value: viewModel.appearance)
-        .animation(morphSpring, value: viewModel.panelSize)
-        .animation(morphSpring, value: shellMorphSignature)
-        .animation(morphSpring, value: runtime.contentEpoch)
+        .animation(expandSpring, value: viewModel.panelSize)
+        .animation(shellMorphAnimation, value: shellMorphSignature)
+        .animation(shellMorphAnimation, value: runtime.contentEpoch)
         .animation(expandSpring, value: settings.bottomCornerRadius)
         .animation(expandSpring, value: settings.theme)
         // 待命出现/消失走 morph；禁止绑每秒 elapsed（会掐右翼 hover）。
-        .animation(morphSpring, value: focusTimer.showsCompactStandby)
-        .animation(morphSpring, value: focusTimerSettings.extendStepMinutes)
-        .animation(morphSpring, value: showsMediaCompactStandby)
-        .animation(morphSpring, value: showsDownloadCompactStandby)
-        .animation(morphSpring, value: downloadSession.pending?.path)
+        .animation(shellMorphAnimation, value: focusTimer.showsCompactStandby)
+        .animation(shellMorphAnimation, value: focusTimerSettings.extendStepMinutes)
+        .animation(shellMorphAnimation, value: showsMediaCompactStandby)
+        .animation(shellMorphAnimation, value: showsDownloadCompactStandby)
+        .animation(shellMorphAnimation, value: downloadSession.pending?.path)
         .opacity(
             overlayHidesForFullscreen
                 || viewModel.isHiddenForFullscreen
@@ -543,6 +578,7 @@ struct IslandContentView: View {
                 "panelW": Int(bodySize.width),
                 "panelH": Int(bodySize.height)
             ])
+            syncContentShowsExpanded(logicalExpanded: expanded)
         }
         .allowsHitTesting(
             !overlayHidesForFullscreen
@@ -606,7 +642,9 @@ struct IslandContentView: View {
             viewModel.applyMeasuredPanelSize(resolved)
         }
         .onAppear {
+            contentShowsExpanded = isExpandedHere
             syncCompactPanelSizeIfNeeded()
+            scheduleLaunchShellMorphUnlock()
         }
         .onChange(of: viewModel.appearance) { _, _ in
             syncCompactPanelSizeIfNeeded()
@@ -713,6 +751,40 @@ struct IslandContentView: View {
     /// 单↔双颗、tip↔待命等壳层形态生长。
     private var morphSpring: Animation {
         IslandMotion.morphSpring(animationSpeed: settings.animationSpeed)
+    }
+
+    /// 冷启动抑制期内为 nil，避免首轮待命尺寸插值成横向滑入。
+    private var shellMorphAnimation: Animation? {
+        launchShellMorphGate.allowsMorph ? morphSpring : nil
+    }
+
+    /// App 开启后延迟解禁壳 morph（等 Now Playing 等首轮落地；门闩进程级）。
+    private func scheduleLaunchShellMorphUnlock() {
+        launchShellMorphGate.scheduleUnlockIfNeeded()
+    }
+
+    /// 展开：内容与壳同开。收起：内容滞后，先随壳裁切再切待命。
+    private func syncContentShowsExpanded(logicalExpanded: Bool) {
+        collapseContentHoldTask?.cancel()
+        collapseContentHoldTask = nil
+        if logicalExpanded {
+            contentShowsExpanded = true
+            return
+        }
+        let holdNs = IslandMotion.collapseContentHoldNanoseconds(
+            animationSpeed: settings.animationSpeed
+        )
+        AppLog.info("Island", "收起内容滞后裁切", [
+            "holdMs": Int(holdNs / 1_000_000),
+            "speed": String(format: "%.1f", settings.animationSpeed)
+        ])
+        collapseContentHoldTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: holdNs)
+            guard !Task.isCancelled else { return }
+            guard !isExpandedHere else { return }
+            contentShowsExpanded = false
+            AppLog.info("Island", "收起内容已切回待命")
+        }
     }
 
     /// 壳层形态签名：变化时走 morph 弹簧（生长/合并），勿与每秒计时绑在一起。

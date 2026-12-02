@@ -39,12 +39,21 @@ enum MediaExpandedMetrics {
     /// 左列表 / 右路由角钮外框（路由图标尺寸不动）。
     static let cornerControlDiameter: CGFloat = 42
     static let cornerControlCornerRadius: CGFloat = 12
-    /// 中间播放钮 pointSize 令牌（自绘 play/pause 主要跟 diameter）。
+    /// 中间播放钮 SF Symbol 备用令牌（自绘 play/pause 跟下方 ratio）。
     static let transportIconPointSize: CGFloat = 32
-    static let skipIconPointSize: CGFloat = 21
+    /// 暂停双杠 / 播放三角相对 `transportDiameter` 的比例（外框不变，只放大图标）。
+    static let transportPauseBarWidthRatio: CGFloat = 0.135
+    static let transportPauseBarHeightRatio: CGFloat = 0.44
+    static let transportPauseGapRatio: CGFloat = 0.08
+    static let transportPlayWidthRatio: CGFloat = 0.37
+    static let transportPlayHeightRatio: CGFloat = 0.44
+    static let transportPlayOpticalOffsetRatio: CGFloat = 0.03
+    /// 切歌图标略小于播放；外框仍用 `skipDiameter`。
+    static let skipIconPointSize: CGFloat = 14
     static let cornerIconPointSize: CGFloat = 17
     /// 切歌 / 列表 / 路由图标灰阶。
-    static let secondaryControlAlpha: CGFloat = 0.55
+    /// 切歌 / 角钮图标 alpha：与播放·暂停同款不透明白（PRODUCT：统一以暂停色为准）。
+    static let secondaryControlAlpha: CGFloat = 1.0
     /// 切歌与中间播放钮间距（收紧，避免中间放大后显得空）。
     static let transportClusterSpacing: CGFloat = 8
     /// 运输键按下缩放（正方形 canvas，可安全 scale）。
@@ -106,18 +115,14 @@ enum MediaExpandedMetrics {
     static let sheetRowFillOpacity: CGFloat = 0.08
     static let routeButtonFillOpacity: CGFloat = 0.18
 
-    // MARK: - 黑磨砂（对照 Droppy：SwiftUI `.glassEffect`）
+    // MARK: - 展开岛底（实色黑；不再用系统 Liquid Glass）
 
-    /// 岛底用 SwiftUI `.glassEffect`（整岛一块；控件不要进 GlassEffectContainer，会粘成一团）。
-    static let expandedFrostedUsesSwiftUIGlassEffect: Bool = true
-    /// 禁止 interactive：系统默认 interactive 会在点按/失焦时改玻璃观感（灰↔黑）。
+    /// 已关闭：媒体展开与收起同款实心黑底，不走 `.glassEffect`。
+    static let expandedFrostedUsesSwiftUIGlassEffect: Bool = false
+    /// 遗留令牌（玻璃已关；测试钉死 false / 0，防回退开磨砂）。
     static let expandedFrostedGlassInteractive: Bool = false
-    /// 黑 tint：够深但仍透出磨砂；勿再叠厚纱，否则玻璃直接没了。
-    static let expandedFrostedTintAlpha: CGFloat = 0.52
-    /// 上层渐变顶压暗（轻，留给玻璃透视）。
-    static let expandedFrostedGradientTopAlpha: CGFloat = 0.18
-    /// 上层纱底全透。
+    static let expandedFrostedTintAlpha: CGFloat = 0
+    static let expandedFrostedGradientTopAlpha: CGFloat = 0
     static let expandedFrostedGradientBottomAlpha: CGFloat = 0
-    /// 额外黑纱：默认关。变色靠 `interactive(false)` + 媒体展开 makeKey，不靠纱盖差。
     static let expandedFrostedIdleVeilAlpha: CGFloat = 0
 }

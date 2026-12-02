@@ -885,9 +885,15 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(MediaExpandedMetrics.cornerControlDiameter, 42)
         XCTAssertEqual(MediaExpandedMetrics.cornerControlCornerRadius, 12)
         XCTAssertEqual(MediaExpandedMetrics.transportIconPointSize, 32)
-        XCTAssertEqual(MediaExpandedMetrics.skipIconPointSize, 21)
+        XCTAssertEqual(MediaExpandedMetrics.transportPauseBarWidthRatio, 0.135, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPauseBarHeightRatio, 0.44, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPauseGapRatio, 0.08, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPlayWidthRatio, 0.37, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPlayHeightRatio, 0.44, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.transportPlayOpticalOffsetRatio, 0.03, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.skipIconPointSize, 14)
         XCTAssertEqual(MediaExpandedMetrics.cornerIconPointSize, 17)
-        XCTAssertEqual(MediaExpandedMetrics.secondaryControlAlpha, 0.55, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.secondaryControlAlpha, 1.0, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.transportClusterSpacing, 8)
         XCTAssertEqual(MediaExpandedMetrics.transportPressScale, 0.84, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.transportPressAlpha, 0.72, accuracy: 0.001)
@@ -935,14 +941,13 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(MediaExpandedMetrics.sheetHairlineBottomPadding, 8, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.sheetChromeOpacity, 0, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.sheetRowFillOpacity, 0.08, accuracy: 0.001)
-        // 音乐展开态：HUD 磨砂 + 上黑下透渐变蒙版（禁把渐变画进 VEV.layer）。
+        // 音乐展开态：实心黑底（禁再开 Liquid Glass）。
         XCTAssertEqual(MediaExpandedMetrics.expandedPanelGlassActive, 1, accuracy: 0.001)
-        XCTAssertTrue(MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect)
+        XCTAssertFalse(MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect)
         XCTAssertFalse(MediaExpandedMetrics.expandedFrostedGlassInteractive)
-        XCTAssertEqual(MediaExpandedMetrics.expandedFrostedTintAlpha, 0.52, accuracy: 0.001)
-        XCTAssertEqual(MediaExpandedMetrics.expandedFrostedGradientTopAlpha, 0.18, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.expandedFrostedTintAlpha, 0, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.expandedFrostedGradientTopAlpha, 0, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.expandedFrostedGradientBottomAlpha, 0, accuracy: 0.001)
-        // 厚纱会盖死玻璃；变色靠 interactive(false) + 媒体展开 makeKey。
         XCTAssertEqual(MediaExpandedMetrics.expandedFrostedIdleVeilAlpha, 0, accuracy: 0.001)
         XCTAssertEqual(IslandTheme.notchDeviceBlack.redComponent, 0, accuracy: 0.001)
         XCTAssertEqual(IslandTheme.notchDeviceBlack.greenComponent, 0, accuracy: 0.001)
@@ -1205,6 +1210,7 @@ final class RegressionCatalogTests: XCTestCase {
     func test_uiStyleLock_islandChromeContent() {
         XCTAssertEqual(IslandChrome.contentHorizontal, 7)
         XCTAssertEqual(IslandChrome.contentBottom, 7)
+        XCTAssertEqual(IslandChrome.topEdgeSealHeight, 2)
         XCTAssertEqual(IslandChrome.compactTipTopInset, 0)
         XCTAssertEqual(IslandChrome.compactTipBottom, 4)
         XCTAssertEqual(IslandChrome.shortTipBottom, 6)
@@ -1224,13 +1230,27 @@ final class RegressionCatalogTests: XCTestCase {
         )
     }
 
+    @MainActor
     func test_uiStyleLock_islandMotion() {
-        XCTAssertEqual(IslandMotion.expandResponseAt1x, 0.62, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.expandDamping, 0.96, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.expandCapsuleDamping, 0.95, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.morphResponseAt1x, 0.80, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.morphDamping, 0.98, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandResponseAt1x, 0.72, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandDamping, 0.90, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandCapsuleDamping, 0.88, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.morphResponseAt1x, 0.70, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.morphDamping, 0.92, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.collapseContentHoldAt1x, 0.42, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.contentFadeAt1x, 0.32, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.launchShellMorphSuppressNanoseconds, 1_500_000_000)
+        XCTAssertEqual(
+            IslandMotion.collapseContentHoldNanoseconds(animationSpeed: 1.0),
+            420_000_000
+        )
+        XCTAssertEqual(
+            IslandMotion.collapseContentHoldNanoseconds(animationSpeed: 1.5),
+            280_000_000
+        )
+        // 门闩默认关；解禁由 ContentView onAppear 调度，勿在单测里误开成常开。
+        IslandLaunchShellMorphGate.shared.resetForTests()
+        XCTAssertFalse(IslandLaunchShellMorphGate.shared.allowsMorph)
         XCTAssertEqual(IslandMotion.capsuleCollapsedScale, 0.988, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.notchCollapsedScale, 1.0, accuracy: 0.001)
         XCTAssertEqual(

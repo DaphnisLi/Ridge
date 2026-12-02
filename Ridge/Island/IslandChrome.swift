@@ -13,6 +13,9 @@ enum IslandChrome {
     /// 内容区相对面板底边；与左右边距一致。
     static let contentBottom: CGFloat = contentHorizontal
 
+    /// 刘海态贴屏顶封口高：盖住磨砂软边 / CAShapeLayer AA 露出的发丝缝（胶囊有 topGap，不封）。
+    static let topEdgeSealHeight: CGFloat = 2
+
     /// 左右内边距合计（从内容宽反推面板宽时用）。
     static var horizontalInsetTotal: CGFloat { contentHorizontal * 2 }
 

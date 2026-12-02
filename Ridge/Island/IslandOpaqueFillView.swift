@@ -37,7 +37,8 @@ final class IslandOpaqueFillNSView: NSView {
         shapeLayer.fillColor = fill.cgColor
         shapeLayer.strokeColor = nil
         shapeLayer.opacity = 1
-        shapeLayer.allowsEdgeAntialiasing = true
+        // 顶边贴屏时 AA 会透出桌面成发丝缝；底角仍靠路径本身圆滑，封口条另盖顶边。
+        shapeLayer.allowsEdgeAntialiasing = false
         layer?.addSublayer(shapeLayer)
     }
 

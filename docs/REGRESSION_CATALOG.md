@@ -336,14 +336,14 @@
 - **相关代码:** `FocusTrailingWingHover`、`FocusTimerStandbyView`、`IslandOpaqueFillView`、`IslandExpandedPanelPolicy`  
 - **自动化:** `test_mediaCompactNotResident_*`；`test_islandHoverRetention_collapsedInteractivePadsFocusTrailingWing`
 
-### media-click-opens-empty — 播放中点刘海落到空态
+### media-click-opens-empty — 播放中点刘海落到空态 / 空态引导闪屏
 
 - **recurring:** false  
-- **occurrences:** 1（2026-11-14：播放中点刘海左翼出现「尚未添加小组件」）  
-- **症状:** 正在播放小岛可见时，点击/按住刘海或两翼展开成空态页，而不是媒体控制面板  
-- **根因倾向:** 收起态可点两翼；左键按下走 `dragHold` 裸 `expand`，早于 `MediaCompactPresence.openExpandedPanel`；无面板争夺时 `activeID=system.empty`  
-- **防护:** `dragHold`/`scrollHold`/`hover` 先尝试开媒体；`shouldExpandForPointerInteraction` 禁止纯空态指针展开；关键路径 warn  
-- **相关代码:** `IslandController`、`MediaCompactPresence.openExpandedPanel`  
+- **occurrences:** 1（2026-11-14 点刘海落到空态；2026-12-02 同根因：展开/收起过渡 `system.empty` 仍画「去添加」文案，已拆除引导 UI）  
+- **症状:** 播放中点刘海落到空态页；或展开↔收起瞬间闪出「尚未添加 / 去添加小组件」  
+- **根因倾向:** 裸 `expand` 早于开媒体；过渡时 `activeID=system.empty` 且空态 widget 曾渲染引导 CTA  
+- **防护:** `dragHold`/`scrollHold`/`hover` 先开媒体；禁纯空态指针展开；**`EmptyIslandWidget` 仅 1×1 空白占位，不再画引导文案/按钮**  
+- **相关代码:** `IslandController`、`MediaCompactPresence.openExpandedPanel`、`EmptyIslandWidget`  
 - **自动化:** 不强制（occurrences=1）
 
 ### ocr-empty-notice-noise — OCR 无文字不应上岛报错
@@ -624,12 +624,27 @@
 - **相关代码:** `IslandNoticeCenter`、`AppDelegate.beginLaunchQuietPeriod`、`BatterySession.evaluateConnectAlerts`  
 - **自动化:** `test_islandNoticeBehavior_launchQuietSuppressesEnvironmentalTips`
 
+### launch-shell-morph-slide — 冷启动岛从左滑到中间
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-02）  
+- **症状:** App 刚打开时灵动岛先窄刘海再横向生长成播放岛，像从左边滑到中间  
+- **根因倾向:** 启动先 `panelW≈刘海`，约 1s 后 Now Playing 到位；`morphSpring` 绑 `panelSize` / `shellMorphSignature` 把窄→宽插值成横向滑入  
+- **防护:** `IslandLaunchShellMorphGate` 冷启动约 1.5s 禁壳 morph（进程级，防 `refreshRoot` 重置）；展开弹簧仍可用；`test_uiStyleLock_islandMotion` 钉抑制时长  
+- **相关代码:** `IslandMotion`、`IslandLaunchShellMorphGate`、`IslandContentView.shellMorphAnimation`  
+- **自动化:** 不强制（occurrences=1）；令牌钉在 `test_uiStyleLock_islandMotion`
+
 ---
 
 ## 变更日志
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-02 | 媒体弃 Liquid Glass→实心黑；部署目标 26→15.2；玻璃 makeKey 门闩关闭 |
+| 2026-12-02 | 刘海顶发丝缝：2pt 实色封口；关 OpaqueFill 顶边 AA |
+| 2026-12-02 | 展开/收起动效重做：统一 expandSpring；收起内容滞后裁切；`test_uiStyleLock_islandMotion` |
+| 2026-12-02 | 空态去掉「去添加小组件」；`EmptyIslandWidget` 空白占位 |
+| 2026-12-02 | 冷启动约 1.5s 禁壳 morph（窄刘海→播放岛勿横向滑入） |
 | 2026-12-02 | 媒体路由/列表改 AlwaysVisibleScrollView；滚轮监视不限控制台页 |
 | 2026-12-01 | 媒体设备列表按台数收高（最多 3、无滚动条）；禁固定 sheet 空白 |
 | 2026-12-02 | 媒体顶距禁退回 notchHeight+6；内容下限改 idealContentHeight；钉 usesTightTopInset |
