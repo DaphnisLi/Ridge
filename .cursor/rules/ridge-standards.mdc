@@ -1,40 +1,52 @@
 ---
-description: Ridge 项目总则 — 协作底线与规则索引（仓库内唯一规则目录）
+description: Ridge 项目总则 — 专属规则索引；通用约定见本机 User
 alwaysApply: true
 ---
 
 # Ridge 项目总则
 
-**Ridge** 是独立仓库的 **macOS 灵动岛（Dynamic Island）** App。规则一律放在 **`.cursor/rules/`**（进 Git）。**禁止**写入 `~/.cursor/rules/` 或 Cursor Settings → User Rules 重复同内容。
+**Ridge** 是独立仓库的 **macOS 灵动岛（Dynamic Island）** App。
 
-## 规则索引
+规则分两层：
+
+| 层 | 路径 | 内容 |
+|---|---|---|
+| **本机 User** | `~/.cursor/rules/` | 跨 App 通用（Git、日志、PRODUCT、回归、样式锁、i18n、回复风格、rule-placement…） |
+| **本仓库 Workspace** | `.cursor/rules/`（进 GitHub） | 仅 Ridge 专属（岛、widget、LockedInvariants、设置 UI…） |
+
+增改规则先问落点，见本机 `rule-placement.mdc`。**不要**把通用约定再抄回本目录。
+
+## 本仓库规则索引
 
 | 文件 | 功能 |
 |------|------|
-| `ridge-standards.mdc` | 本文件：总则与索引 |
-| `product-spec.mdc` | **产品说明**：改用户可感行为须同步 `docs/PRODUCT.md` |
-| `regression-catalog.mdc` | 回归目录 + **改完必跑** `./scripts/test-recurring.sh`（仅 recurring；单次问题不强制） |
-| `widget-architecture.mdc` | 小组件扩展契约：如何实现 / 注册新 widget（含 AI 自定义） |
+| `ridge-standards.mdc` | 本文件：总则、索引、对本机通用规则的路径补充 |
+| `widget-architecture.mdc` | 小组件扩展契约 |
 | `island-priority-grades.mdc` | 岛展示四档 A/B/C/D；新能力必须先问档位 |
-| `widget-preview.mdc` | 设置预览：统一假数据组件 `WidgetSamplePreview`；上直角下圆角 |
-| `settings-ui.mdc` | 设置页通用 UI：`SettingsChrome` 色板/字号 + `SettingsUI` 卡片与表单 |
-| `island-notice.mdc` | 岛内通用瞬时通知：`IslandNoticeCenter` / 悬停保活 / 禁滑 |
-| `island-hover-retention.mdc` | **高危**：展开态保展开热区不得退化成刘海；改 Island 悬停必读 |
-| `island-hit-targets.mdc` | **高危**：岛上点击/悬停热区必须够大；图标旁文字同热区 |
-| `ui-style-lock.mdc` | **高危**：修行为时禁止顺手改样式；视觉改动须明确要求 |
-| `locked-invariants.mdc` | **最高危**：经常出问题的通用+组件契约进 `LockedInvariants`；未授权禁改该文件 |
-| `git-workflow.mdc` | 仅在你要求时 commit / 建 PR |
-| `debug-logging.mdc` | 关键路径打日志；修 bug 必看日志，没有则补 |
-| `agent-communication.mdc` | Agent 回复风格 |
-| `desktop-app.mdc` | 桌面端（Mac / 灵动岛边界） |
-| `dev-relaunch.mdc` | 改完后杀光旧进程，只开最新编译的一份 Ridge |
-| `i18n.mdc` | 用户可见文案：`L10n` + String Catalog；AppLog 不进 i18n |
+| `widget-preview.mdc` | 设置预览：统一假数据；上直角下圆角 |
+| `settings-ui.mdc` | 设置页：`SettingsChrome` + `SettingsUI` |
+| `island-notice.mdc` | 岛内瞬时通知 `IslandNoticeCenter` |
+| `island-hover-retention.mdc` | **高危**：展开态保展开热区 |
+| `island-hit-targets.mdc` | **高危**：岛上点击/悬停热区 |
+| `locked-invariants.mdc` | **最高危**：`LockedInvariants`；未授权禁改 |
+| `desktop-app.mdc` | 桌面端边界（Mac / 灵动岛） |
+
+## 对本机通用规则的路径补充（仅 Ridge）
+
+通用流程以本机 User 规则为准；本仓库落地时用这些具体路径：
+
+- **日志**：`AppLog`；常用 tag：`Island` / `Notch` / `Overlay` / `Media` / `Accessibility`
+- **i18n**：`Ridge/Localization/L10n.swift` + 同目录 `.xcstrings`；禁止在 `WidgetManifest` 硬编码用户文案；日志不进 L10n
+- **PRODUCT**：新增能力须先问档位 A/B/C/D（`island-priority-grades.mdc`）；媒体展开见 `docs/PRODUCT.md` §5.2.1；D 档 tip 落 §4
+- **回归**：`docs/REGRESSION_CATALOG.md` + `RidgeTests/RecurringRegressionManifest.swift`；改 `Ridge/**` / 测试 / `project.yml` 后必跑 `./scripts/test-recurring.sh`；改 Island 悬停 / 边距 / 设置预览前先对 catalog
+- **样式锁**：易漂令牌如 `MediaCompactStandbyMetrics`、`IslandStandbyControlChrome`；岛壳只认 `IslandChrome`，设置页只认 `SettingsChrome`；闸门 `test_uiStyleLock_everyPinnedModuleHasAnchoredTest`
+- **改完重启**：`/Applications/Ridge.app`；`./scripts/relaunch-dev.sh`；entitlement 留在 `Ridge/Ridge.entitlements`（脚本会重签）；禁止 ad-hoc 签名与 `rm -rf` 重装
 
 ## 协作底线
 
 - **最小改动**：只改与任务相关的代码
 - **复用优先**：已有组件 / 服务 / 工具先复用，再新写
-- **产品预期**：用户可感行为以 `docs/PRODUCT.md` 为准；改行为必须同步文档（见 `product-spec.mdc`）
+- **产品预期**：用户可感行为以 `docs/PRODUCT.md` 为准；改行为必须同步文档（本机 `product-spec.mdc`）
 - **用户可见错误**：走统一错误展示；禁止把原始异常字符串直接上屏
 - **密钥**：不进仓库；本机密钥文件对话里标明未纳入即可，不要删
 
@@ -42,4 +54,4 @@ alwaysApply: true
 
 - 本仓库**不是** `daphnis-apps` 或 Focal 的子目录
 - 不要往 Focal / `daphnis-apps` 里塞 Ridge 代码；反之亦然
-- 可借鉴 Focal 约定（Git、日志、回复风格、改完即重启），但路径与发版命令以本仓库为准
+- 可借鉴 Focal 约定，但路径与发版命令以本仓库为准

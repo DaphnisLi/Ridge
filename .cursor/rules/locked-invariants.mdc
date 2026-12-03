@@ -53,6 +53,8 @@ lock-id: <与 LockedInvariants.lockID 完全一致>
 
 **禁止**设置任何 bypass 环境变量；无用户授权不得写 stamp。
 
+提交时：pre-commit / recurring 会跑硬拦截；改锁定文件须同批 `LOCKED_AUTH.stamp`，**禁止**用 `--no-verify` 绕过（除非用户点名要求）。
+
 ## 若必须改锁定文件
 
 1. **先停手**，向用户说明：要改的符号 / 要新增的组件分区、原因、用户可感影响  

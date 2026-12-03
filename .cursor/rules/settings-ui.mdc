@@ -112,5 +112,5 @@ SettingsBentoCard {
 1. 新颜色 / 字号 → 先写入 `SettingsChrome`，再引用  
 2. 新表单控件 → 放进 `SettingsUI.swift`，各业务页只调用  
 3. 岛预览 → `SettingsIslandPreviewCard` / `WidgetSamplePreview`（`widget-preview.mdc`）  
-4. 文案 → `L10n`（`i18n.mdc`）  
+4. 文案 → `L10n`（本机 `i18n.mdc` + `ridge-standards` 路径补充）  
 5. `dev-relaunch` 验收

@@ -20,7 +20,12 @@ alwaysApply: true
 ## 产品语气
 
 - UI 文案正式、克制；禁止卖萌、儿戏、过度口语
-- 用户可见字符串走 `L10n` + String Catalog（见 `i18n.mdc`）；禁止大段硬编码散落
+- 用户可见字符串走 `L10n` + String Catalog（路径与禁令见 `ridge-standards.mdc`「路径补充」）；禁止大段硬编码散落
+
+## 改完重启（Ridge）
+
+- 编译 → 杀光旧 Ridge → `ditto` 覆盖 `/Applications/Ridge.app` → 只开这一份（`./scripts/relaunch-dev.sh`）
+- 细节与禁止项见 `ridge-standards.mdc`「路径补充」；通用流程见本机 `dev-relaunch.mdc`
 
 ## 改动范围
 

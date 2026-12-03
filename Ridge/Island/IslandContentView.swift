@@ -30,9 +30,12 @@ struct IslandContentView: View {
     @State private var shelfDropTargeted = false
     /// 媒体列表/设备展开：内容上报的玻璃带高度（不含壳层底 inset）。
     @State private var mediaSheetGlassBand: CGFloat = 0
-    /// 展开内容是否仍画在壳内：收起时滞后于 `isExpandedHere`，先随壳裁切再切待命（禁空黑）。
+    /// 展开内容是否仍画在壳内：收起时滞后于 `isExpandedHere`，高度落定后再切待命。
     @State private var contentShowsExpanded = false
     @State private var collapseContentHoldTask: Task<Void, Never>?
+    /// 可见壳宽高：分轴 `.animation(value:)` 驱动（宽轻过冲 / 高零回弹）。
+    @State private var shellWidth: CGFloat = 160
+    @State private var shellHeight: CGFloat = 32
 
     private var shelfDropEnabled: Bool {
         controlDeck.isModuleEnabled("shelf")
@@ -306,10 +309,15 @@ struct IslandContentView: View {
             settingsRadius: CGFloat(settings.bottomCornerRadius),
             isNotchRightOrb: usesNotchRightOrb,
             isControlDeckPage: runtime.isControlDeckPage,
-            panelWidth: bodySize.width,
-            panelHeight: bodySize.height,
+            panelWidth: shellWidth,
+            panelHeight: shellHeight,
             isCapsulePresentation: overlayUsesCapsule
         )
+    }
+
+    /// 展开/收起（含保活）走分轴贝塞尔；完全收起待命不走这条。
+    private var expandAxisActive: Bool {
+        IslandMotion.expandAnimationEnabled && (isExpandedHere || contentShowsExpanded)
     }
 
     /// 圆岛相对刘海中心右偏；双槽非对称时左移，让加宽的左翼往左伸（与 `IslandController` 可点区一致）。
@@ -342,19 +350,21 @@ struct IslandContentView: View {
         return mediaSheetGlassBand > 0.5 ? 1 : 0
     }
 
-    /// 面板高度接近收起态时内容垂直居中，避免「上贴下空」。
+    /// 面板高度接近收起态时内容垂直居中，避免「上贴下空」。跟可见壳高。
     private var centersCompactContentInPanel: Bool {
         let compactH = NotchGeometry.compactPanelHeight(notchHeight: overlayNotchHeight)
-        return bodySize.height <= compactH + 8
+        return shellHeight <= compactH + 8
     }
 
     var body: some View {
         let shape = IslandOutlineShape(style: outlineStyle, bottomRadius: appliedBottomRadius)
-        // 黑底 OpaqueFill 与面板同高，会撑满 ZStack；收起时必须用 .center，
-        // 否则内容一直贴顶，外层再写 alignment: .center 也无效（ZStack 已满高）。
-        let stackAlignment: Alignment = centersCompactContentInPanel ? .center : .top
-        return ZStack(alignment: stackAlignment) {
-            ZStack(alignment: stackAlignment) {
+        // 壳始终窗内顶心。展开/收起内层也贴顶（禁 .center 顶空缝）；仅待命可居中文案。
+        let contentAlignment: Alignment = {
+            if expandAxisActive { return .top }
+            return centersCompactContentInPanel ? .center : .top
+        }()
+        return ZStack(alignment: .top) {
+            ZStack(alignment: contentAlignment) {
                 // AppKit device 色不透明层：比 SwiftUI Color 经透明窗合成更接近刘海漆黑。
                 // 圆岛改由内容自绘 SwiftUI 黑底——NSView fill 易盖住 Ø32 内的 SF Symbol。
                 // 双槽：左右各自 flush 黑底 + underlap；禁止整条黑底盖住刘海中空或包住右圆岛。
@@ -378,10 +388,10 @@ struct IslandContentView: View {
                             fill: settings.theme.nsFillColor
                         )
                         .allowsHitTesting(false)
-                        .frame(width: leftFillW, height: bodySize.height)
+                        .frame(width: leftFillW, height: shellHeight)
                         .frame(
-                            width: bodySize.width,
-                            height: bodySize.height,
+                            width: shellWidth,
+                            height: shellHeight,
                             alignment: .topLeading
                         )
                         // 刘海态顶封口：勿整条封（会盖住中空刘海），只封左翼顶。
@@ -389,11 +399,11 @@ struct IslandContentView: View {
                             IslandTopEdgeSeal(
                                 fill: settings.theme.nsFillColor,
                                 width: leftFillW,
-                                height: bodySize.height
+                                height: shellHeight
                             )
                             .frame(
-                                width: bodySize.width,
-                                height: bodySize.height,
+                                width: shellWidth,
+                                height: shellHeight,
                                 alignment: .topLeading
                             )
                         }
@@ -407,21 +417,21 @@ struct IslandContentView: View {
                             fill: settings.theme.nsFillColor
                         )
                         .allowsHitTesting(false)
-                        .frame(width: rightFillW, height: bodySize.height)
+                        .frame(width: rightFillW, height: shellHeight)
                         .frame(
-                            width: bodySize.width,
-                            height: bodySize.height,
+                            width: shellWidth,
+                            height: shellHeight,
                             alignment: .topTrailing
                         )
                         if !overlayUsesCapsule {
                             IslandTopEdgeSeal(
                                 fill: settings.theme.nsFillColor,
                                 width: rightFillW,
-                                height: bodySize.height
+                                height: shellHeight
                             )
                             .frame(
-                                width: bodySize.width,
-                                height: bodySize.height,
+                                width: shellWidth,
+                                height: shellHeight,
                                 alignment: .topTrailing
                             )
                         }
@@ -429,8 +439,8 @@ struct IslandContentView: View {
                 } else if drawsIslandChrome, !usesNotchRightOrb {
                     // 媒体展开：整岛 NSVisualEffectView 黑磨砂；其它态不透明黑底。
                     MediaIslandPanelGlassFill(
-                        panelWidth: bodySize.width,
-                        panelHeight: bodySize.height,
+                        panelWidth: shellWidth,
+                        panelHeight: shellHeight,
                         bottomRadius: appliedBottomRadius,
                         outlineStyle: outlineStyle,
                         fill: settings.theme.nsFillColor,
@@ -464,14 +474,18 @@ struct IslandContentView: View {
                     .zIndex(usesNotchRightOrb || usesDualFlushChrome ? 2 : 0)
                 }
             }
-            // 面板框跟已测尺寸走；内容用 fixedSize 自撑，避免矮框 clip 把新页热区裁掉。
-            .frame(width: bodySize.width, height: bodySize.height)
+            // 面板框跟 shell 状态走；分轴贝塞尔常挂在 shellW/H 上（禁同帧双 withAnimation）。
+            // 待命改尺寸走 animateShell 的 disablesAnimations；勿对 isExpandedHere 写 animation(nil)
+            //（会与同帧壳宽变更共用 transaction，把横向 1.08 过冲一起掐掉）。
+            .frame(width: shellWidth, height: shellHeight, alignment: .top)
+            .animation(expandWidthAnimation, value: shellWidth)
+            .animation(expandHeightAnimation, value: shellHeight)
             .animation(.easeOut(duration: 0.18), value: shelfDropSession.isActive)
             .modifier(IslandOuterClipModifier(
                 enabled: appliesOuterClipShape,
                 shape: shape
             ))
-            // 顶心撑开：宽高弹簧 + 胶囊收起略缩；刘海贴顶勿用中心锚。
+            // 刘海 scale 恒为 1；胶囊收起略缩。无 animation(nil) 钉 isExpanded——见上。
             .scaleEffect(
                 IslandMotion.shellScale(
                     isExpanded: isExpandedHere,
@@ -506,14 +520,12 @@ struct IslandContentView: View {
         .environment(\.islandNotchHeight, overlayNotchHeight)
         .environment(\.islandNotchWidth, overlayNotchWidth)
         .environment(\.islandUsesCapsulePresentation, overlayUsesCapsule)
-        // 展开/收起：壳尺寸 + panelSize 同一条 expandSpring（禁再叠 morph 抢帧）。
+        // 展开/收起宽高只绑在上方 shell frame；此处禁再绑 panelSize（会并轨）。
         // 待命形态（双翼等）才走 morph。冷启动约 1.5s 内 morph=nil。
-        .animation(expandSpring, value: isExpandedHere)
-        .animation(expandSpring, value: viewModel.panelSize)
         .animation(shellMorphAnimation, value: shellMorphSignature)
         .animation(shellMorphAnimation, value: runtime.contentEpoch)
-        .animation(expandSpring, value: settings.bottomCornerRadius)
-        .animation(expandSpring, value: settings.theme)
+        .animation(shellMorphAnimation, value: settings.bottomCornerRadius)
+        .animation(shellMorphAnimation, value: settings.theme)
         // 待命出现/消失走 morph；禁止绑每秒 elapsed（会掐右翼 hover）。
         .animation(shellMorphAnimation, value: focusTimer.showsCompactStandby)
         .animation(shellMorphAnimation, value: focusTimerSettings.extendStepMinutes)
@@ -572,13 +584,17 @@ struct IslandContentView: View {
             ])
         }
         .onChange(of: isExpandedHere) { _, expanded in
-            AppLog.info("Island", expanded ? "本屏展开撑开" : "本屏收起收回", [
+            AppLog.warn("Island", expanded ? "本屏展开撑开" : "本屏收起收回", [
                 "capsule": overlayUsesCapsule,
                 "morph": shellMorphSignature,
                 "panelW": Int(bodySize.width),
-                "panelH": Int(bodySize.height)
+                "panelH": Int(bodySize.height),
+                "shellW": Int(shellWidth),
+                "shellH": Int(shellHeight)
             ])
             syncContentShowsExpanded(logicalExpanded: expanded)
+            // 同帧 bodySize 可能已变；显式推一次，避免只靠 onChange(bodySize) 漏跳。
+            animateShell(to: bodySize)
         }
         .allowsHitTesting(
             !overlayHidesForFullscreen
@@ -643,6 +659,8 @@ struct IslandContentView: View {
         }
         .onAppear {
             contentShowsExpanded = isExpandedHere
+            shellWidth = bodySize.width
+            shellHeight = bodySize.height
             syncCompactPanelSizeIfNeeded()
             scheduleLaunchShellMorphUnlock()
         }
@@ -715,14 +733,50 @@ struct IslandContentView: View {
             }
         }
         .onChange(of: bodySize) { _, size in
+            animateShell(to: size)
             AppLog.debug("Island", "岛尺寸已更新", [
                 "expanded": isExpandedHere,
                 "combo": runtime.isComboPage,
                 "w": size.width,
                 "h": size.height,
+                "shellW": Int(shellWidth),
+                "shellH": Int(shellHeight),
                 "radius": appliedBottomRadius,
                 "theme": settings.theme.rawValue
             ])
+        }
+    }
+
+    /// 展开轴：只赋值，曲线靠 `.animation(value: shellW/H)`。待命：瞬时写入。
+    private func animateShell(to size: CGSize) {
+        let fromW = shellWidth
+        let fromH = shellHeight
+        let dw = abs(size.width - fromW)
+        let dh = abs(size.height - fromH)
+        guard dw > 0.5 || dh > 0.5 else { return }
+
+        if expandAxisActive {
+            if dw > 0.5 { shellWidth = size.width }
+            if dh > 0.5 { shellHeight = size.height }
+            // warn：便于对照 /tmp/ridge-app.log 确认过冲路径在跑。
+            AppLog.warn("Island", "壳分轴贝塞尔", [
+                "expand": isExpandedHere,
+                "holdContent": contentShowsExpanded,
+                "fromW": Int(fromW),
+                "fromH": Int(fromH),
+                "toW": Int(size.width),
+                "toH": Int(size.height),
+                "widthBounce": IslandMotion.expandWidthBounce,
+                "ms": 620
+            ])
+            return
+        }
+
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) {
+            shellWidth = size.width
+            shellHeight = size.height
         }
     }
 
@@ -740,35 +794,39 @@ struct IslandContentView: View {
         viewModel.panelSize = next
     }
 
-    /// 展开/收起壳层动画；关闭时为 nil（瞬时）。
-    private var expandSpring: Animation? {
-        IslandMotion.expandSpring(
+    private var expandWidthAnimation: Animation? {
+        IslandMotion.expandWidthAnimation(
             animationSpeed: settings.animationSpeed,
             isCapsule: overlayUsesCapsule
         )
     }
 
-    /// 单↔双颗、tip↔待命等壳层形态生长。
+    private var expandHeightAnimation: Animation? {
+        IslandMotion.expandHeightAnimation(animationSpeed: settings.animationSpeed)
+    }
+
     private var morphSpring: Animation {
         IslandMotion.morphSpring(animationSpeed: settings.animationSpeed)
     }
 
-    /// 冷启动抑制期内为 nil，避免首轮待命尺寸插值成横向滑入。
+    /// 展开/收起保活期禁 morph；冷启动抑制期内 nil。
     private var shellMorphAnimation: Animation? {
-        launchShellMorphGate.allowsMorph ? morphSpring : nil
+        if expandAxisActive { return nil }
+        guard launchShellMorphGate.allowsMorph else { return nil }
+        return morphSpring
     }
 
-    /// App 开启后延迟解禁壳 morph（等 Now Playing 等首轮落地；门闩进程级）。
     private func scheduleLaunchShellMorphUnlock() {
         launchShellMorphGate.scheduleUnlockIfNeeded()
     }
 
-    /// 展开/收起：无壳动画时内容与壳同帧切换。
+    /// 展开当帧切内容；收起保活 620ms 再切待命，并钉死 compact 消顶缝。
     private func syncContentShowsExpanded(logicalExpanded: Bool) {
         collapseContentHoldTask?.cancel()
         collapseContentHoldTask = nil
         if logicalExpanded {
             contentShowsExpanded = true
+            AppLog.info("Island", "展开内容瞬时切换（分轴）")
             return
         }
         let holdNs = IslandMotion.collapseContentHoldNanoseconds(
@@ -779,16 +837,25 @@ struct IslandContentView: View {
             AppLog.info("Island", "收起内容瞬时切换（无壳动画）")
             return
         }
-        AppLog.info("Island", "收起内容滞后裁切", [
-            "holdMs": Int(holdNs / 1_000_000),
-            "speed": String(format: "%.1f", settings.animationSpeed)
+        AppLog.info("Island", "收起内容滞后至竖向落定", [
+            "holdMs": Int(holdNs / 1_000_000)
         ])
         collapseContentHoldTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: holdNs)
             guard !Task.isCancelled else { return }
             guard !isExpandedHere else { return }
             contentShowsExpanded = false
-            AppLog.info("Island", "收起内容已切回待命")
+            let compact = compactSize
+            var snap = Transaction()
+            snap.disablesAnimations = true
+            withTransaction(snap) {
+                shellWidth = compact.width
+                shellHeight = compact.height
+            }
+            AppLog.info("Island", "收起内容已切回待命", [
+                "shellW": Int(compact.width),
+                "shellH": Int(compact.height)
+            ])
         }
     }
 

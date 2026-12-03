@@ -642,6 +642,8 @@
 |---|---|
 | 2026-12-02 | 媒体弃 Liquid Glass→实心黑；部署目标 26→15.2；玻璃 makeKey 门闩关闭 |
 | 2026-12-02 | 刘海顶发丝缝：2pt 实色封口；关 OpaqueFill 顶边 AA |
+| 2026-12-03 | 展开宽轴改 spring(bounce:0.18) 恢复横向跳动；高轴仍零回弹贝塞尔；禁 isExpanded animation(nil) 掐过冲 |
+| 2026-12-03 | 展开/收起恢复 Apple Fluid Spring 分轴贝塞尔（宽 1.08 / 高零回弹 @620ms）；禁外层 transaction 清动画 |
 | 2026-12-02 | 展开/收起动效重做：统一 expandSpring；收起内容滞后裁切；`test_uiStyleLock_islandMotion` |
 | 2026-12-02 | 空态去掉「去添加小组件」；`EmptyIslandWidget` 空白占位 |
 | 2026-12-02 | 冷启动约 1.5s 禁壳 morph（窄刘海→播放岛勿横向滑入） |
