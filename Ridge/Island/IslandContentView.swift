@@ -474,12 +474,12 @@ struct IslandContentView: View {
                     .zIndex(usesNotchRightOrb || usesDualFlushChrome ? 2 : 0)
                 }
             }
-            // 面板框跟 shell 状态走；分轴贝塞尔常挂在 shellW/H 上（禁同帧双 withAnimation）。
-            // 待命改尺寸走 animateShell 的 disablesAnimations；勿对 isExpandedHere 写 animation(nil)
-            //（会与同帧壳宽变更共用 transaction，把横向 1.08 过冲一起掐掉）。
-            .frame(width: shellWidth, height: shellHeight, alignment: .top)
-            .animation(expandWidthAnimation, value: shellWidth)
+            // 双 `.frame` 分轴（先高后宽）：同 frame 写宽高会并轨，一轴盖掉另一轴。
+            // 待命改尺寸走 animateShell 的 disablesAnimations；禁同帧双 withAnimation。
+            .frame(height: shellHeight, alignment: .top)
             .animation(expandHeightAnimation, value: shellHeight)
+            .frame(width: shellWidth, alignment: .top)
+            .animation(expandWidthAnimation, value: shellWidth)
             .animation(.easeOut(duration: 0.18), value: shelfDropSession.isActive)
             .modifier(IslandOuterClipModifier(
                 enabled: appliesOuterClipShape,
@@ -766,7 +766,7 @@ struct IslandContentView: View {
                 "fromH": Int(fromH),
                 "toW": Int(size.width),
                 "toH": Int(size.height),
-                "widthBounce": IslandMotion.expandWidthBounce,
+                "widthDamping": IslandMotion.expandWidthDamping,
                 "ms": 620
             ])
             return

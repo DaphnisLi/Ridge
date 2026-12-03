@@ -642,6 +642,7 @@
 |---|---|
 | 2026-12-02 | 媒体弃 Liquid Glass→实心黑；部署目标 26→15.2；玻璃 makeKey 门闩关闭 |
 | 2026-12-02 | 刘海顶发丝缝：2pt 实色封口；关 OpaqueFill 顶边 AA |
+| 2026-12-03 | 展开分轴改双 `.frame`（先高后宽）+ 宽 spring(0.62,0.80)；同 frame 并轨会掐横弹 |
 | 2026-12-03 | 展开宽轴改 spring(bounce:0.18) 恢复横向跳动；高轴仍零回弹贝塞尔；禁 isExpanded animation(nil) 掐过冲 |
 | 2026-12-03 | 展开/收起恢复 Apple Fluid Spring 分轴贝塞尔（宽 1.08 / 高零回弹 @620ms）；禁外层 transaction 清动画 |
 | 2026-12-02 | 展开/收起动效重做：统一 expandSpring；收起内容滞后裁切；`test_uiStyleLock_islandMotion` |
