@@ -803,7 +803,7 @@ struct IslandContentView: View {
                 "fromH": Int(fromH),
                 "toW": Int(size.width),
                 "toH": Int(size.height),
-                "widthSpring": "stiffness 160 / damping 14.0",
+                "widthSpring": "stiffness 100 / damping 11.0",
                 "heightCurve": "0.22,1,0.36,1",
                 "ms": Int(duration * 1000)
             ])
@@ -1296,8 +1296,8 @@ private struct IslandBody: View {
 }
 
 /// 壳尺寸分轴动画驱动器：
-/// - 宽：参考页 Apple Fluid Spring 的阻尼振子（m=1, k=160, c=14）→ 水平回弹/抖动
-/// - 高：`timingCurve(0.22, 1, 0.36, 1)` @620ms → 竖向零回弹
+/// - 宽：参考页 Apple Fluid Spring 的阻尼振子（m=1, k=100, c=11）→ 水平回弹/抖动（收起后更慢）
+/// - 高：`timingCurve(0.22, 1, 0.36, 1)` @450ms 展开 / 300ms 收起 → 竖向零回弹
 /// 逐帧写入 @State，避开 SwiftUI「同帧两条 withAnimation 会并轨/吞掉」的问题，
 /// 并让宽度抖动在高轴已落定后继续，形成「缩成小岛后再横向抖一下」。
 final class IslandShellSpringDriver {

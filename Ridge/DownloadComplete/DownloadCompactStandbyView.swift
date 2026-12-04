@@ -203,62 +203,43 @@ struct DownloadCompactStandbyView: View {
 
     // MARK: - 全岛
 
+    /// 满岛：左图标+名 · 中留白（刘海）· 右估速/打开。
+    /// 禁止 GeometryReader：测试台 tipCell hugs + fixedSize 下理想宽≈0，会塌成竖条只剩图标（同媒体收起）。
     private var fullStandbyBody: some View {
-        GeometryReader { geo in
-            let total = max(geo.size.width, 1)
-            let notch = min(max(notchWidth, 1), total * 0.72)
-            let wing = max(0, (total - notch) / 2)
-            let titleBudget = max(0, wing - iconSide - leftClusterSpacing)
-            HStack(spacing: 0) {
-                HStack(spacing: leftClusterSpacing) {
-                    leadIcon
-                        .frame(width: iconSide)
-                    IslandCompactTitleMarquee(
-                        text: fileName,
-                        animated: true,
-                        visibleWidth: titleBudget,
-                        fontSize: 13,
-                        fontWeight: .semibold,
-                        foreground: Color.white.opacity(0.95),
-                        logTag: "Download"
-                    )
-                }
-                .frame(width: wing, alignment: .leading)
-                .clipped()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: performTap)
-                .accessibilityAddTraits(.isButton)
-
-                Color.clear
-                    .frame(width: notch)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: performTap)
-                    .accessibilityHidden(true)
-
-                fullIslandRightWing(width: wing)
+        HStack(spacing: 0) {
+            HStack(spacing: leftClusterSpacing) {
+                leadIcon
+                    .frame(width: iconSide)
+                Text(fileName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.95))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .layoutPriority(1)
             }
-            .frame(width: total, height: geo.size.height)
-        }
-    }
-
-    @ViewBuilder
-    private func fullIslandRightWing(width: CGFloat) -> some View {
-        if phase == .downloading {
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
-                fullIslandTrailingStatus
-            }
-            .frame(width: width, alignment: .trailing)
+            .layoutPriority(1)
             .contentShape(Rectangle())
             .onTapGesture(perform: performTap)
-        } else {
-            // 完成态禁止 SwiftUI tap 盖住 AppKit「打开」。
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
-                    .allowsHitTesting(false)
-                fullIslandTrailingStatus
-            }
-            .frame(width: width, alignment: .trailing)
+            .accessibilityAddTraits(.isButton)
+
+            Spacer(minLength: max(notchWidth * 0.35, 24))
+                .contentShape(Rectangle())
+                .onTapGesture(perform: performTap)
+                .accessibilityHidden(true)
+
+            fullIslandTrailingStatus
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .frame(
+            minWidth: SettingsIslandPreviewWidth.library,
+            minHeight: SettingsIslandPreviewWidth.tipBarHeight
+        )
+        .onAppear {
+            AppLog.debug("Download", "全岛待命布局", [
+                "phase": phase.rawValue,
+                "file": fileName,
+                "notch": Int(notchWidth)
+            ])
         }
     }
 
@@ -362,11 +343,11 @@ struct DownloadCompactStandbyView: View {
                 }
             )
         }
+        // 与库卡 / 会议 tip 同款 290×30 chrome，测试台 hugs 壳也不再塌宽。
         return AnyView(
-            card
-                .padding(.horizontal, IslandChrome.contentHorizontal)
-                .padding(.bottom, IslandChrome.compactTipBottom)
-                .frame(minHeight: 34)
+            WidgetSamplePreview.meetingMatchedCompactChrome {
+                card
+            }
         )
     }
 }

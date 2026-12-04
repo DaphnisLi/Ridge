@@ -121,6 +121,7 @@ struct DownloadCompleteTipWidgetConfigSection: View {
                     symbol: "arrow.down.circle.fill",
                     tint: SettingsChrome.primary,
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
+                    hugsContent: true,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 ),
@@ -131,6 +132,7 @@ struct DownloadCompleteTipWidgetConfigSection: View {
                     symbol: "checkmark.circle.fill",
                     tint: SettingsChrome.secondary,
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
+                    hugsContent: true,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 ),
@@ -141,6 +143,7 @@ struct DownloadCompleteTipWidgetConfigSection: View {
                     symbol: "rectangle.righthalf.inset.filled",
                     tint: SettingsChrome.primary,
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
+                    hugsContent: true,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 ),

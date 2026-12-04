@@ -3462,7 +3462,7 @@ enum L10n {
         static var pageSubtitle: String {
             tr(
                 "test_lab.page_subtitle",
-                "仅本地 DEBUG 可见。按组件分卡，每卡可投该组件全部上岛状态；页底图鉴同样按组件排列，点击样张上岛。正式包无此页。"
+                "仅本地 DEBUG 可见。按组件分卡：样张与调试操作同卡；点击样张投真岛。正式包无此页。"
             )
         }
 

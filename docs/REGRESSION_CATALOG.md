@@ -574,6 +574,26 @@
 - **相关代码:** `FullscreenMonitor` / `IslandFullscreenHidePolicy.windowCoversDisplay` / `IslandOverlaySession.hidesForFullscreen`  
 - **自动化:** `test_islandFullscreenHide_perDisplayOnlyCoveredScreen`（occurrences=1 不强制 recurring）
 
+### media-standby-preview-collapse — 媒体待命预览缩成小黑团
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-04：测试台 / 设置「待命」只剩封面+律动挤在窄黑团，灰舞台大片留白）  
+- **症状:** 待命样张远窄于真岛刘海档；下圆角相对宽高过大，看起来像小胶囊团  
+- **根因倾向:** 测试台 `panelCell` 默认 hugs，内容固有宽≈封面+律动；设置页 `maxIslandWidth = mediaCompactWidth`（88）+ hugs  
+- **防护:** 测试台待命走 `tipCell` + `meetingMatchedCompactChrome`；设置待命定宽 `mediaCompactPanelWidth(110)` 且 `hugsContent: false`  
+- **相关代码:** `IslandStyleGallerySection.liveMediaRows`、`MediaSettingsPane.stageOption`  
+- **自动化:** 不强制（occurrences=1）
+
+### download-complete-preview-collapse — 测试台下载「整岛」样张塌成竖条
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-04：岛测试台「下载中/完成 · 整岛」只剩图标竖胶囊）  
+- **症状:** 上岛状态里整岛样张呈窄竖黑条，看不到文件名 / 估速 /「打开」；半岛半翼样张仍正常  
+- **根因倾向:** `fullStandbyBody` 用 `GeometryReader`，在 tipCell `hugsContent` + `fixedSize` 下理想宽≈0（与媒体收起同坑）  
+- **防护:** **禁止**全岛 `GeometryReader`；改 HStack + `minWidth = library`；`previewSample` 走 `meetingMatchedCompactChrome`  
+- **相关代码:** `DownloadCompactStandbyView.fullStandbyBody` / `previewSample`、`IslandTestLabGallerySamples.tipDownloadCompleteRows`  
+- **自动化:** 不强制（occurrences=1）
+
 ### download-complete-phase-stuck — 下载完成后仍停在「下载中」
 
 - **recurring:** false  
@@ -640,7 +660,11 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-04 | 收起后宽轴抖动再放缓：k 160→100、c 14→11；`test_uiStyleLock_islandMotion` |
+| 2026-12-04 | 媒体待命预览：测试台 tipCell+meetingMatchedCompactChrome；设置定宽刘海档，禁 88 hugs 小黑团 |
+| 2026-12-04 | 下载整岛预览：去掉 GeometryReader + meetingMatchedCompactChrome；catalog `download-complete-preview-collapse` |
 | 2026-12-04 | LayoutMatrix v8：「已复制」半岛右翼（最低）；其它 D 满岛覆盖；`island-notice-layout-matrix` |
+| 2026-12-04 | 岛测试台：样张与调试操作同卡（取消页底独立图鉴） |
 | 2026-12-04 | 音乐展开：熏黑曲线锁回上 1/3→底 0.8；折射≠发白 |
 | 2026-12-04 | 音乐展开玻璃：熏黑改叠玻璃之上，避免只剩底边折射 |
 | 2026-12-04 | 音乐展开 smoked glass：纯黑段 2/3→1/3，自 1/3 过渡到底 0.8；`test_uiStyleLock_mediaExpandedPanel` |

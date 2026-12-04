@@ -1,61 +1,43 @@
 #if DEBUG
 import SwiftUI
 
-/// 岛测试台下方「样式图鉴」：用与设置预览相同的假数据组件，把当前真样式全状态铺开。
-/// 点击样张会经 `IslandTestHarness` 投到真岛。仅 DEBUG；Release 无此类型。
-struct IslandStyleGallerySection: View {
+/// 岛测试台各组件卡内嵌的样式样张（与调试按钮同卡）。
+/// 点击样张经 `IslandTestHarness` 投真岛。仅 DEBUG。
+enum IslandTestLabGalleryComponent: String, CaseIterable {
+    case meeting, ai, move, ram, process, peripheral, macBattery
+    case systemFocus, download, capture, media, focus, worldStocks, deck
+}
+
+struct IslandTestLabGallerySamples: View {
+    let component: IslandTestLabGalleryComponent
     private var harness: IslandTestHarness { .shared }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-            galleryHeader
-
-            // 按组件分卡，与上方测试工具分区一致。
-            galleryGroup(title: L10n.TestLab.galleryMeeting) { tipMeetingRows }
-            galleryGroup(title: L10n.TestLab.galleryAI) { tipAIRows }
-            galleryGroup(title: L10n.TestLab.galleryMove) { tipMoveRows }
-            galleryGroup(title: L10n.TestLab.galleryRAM) { tipRAMRows }
-            galleryGroup(title: L10n.TestLab.galleryProcess) { tipProcessRows }
-            galleryGroup(title: L10n.TestLab.galleryPeripheral) { tipPeripheralRows }
-            galleryGroup(title: L10n.TestLab.galleryMacBattery) { tipMacBatteryRows }
-            galleryGroup(title: L10n.TestLab.gallerySystemFocus) { tipSystemFocusRows }
-            galleryGroup(title: L10n.TestLab.galleryDownloadComplete) { tipDownloadCompleteRows }
-            galleryGroup(title: L10n.TestLab.galleryCapture) { tipCaptureRows }
-            galleryGroup(title: L10n.TestLab.galleryMedia) { liveMediaRows }
-            galleryGroup(title: L10n.TestLab.galleryFocus) { liveFocusRows }
-            galleryGroup(title: L10n.TestLab.galleryWorldStocks) { liveWorldAndStocks }
-            galleryGroup(title: L10n.TestLab.galleryDeck) { deckRows }
-        }
-        .onAppear {
-            AppLog.info("TestLab", "样式图鉴已显示（按组件）")
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.TestLab.galleryTapHint)
+                .font(SettingsChrome.Font.footnote)
+                .foregroundStyle(SettingsChrome.primary)
+            samples
         }
     }
 
-    private var galleryHeader: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(SettingsChrome.primary.opacity(0.12))
-                    Image(systemName: "rectangle.grid.3x2")
-                        .font(SettingsChrome.Font.iconInline)
-                        .foregroundStyle(SettingsChrome.primary)
-                }
-                .frame(width: 28, height: 28)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.TestLab.galleryTitle)
-                        .font(SettingsChrome.Font.sectionTitle)
-                        .foregroundStyle(SettingsChrome.onSurface)
-                    Text(L10n.TestLab.gallerySubtitle)
-                        .font(SettingsChrome.Font.caption)
-                        .foregroundStyle(SettingsChrome.onSurfaceVariant)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(L10n.TestLab.galleryTapHint)
-                        .font(SettingsChrome.Font.footnote)
-                        .foregroundStyle(SettingsChrome.primary)
-                }
-            }
+    @ViewBuilder
+    private var samples: some View {
+        switch component {
+        case .meeting: tipMeetingRows
+        case .ai: tipAIRows
+        case .move: tipMoveRows
+        case .ram: tipRAMRows
+        case .process: tipProcessRows
+        case .peripheral: tipPeripheralRows
+        case .macBattery: tipMacBatteryRows
+        case .systemFocus: tipSystemFocusRows
+        case .download: tipDownloadCompleteRows
+        case .capture: tipCaptureRows
+        case .media: liveMediaRows
+        case .focus: liveFocusRows
+        case .worldStocks: liveWorldAndStocks
+        case .deck: deckRows
         }
     }
 
@@ -402,18 +384,20 @@ struct IslandStyleGallerySection: View {
 
     private var liveMediaRows: some View {
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
-            panelCell(
+            // 待命：与库卡同款 meetingMatchedCompactChrome；禁止 panelCell hugs 塌成封面+律动小黑团。
+            tipCell(
                 label: L10n.TestLab.galleryMediaStandby,
-                maxWidth: SettingsIslandPreviewWidth.standby,
+                stageMinHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                 onTap: { harness.presentMediaStandby() }
             ) {
-                MediaCompactStandbyView.previewSample(animatedEqualizer: false)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
+                WidgetSamplePreview.meetingMatchedCompactChrome {
+                    MediaCompactStandbyView.previewSample(animatedEqualizer: false)
+                }
             }
             panelCell(
                 label: L10n.TestLab.galleryMediaExpanded,
                 maxWidth: SettingsIslandPreviewWidth.expanded,
+                hugs: false,
                 onTap: { harness.presentMediaExpanded() }
             ) {
                 MediaIslandCardView.previewSample(animatedEqualizer: false)
@@ -545,21 +529,6 @@ struct IslandStyleGallerySection: View {
     }
 
     // MARK: - Layout helpers
-
-    private func galleryGroup<Content: View>(
-        title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        SettingsCard {
-            VStack(alignment: .leading, spacing: SettingsChrome.Spacing.cardInner) {
-                Text(title)
-                    .font(SettingsChrome.Font.cardTitle)
-                    .foregroundStyle(SettingsChrome.onSurface)
-                content()
-            }
-            .padding(SettingsChrome.Spacing.cardPadding)
-        }
-    }
 
     private func galleryRow<Content: View>(
         title: String,

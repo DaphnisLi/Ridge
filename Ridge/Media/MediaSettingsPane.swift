@@ -52,13 +52,16 @@ struct MediaWidgetConfigSection: View {
             badge: tab.stageBadge,
             symbol: tab.symbol,
             tint: tab.tint,
-            // 收起预览跟真岛窄地板；展开仍用 standby/expanded 档。
+            // 待命按典型刘海预览宽（110+两侧翼），勿用胶囊地板 88（会缩成小黑团）。
+            // hugs 关掉，黑岛定宽，封面↔律动才能拉开。
             maxIslandWidth: tab.isCompact
-                ? NotchGeometry.mediaCompactWidth
+                ? NotchGeometry.mediaCompactPanelWidth(notchWidth: 110)
                 : SettingsIslandPreviewWidth.expanded,
-            hugsContent: tab.isCompact,
+            hugsContent: false,
             outlineStyle: .panel,
-            minStageHeight: tab.isCompact ? 100 : 168,
+            minStageHeight: tab.isCompact
+                ? SettingsIslandPreviewWidth.tipStageMinHeight
+                : 168,
             compactShell: tab.isCompact
         )
     }

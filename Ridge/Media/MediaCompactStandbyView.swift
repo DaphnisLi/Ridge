@@ -66,6 +66,7 @@ struct MediaCompactStandbyView: View {
     }
 
     /// 满岛收起：左封面 · 右律动；中间 Spacer 留给刘海/留白。
+    /// hugs 预览须由外层给宽（`meetingMatchedCompactChrome` / 真岛 panelWidth）；禁再靠本视图「自己撑开」。
     private var fullStandbyBody: some View {
         HStack(spacing: 0) {
             artworkThumb
