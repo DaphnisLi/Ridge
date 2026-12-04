@@ -33,7 +33,7 @@
 | `meeting-tip-stays-after-join` | 点入会后 tip 仍不消失 | ≥3 | 已入会仍贴着会前提示；tick/改选把同一场贴回 | 会话级 `dismissedAfterJoinID` + publish 拒投；`test_meetingTipAfterJoin_*` |
 | `meeting-join-wrong-calendar-url` | 入会打开日程页而非会议室 | ≥2 | 点入会进 Google/Outlook 日程；钉钉丢会议号 | 跳过日程页；先扫平台；钉钉原 https；`test_meetingJoinLink_*` |
 | `settings-session-swallows-transient-notice` | 设置开着 / 不悬停就看不见 tip | 3 | 改 RAM 阈值仅入槽；测试台创建会议悬停才见 | 仅设计 sticky 挡；`settingsBlocksProgrammaticNoticeExpand`；`test_shelfCopiedNoticeMiss_settingsBlocksStickyForceExpand` |
-| `island-notice-layout-matrix` | 岛展示权重 / 左右组合漏测 | 2 | 音乐×专注、C 盖右翼专注、会议盖播放等组合易漏改 | 真值表 32 格 + 全 C 盖专注 + 翼宽 + 权重阶梯；`test_islandNoticeLayoutMatrix_*` |
+| `island-notice-layout-matrix` | 岛展示权重 / 左右组合漏测 | 3 | 音乐×专注、D 满岛盖常驻、会议盖播放等组合易漏改 | 真值表 64 格 + 全 D 满岛盖 + 半岛仅四者 + 权重阶梯；`test_islandNoticeLayoutMatrix_*` |
 | `island-notice-behavior` | 免打扰 / 自动收 / 收岛策略漏测 | 2 | 点免打扰 tip 仍挂；改阈值 mute 不失效；悬停空岛 | `shouldDismissNow` 时钟注入 + Center FIFO + 专注待命；`test_islandNoticeBehavior_*` |
 | `ui-style-drift` | 修行为时顺手改样式 | ≥3 | 间距/字号/圆角/写死宽被「微调」；律动-时长距、胶囊宽、圆钮视觉径反复漂 | 令牌进 `*Metrics`/`UIStyleLock`；`test_uiStyleLock_*` 钉死数值 |
 | `capsule-idle-empty-black` | 空闲仍露出空黑岛 / 外接悬停不显 | ≥10 | 外接空黑；**有刘海空闲叠假刘海**；跨屏漏收；它屏压坏媒体；勾选乱套 | `LockedInvariants.Capsule` 空闲藏条含非胶囊；MultiDisplay；stamp+guard；`test_lockedInvariants_*` / `test_multiDisplay_*` |
@@ -164,11 +164,11 @@
 ### island-notice-layout-matrix — 岛展示权重 / 左右组合漏测
 
 - **recurring:** true  
-- **occurrences:** 2（2026-11-17：音乐×专注并存规则；同日固化取色/会议>播放>专注>C 与 C 盖右翼专注）  
-- **症状:** 改布局只测几条组合，其它格（会议+播放+专注+C 等）易漏改、行为漂移  
+- **occurrences:** 3（2026-11-17：音乐×专注并存规则；同日固化取色/会议>播放>专注>C 与 C 盖右翼专注；**2026-12-04：D 改满岛覆盖常驻，半岛仅会议/下载/计时/音乐**）  
+- **症状:** 改布局只测几条组合，其它格（会议+播放+专注+D 等）易漏改、行为漂移；D 误与常驻并排半岛  
 - **根因倾向:** 布局是多维真值表，零散 assert 盖不全；新增 tip case 不进契约表  
-- **防护:** `IslandNoticeLayoutMatrixTests`：A×会议×播放×专注×C 共 32 格；全部 tip 契约穷尽 switch；投递/FIFO/独占；C 盖专注再恢复；**权重阶梯命名规则**；**每一种 C** 盖右翼再恢复；有 B 时 C 永不占左；RAM/进程结束单独紧凑翼 vs 并排标准翼  
-- **相关代码:** `IslandNoticeSlotPolicy.resolvedLayout`、`IslandNoticePayload`  
+- **防护:** `IslandNoticeLayoutMatrixTests`：A×会议×播放×下载×专注×已复制 共 64 格；全部 tip 契约穷尽 switch；投递/FIFO/独占；**已复制半岛右翼**；**其它 D 满岛盖常驻再恢复**；**权重阶梯**（A > 满岛非复制 D > 半岛会议>下载>计时>音乐>已复制）；RAM/进程结束满岛紧凑翼；`LockedInvariants.LayoutMatrix` v8  
+- **相关代码:** `IslandNoticeSlotPolicy.resolvedLayout`、`LockedInvariants.LayoutMatrix`、`IslandNoticePayload`  
 - **自动化:** `test_islandNoticeLayoutMatrix_*`（进 recurring 套件）
 
 ### island-notice-behavior — 免打扰 / 自动收 / 收岛策略漏测
@@ -640,6 +640,8 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-04 | LayoutMatrix v8：「已复制」半岛右翼（最低）；其它 D 满岛覆盖；`island-notice-layout-matrix` |
+| 2026-12-04 | LayoutMatrix v7：D tip 满岛覆盖常驻；半岛仅会议/下载/计时/音乐；`island-notice-layout-matrix` +1 |
 | 2026-12-04 | 双翼黑底高禁 max(shellH)：壳 33→dual 32 时翼不再探出刘海 |
 | 2026-12-04 | 半岛收起高减 0.5pt，回刘海齐平（`compactPeninsulaHeightExtra`=0） |
 | 2026-12-04 | capsule-idle +1：有刘海空闲也藏空黑岛；Locked Capsule v6 |

@@ -15,7 +15,7 @@ import Foundation
 /// **禁止**在调用方再抄一套同义分支，否则锁会失效。
 enum LockedInvariants {
     /// 文件身份；测试钉死，防止整文件被换皮却漏测。扩分区须 bump。
-    static let lockID = "ridge.locked-invariants.v6"
+    static let lockID = "ridge.locked-invariants.v8"
 
     // MARK: - island-hover-retention / media-compact / shelf-magnetic
 
@@ -514,16 +514,42 @@ enum LockedInvariants {
 
     // MARK: - island-notice-layout-matrix
 
-    /// A > B > C > D；C 内下载 > 计时。实现与 `IslandNoticeSlotPolicy.resolvedLayout` 必须一致。
+    /// A > 满岛非复制 D > 半岛；半岛内会议 > 下载 > 计时 > 音乐 > 已复制（复制只居右）。
+    /// 实现与 `IslandNoticeSlotPolicy.resolvedLayout` 必须一致。
     enum LayoutMatrix {
+        /// 「已复制」参与半岛；其它 secondary D 满岛覆盖。
+        static func isPeninsulaCopy(_ payload: IslandNoticePayload) -> Bool {
+            if case .clipboardCaptureHint(let id, _, _) = payload {
+                return CopiedNotice.isCopiedTipID(id)
+            }
+            return false
+        }
+
         static func resolvedLayout(_ slots: IslandNoticeSlots) -> IslandNoticeLayout {
             if let primary = slots.primary, primary.displayLane == .exclusive {
                 return .fullNotice(primary)
             }
-            if let primary = slots.primary {
-                if let secondary = slots.secondary {
-                    return .dual(left: .notice(primary), right: .notice(secondary))
+            if let secondary = slots.secondary {
+                if isPeninsulaCopy(secondary) {
+                    // 已复制：半岛右翼（最低），暂盖右翼下载/计时。
+                    if let primary = slots.primary {
+                        return .dual(left: .notice(primary), right: .notice(secondary))
+                    }
+                    if slots.mediaResident {
+                        return .dual(left: .media, right: .notice(secondary))
+                    }
+                    if slots.downloadResident {
+                        return .dual(left: .download, right: .notice(secondary))
+                    }
+                    if slots.focusResident {
+                        return .dual(left: .focus, right: .notice(secondary))
+                    }
+                    return .fullNotice(secondary)
                 }
+                // 其它 D：满岛覆盖常驻。
+                return .fullNotice(secondary)
+            }
+            if let primary = slots.primary {
                 if slots.downloadResident {
                     return .dual(left: .notice(primary), right: .download)
                 }
@@ -533,9 +559,6 @@ enum LockedInvariants {
                 return .fullNotice(primary)
             }
             if slots.mediaResident {
-                if let secondary = slots.secondary {
-                    return .dual(left: .media, right: .notice(secondary))
-                }
                 if slots.downloadResident {
                     return .dual(left: .media, right: .download)
                 }
@@ -545,19 +568,10 @@ enum LockedInvariants {
                 return .fullMedia
             }
             if slots.downloadResident {
-                if let secondary = slots.secondary {
-                    return .dual(left: .download, right: .notice(secondary))
-                }
                 if slots.focusResident {
                     return .dual(left: .download, right: .focus)
                 }
                 return .fullDownload
-            }
-            if let secondary = slots.secondary {
-                if slots.focusResident {
-                    return .dual(left: .focus, right: .notice(secondary))
-                }
-                return .fullNotice(secondary)
             }
             if slots.focusResident {
                 return .fullFocus

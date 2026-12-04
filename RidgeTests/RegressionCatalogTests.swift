@@ -2079,9 +2079,12 @@ final class RegressionCatalogTests: XCTestCase {
         let withB = IslandNoticeSlotPolicy.applying(incoming: meeting, to: solo!)
         XCTAssertEqual(
             withB?.resolvedLayout,
-            .dual(left: .notice(meeting), right: .notice(ram))
+            .fullNotice(ram),
+            "D 满岛盖会议，不并排半岛"
         )
+        XCTAssertEqual(withB?.primary?.id, meeting.id)
         XCTAssertTrue(withB?.usesDualFlushChrome == true)
+        XCTAssertTrue(withB?.usesDualFlushCompactWings == true)
         XCTAssertFalse(withB?.usesDualFlushTrailingOnly == true)
     }
 
@@ -2130,9 +2133,12 @@ final class RegressionCatalogTests: XCTestCase {
         let withB = IslandNoticeSlotPolicy.applying(incoming: meeting, to: solo!)
         XCTAssertEqual(
             withB?.resolvedLayout,
-            .dual(left: .notice(meeting), right: .notice(ended))
+            .fullNotice(ended),
+            "D 满岛盖会议，不并排半岛"
         )
+        XCTAssertEqual(withB?.primary?.id, meeting.id)
         XCTAssertTrue(withB?.usesDualFlushChrome == true)
+        XCTAssertTrue(withB?.usesDualFlushCompactWings == true)
     }
 
     /// 多条非专注 C：FIFO 排队，同时只展示一条；收起后出下一条。
@@ -2194,7 +2200,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(withMeeting?.primary?.id, meeting.id)
         XCTAssertEqual(withMeeting?.resolvedLayout, .fullNotice(meeting))
 
-        // B + 短 C → 左 B 右 C
+        // B + 已复制 → 左会议右圆岛半岛
         let dual = IslandNoticeSlotPolicy.applying(incoming: copy, to: withMeeting!)
         XCTAssertEqual(dual?.primary?.id, meeting.id)
         XCTAssertEqual(dual?.secondary?.id, copy.id)
@@ -2203,6 +2209,7 @@ final class RegressionCatalogTests: XCTestCase {
             .dual(left: .notice(meeting), right: .notice(copy))
         )
         XCTAssertFalse(dual?.anyUsesNotchRightOrbChrome == true)
+        XCTAssertTrue(dual?.usesDualFlushWithRightOrb == true)
 
         // 久坐后来：复制仍展示，久坐入队（FIFO，不再靠 rank 盖掉）
         let moveQueued = IslandNoticeSlotPolicy.applying(incoming: move, to: dual!)
@@ -2237,7 +2244,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(afterExclusive.resolvedLayout, .fullFocus)
     }
 
-    /// 专注 / 音乐常驻：独满岛；+短 C 左右并排；C 没后 B/专注回满岛。
+    /// 专注 / 音乐常驻：独满岛或半岛；+D 满岛覆盖；D 没后 B/专注回原形态。
     func test_islandNoticeDualSlots_focusResidentLayouts() {
         let meeting = IslandNoticePayload.meetingLead(meetingID: "focus-m")
         let copy = IslandNoticePayload.clipboardCaptureHint(
@@ -2254,6 +2261,7 @@ final class RegressionCatalogTests: XCTestCase {
             focusCopy?.resolvedLayout,
             .dual(left: .focus, right: .notice(copy))
         )
+        XCTAssertTrue(focusCopy?.usesDualFlushWithRightOrb == true)
 
         let meetingFocus = IslandNoticeSlotPolicy.applying(
             incoming: meeting,
@@ -2264,7 +2272,7 @@ final class RegressionCatalogTests: XCTestCase {
             .dual(left: .notice(meeting), right: .focus)
         )
 
-        // B 会议满岛中来短 C → 左右；C 没后会议回满岛
+        // B 会议满岛中来已复制 → 半岛右翼；撤后会议回满岛
         let meetingOnly = IslandNoticeSlotPolicy.applying(incoming: meeting, to: IslandNoticeSlots())
         XCTAssertEqual(meetingOnly?.resolvedLayout, .fullNotice(meeting))
         let meetingCopy = IslandNoticeSlotPolicy.applying(incoming: copy, to: meetingOnly!)
@@ -2283,7 +2291,7 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertTrue(mediaFocus.usesDualFlushChrome)
 
-        // 右翼已是专注时来 C → C 盖住专注；C 撤后专注回到右翼
+        // 半岛上有专注时来已复制 → 右翼圆岛；撤后半岛恢复
         let mediaFocusCopy = IslandNoticeSlotPolicy.applying(incoming: copy, to: mediaFocus)
         XCTAssertEqual(
             mediaFocusCopy?.resolvedLayout,
@@ -2296,7 +2304,7 @@ final class RegressionCatalogTests: XCTestCase {
             IslandNoticeLayout.dual(left: .media, right: .focus)
         )
 
-        // 会议 + 专注，右翼来 C → 同理盖住再恢复
+        // 会议 + 专注，来已复制 → 同理右翼盖住再恢复
         let meetingFocusCopy = IslandNoticeSlotPolicy.applying(incoming: copy, to: meetingFocus!)
         XCTAssertEqual(
             meetingFocusCopy?.resolvedLayout,
@@ -2314,7 +2322,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertTrue(meetingMedia.mediaResident)
         XCTAssertEqual(meetingMedia.resolvedLayout, .fullNotice(meeting))
 
-        // B 音乐 + 短 C → 左音乐右 C；C 没后音乐满岛
+        // B 音乐 + 已复制 → 左音乐右圆岛；撤后音乐满岛
         var mediaSlots = IslandNoticeSlots(mediaResident: true)
         XCTAssertEqual(mediaSlots.resolvedLayout, .fullMedia)
         let mediaCopy = IslandNoticeSlotPolicy.applying(incoming: copy, to: mediaSlots)
@@ -2322,7 +2330,6 @@ final class RegressionCatalogTests: XCTestCase {
             mediaCopy?.resolvedLayout,
             .dual(left: .media, right: .notice(copy))
         )
-        // 音乐+复制：双 flush，右 Ø32；禁止会议双翼宽 / 整条黑底包圆岛。
         XCTAssertTrue(mediaCopy?.usesDualFlushChrome == true)
         XCTAssertTrue(mediaCopy?.usesDualFlushWithRightOrb == true)
         XCTAssertFalse(mediaCopy?.anyUsesNotchWingChrome == true)
@@ -2422,9 +2429,11 @@ final class RegressionCatalogTests: XCTestCase {
         let mediaBack = IslandNoticeSlotPolicy.dismissing(id: copy.id, from: mediaCopy!)
         XCTAssertEqual(mediaBack.resolvedLayout, .fullMedia)
 
-        // 会议+复制：双槽走 dualFlush 左右小岛（勿再抬会议双翼宽）
+        // 会议+复制：双槽 dualFlush，右 Ø32（勿抬会议双翼宽）
         XCTAssertFalse(meetingCopy?.anyUsesNotchWingChrome == true)
+        XCTAssertFalse(meetingCopy?.anyUsesNotchRightOrbChrome == true)
         XCTAssertTrue(meetingCopy?.usesDualFlushChrome == true)
+        XCTAssertTrue(meetingCopy?.usesDualFlushWithRightOrb == true)
 
         // 两 B（会议+音乐）：只展示加入会议满岛 tip
         var meetingOverMedia = IslandNoticeSlots(mediaResident: true)
@@ -2434,7 +2443,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertTrue(meetingOverMedia.anyUsesNotchWingChrome)
         XCTAssertFalse(meetingOverMedia.usesDualFlushChrome)
 
-        // 两 B + C：左会议右 C；音乐仍被盖，勿出现左音乐
+        // 两 B + 已复制：左会议右圆岛；音乐仍挂旗标，勿出现左音乐半岛
         let meetingMediaCopy = IslandNoticeSlotPolicy.applying(
             incoming: copy,
             to: meetingOverMedia
@@ -2443,9 +2452,10 @@ final class RegressionCatalogTests: XCTestCase {
             meetingMediaCopy?.resolvedLayout,
             .dual(left: .notice(meeting), right: .notice(copy))
         )
+        XCTAssertTrue(meetingMediaCopy?.usesDualFlushWithRightOrb == true)
         XCTAssertTrue(meetingMediaCopy?.usesDualFlushChrome == true)
         XCTAssertFalse(meetingMediaCopy?.anyUsesNotchWingChrome == true)
-        // C 没后仍回两 B → 只会议
+        // D 没后仍回两 B → 只会议
         let meetingMediaBack = IslandNoticeSlotPolicy.dismissing(
             id: copy.id,
             from: meetingMediaCopy!

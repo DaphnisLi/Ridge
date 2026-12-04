@@ -4,7 +4,7 @@ import XCTest
 /// 钉死 `LockedInvariants`：未授权改锁定文件时，数值漂移会红。
 final class LockedInvariantsTests: XCTestCase {
     func test_lockedInvariants_lockIDStable() {
-        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v6")
+        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v8")
     }
 
     func test_lockedInvariants_hoverRetentionFloorAndPads() {

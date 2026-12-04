@@ -1,4 +1,4 @@
 AUTHORIZED
-authorized-at: 2026-12-04T10:11:00Z
-reason: 用户授权：去掉有刘海屏空闲时绘制的空黑岛（空闲无 tip/待命不应画假刘海）；扩展 Capsule.shouldHideIdleVisual / shouldInitiallyHideCapsuleIdle 至非胶囊
-lock-id: ridge.locked-invariants.v6
+authorized-at: 2026-12-04T13:24:00Z
+reason: 用户授权：「已复制」算半岛且优先级最低；其它 D tip 仍满岛覆盖常驻；改 LockedInvariants.LayoutMatrix → v8
+lock-id: ridge.locked-invariants.v8

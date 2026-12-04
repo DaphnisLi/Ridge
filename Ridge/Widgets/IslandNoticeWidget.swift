@@ -897,8 +897,8 @@ struct PeripheralBatteryStatusGlyph: View {
     }
 }
 
-/// RAM 高压 tip：单独紧凑双翼贴刘海——左 `● 96% RAM`，右 App 名+内存（无图标）；悬停右翼切免打扰+管理。
-/// 与 B/专注并排 = 右翼半块。程序 expand + 约 3s。禁止一键杀进程。根视图禁止外圈 padding。
+/// RAM 高压 tip：满岛紧凑双翼贴刘海——左 `● 96% RAM`，右 App 名+内存（无图标）；悬停右翼切免打扰+管理。
+/// 盖住会议/音乐/计时等常驻（不并排半岛）。程序 expand + 约 3s。禁止一键杀进程。根视图禁止外圈 padding。
 struct RAMPressureNoticeCard: View {
     let notice: ResourceRAMPressureNotice
     var flushSide: IslandFlushWingStyle.Side? = nil
@@ -1122,7 +1122,7 @@ struct RAMPressureNoticeCard: View {
 }
 
 /// 进程监视结束 tip（C）：稿「Sequoia 双翼」——左 `>_`+短名+状态点，右 exit 徽标+耗时。
-/// 单独上岛左右 flush；与 B/专注并排时只占右翼。根视图禁止外圈 padding。
+/// 满岛左右 flush（盖住常驻，不并排半岛）。根视图禁止外圈 padding。
 struct ProcessEndedNoticeCard: View {
     let notice: ProjectWatchEndedNotice?
     var flushSide: IslandFlushWingStyle.Side? = nil

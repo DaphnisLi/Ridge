@@ -11,10 +11,11 @@ import Foundation
 ///
 /// 形态摘要：
 /// - A → 满岛独占（清 D 队列）
+/// - 非复制 D → **满岛覆盖**常驻
+/// - 半岛：会议 > 下载 > 计时 > 音乐 > 已复制（复制只居右）
 /// - B 会议盖播放；会议 + C → 左会议 · 右下载或计时
 /// - B 播放 + C 下载 → 左音乐 · 右下载（下完再露计时）
 /// - C 内：下载 + 计时 → 左下载 · 右计时；仅下载 → 全岛
-/// - 左 B/C + 右 D；D 暂盖右翼约 3s
 ///
 /// 多条 D：**FIFO**，同时只一条。凡 `.dual` 一律 **dualFlush**。
 enum IslandNoticeDisplayLane: Int, Equatable, Comparable {
@@ -51,15 +52,15 @@ enum IslandNoticeLayoutSide: Equatable {
 struct IslandNoticeSlots: Equatable {
     /// **B** 会议 tip 等；音乐不走 payload，见 `mediaResident`。
     var primary: IslandNoticePayload?
-    /// 当前可见的 **D**（瞬时 tip；靠右或单独满岛）。
+    /// 当前可见的 **D**（「已复制」半岛右翼；其它满岛覆盖常驻）。
     var secondary: IslandNoticePayload?
     /// 等待中的 D（FIFO）。
     var secondaryQueue: [IslandNoticePayload] = []
-    /// **C** 计时进行中（有 B 时居右；被 D / 同档下载暂盖后会回到右翼）。
+    /// **C** 计时进行中（有 B 时居右；被同档下载暂盖后会回到右翼；被 D 满岛盖后 tip 撤再露）。
     var focusResident: Bool = false
-    /// **B** 音乐播放中（同档会议在时满岛盖住音乐）。
+    /// **B** 音乐播放中（同档会议在时满岛盖住音乐；被 D 满岛盖后 tip 撤再露）。
     var mediaResident: Bool = false
-    /// **C** 浏览器下载常驻（同档内高于计时；与 B 并排占右；单独=全岛）。
+    /// **C** 浏览器下载常驻（同档内高于计时；与 B 并排占右；单独=全岛；被 D 满岛盖后 tip 撤再露）。
     var downloadResident: Bool = false
 
     var current: IslandNoticePayload? { primary ?? secondary }
@@ -165,7 +166,7 @@ struct IslandNoticeSlots: Equatable {
         return payload.usesDualFlushTrailingOnlyChrome
     }
 
-    /// RAM / 进程结束单独上岛：左右翼用紧凑宽；与 B/专注并排时仍跟标准翼宽。
+    /// RAM / 进程结束满岛：左右翼用紧凑宽。
     var usesDualFlushCompactWings: Bool {
         guard case .fullNotice(let payload) = resolvedLayout else { return false }
         switch payload {
@@ -183,10 +184,11 @@ struct IslandNoticeSlots: Equatable {
     }
 
     var anyUsesNotchRightOrbChrome: Bool {
-        // 「已复制」单独时用圆岛；与 B/专注并排时走翼宽，圆岛画在右翼即可。
-        if focusResident || mediaResident || downloadResident { return false }
-        if primary != nil { return false }
-        return secondary?.usesNotchRightOrbChrome == true
+        // 「已复制」单独满岛用圆岛；与常驻 dual 时走右翼 Ø32（usesDualFlushWithRightOrb）。
+        if case .fullNotice(let payload) = resolvedLayout {
+            return payload.usesNotchRightOrbChrome
+        }
+        return false
     }
 
     var isDual: Bool {
@@ -304,7 +306,7 @@ enum IslandNoticeSlotPolicy {
         return next
     }
 
-    /// 布局解析（产品 A > B > C > D；C 内下载 > 计时）。
+    /// 布局解析（A > 满岛非复制 D > 半岛；半岛内会议 > 下载 > 计时 > 音乐 > 已复制）。
     /// 契约在 `LockedInvariants.LayoutMatrix`（未授权禁改）。
     static func resolvedLayout(_ slots: IslandNoticeSlots) -> IslandNoticeLayout {
         LockedInvariants.LayoutMatrix.resolvedLayout(slots)
