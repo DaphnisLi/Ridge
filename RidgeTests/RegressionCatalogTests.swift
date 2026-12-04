@@ -1237,12 +1237,12 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertNotNil(IslandMotion.expandSpring(animationSpeed: 1.0, isCapsule: false))
         XCTAssertNotNil(IslandMotion.expandWidthAnimation(animationSpeed: 1.5, isCapsule: true))
         XCTAssertNotNil(IslandMotion.expandHeightAnimation(animationSpeed: 1.0))
-        // 参考页 Apple Fluid Spring：mass 1.0 / stiffness 260 / damping 18（ζ≈0.56，振幅略放大）。
+        // 参考页 Apple Fluid Spring：mass 1.0 / stiffness 160 / damping 14（ζ≈0.55，降刚度让摆动更缓）。
         XCTAssertEqual(IslandMotion.expandDurationAt1x, 0.45, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.collapseDurationAt1x, 0.30, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandSpringMass, 1.0, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.expandSpringStiffness, 260.0, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.expandSpringDamping, 18.0, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandSpringStiffness, 160.0, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandSpringDamping, 14.0, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandWidthCurveX1, 0.2, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandWidthCurveY1, 0.9, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandWidthCurveX2, 0.32, accuracy: 0.001)

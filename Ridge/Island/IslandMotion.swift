@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// 岛壳级动效令牌（分轴，逐帧驱动）。
-/// - 宽：参考页「Apple Fluid Spring」阻尼振子（m=1, k=260, c=18.0，ζ≈0.56）
-///   → 水平方向带可见回弹/抖动；高轴落定后仍会左右摆几下
+/// - 宽：参考页「Apple Fluid Spring」阻尼振子（m=1, k=160, c=14.0，ζ≈0.55）
+///   → 水平方向带可见回弹/抖动；降刚度让摆动周期更缓，高轴落定后仍会左右摆几下
 /// - 高：展开 `timingCurve(0.22, 1, 0.36, 1)` @450ms；收起 300ms（更快，缩短空黑壳窗口）
 /// - 由 `IslandShellSpringDriver` 逐帧写 shellWidth/Height：`.animation(value:)` 在本 App 的
 ///   NSHostingView 根视图替换路径下不生效；两条 `withAnimation` 同帧又并轨
@@ -20,10 +20,10 @@ enum IslandMotion {
     static let expandWidthResponseAt1x: Double = expandDurationAt1x
     static let expandWidthDamping: Double = 0.80
 
-    /// 参考页 SwiftUI 物理弹簧：ζ≈0.56 → 可见回弹/抖动（阻尼调低放大振幅）。
+    /// 参考页 SwiftUI 物理弹簧：ζ≈0.55 → 可见回弹/抖动；降刚度让左右摆动更缓慢。
     static let expandSpringMass: Double = 1.0
-    static let expandSpringStiffness: Double = 260.0
-    static let expandSpringDamping: Double = 18.0
+    static let expandSpringStiffness: Double = 160.0
+    static let expandSpringDamping: Double = 14.0
 
     /// 宽轴贝塞尔控制点（与 HTML 参考 1:1）：末端 1.08 → 轻过冲。
     static let expandWidthCurveX1: Double = 0.2
