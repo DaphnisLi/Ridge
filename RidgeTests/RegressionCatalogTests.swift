@@ -941,11 +941,29 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(MediaExpandedMetrics.sheetHairlineBottomPadding, 8, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.sheetChromeOpacity, 0, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.sheetRowFillOpacity, 0.08, accuracy: 0.001)
-        // 音乐展开态：实心黑底（禁再开 Liquid Glass）。
+        // 音乐展开：26+ smoked clear glass；15.2 实心黑。禁 tint 洗灰。
         XCTAssertEqual(MediaExpandedMetrics.expandedPanelGlassActive, 1, accuracy: 0.001)
-        XCTAssertFalse(MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect)
+        XCTAssertTrue(MediaExpandedMetrics.prefersExpandedSmokedGlassEffect)
+        if #available(macOS 26.0, *) {
+            XCTAssertTrue(MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect)
+        } else {
+            XCTAssertFalse(MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect)
+        }
         XCTAssertFalse(MediaExpandedMetrics.expandedFrostedGlassInteractive)
         XCTAssertEqual(MediaExpandedMetrics.expandedFrostedTintAlpha, 0, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.smokedGlassSolidHeightFraction, 1.0 / 3.0, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.smokedGlassBottomAmount, 0.80, accuracy: 0.001)
+        XCTAssertEqual(MediaExpandedMetrics.smokedGlassVeilPower, 2.4, accuracy: 0.001)
+        XCTAssertEqual(
+            MediaExpandedMetrics.smokedGlassVeilOpacity(from: 0.80),
+            pow(0.80, 2.4),
+            accuracy: 0.001
+        )
+        XCTAssertEqual(
+            MediaExpandedMetrics.smokedGlassVeilOpacity(from: 1),
+            1,
+            accuracy: 0.001
+        )
         XCTAssertEqual(MediaExpandedMetrics.expandedFrostedGradientTopAlpha, 0, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.expandedFrostedGradientBottomAlpha, 0, accuracy: 0.001)
         XCTAssertEqual(MediaExpandedMetrics.expandedFrostedIdleVeilAlpha, 0, accuracy: 0.001)

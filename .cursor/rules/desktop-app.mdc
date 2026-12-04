@@ -8,7 +8,7 @@ alwaysApply: true
 ## 目标平台
 
 - **当前**：仅 macOS **15.2+**（主开发与验收；不再要求 26 / Liquid Glass）
-- **媒体展开岛底**：与收起/其它页同款**实心黑**（`IslandOpaqueFillView`）；禁止再接系统 `.glassEffect` / `NSGlassEffectView` / 自写 blur 当岛底
+- **媒体展开岛底**：**仅音乐展开**；macOS **26+** 用 `.glassEffect(.clear)` + 下层纯黑正片叠底熏黑（上 1/3 纯黑 → 自 1/3 过渡到底缘 amount 0.8，`pow(_, 2.4)`；**禁止** `.tint(.black.opacity)`）；**15.2–25** 与收起同款实心黑（`IslandOpaqueFillView`）。收起 / 其它页禁止玻璃
 - **产品形态**：屏幕顶部灵动岛式浮层（通知 / 媒体 / 状态等），非传统主窗口优先
 - **暂缓**：Windows 及其它平台（本阶段不写、不预留双端目录）
 

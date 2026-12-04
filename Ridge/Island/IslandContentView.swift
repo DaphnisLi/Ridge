@@ -446,7 +446,7 @@ struct IslandContentView: View {
                         }
                     }
                 } else if drawsIslandChrome, !usesNotchRightOrb {
-                    // 媒体展开：整岛 NSVisualEffectView 黑磨砂；其它态不透明黑底。
+                    // 媒体展开：26+ smoked clear glass；15.2 / 非媒体 = 实心黑。
                     MediaIslandPanelGlassFill(
                         panelWidth: shellWidth,
                         panelHeight: shellHeight,

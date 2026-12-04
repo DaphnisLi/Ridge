@@ -115,13 +115,35 @@ enum MediaExpandedMetrics {
     static let sheetRowFillOpacity: CGFloat = 0.08
     static let routeButtonFillOpacity: CGFloat = 0.18
 
-    // MARK: - 展开岛底（实色黑；不再用系统 Liquid Glass）
+    // MARK: - 展开岛底（仅音乐；26+ smoked clear glass / 15.2 实心黑）
 
-    /// 已关闭：媒体展开与收起同款实心黑底，不走 `.glassEffect`。
-    static let expandedFrostedUsesSwiftUIGlassEffect: Bool = false
-    /// 遗留令牌（玻璃已关；测试钉死 false / 0，防回退开磨砂）。
+    /// 产品开关：希望音乐展开走 clear 玻璃 + 正片叠底熏黑（仍受系统版本门闩）。
+    static let prefersExpandedSmokedGlassEffect: Bool = true
+    /// 运行时是否启用 SwiftUI `.glassEffect`（需 macOS 26+ 且 `prefersExpandedSmokedGlassEffect`）。
+    static var expandedFrostedUsesSwiftUIGlassEffect: Bool {
+        guard prefersExpandedSmokedGlassEffect else { return false }
+        if #available(macOS 26.0, *) { return true }
+        return false
+    }
+    /// 玻璃不交互（点按仍走上层控件）；禁止 interactive glass 抢击。
     static let expandedFrostedGlassInteractive: Bool = false
+    /// 禁止 `.tint(.black.opacity)`——熏黑只走下层纯色 + multiply。
     static let expandedFrostedTintAlpha: CGFloat = 0
+    /// 上段纯黑高度占比（自上而下）；其下开始过渡到底缘 amount。
+    static let smokedGlassSolidHeightFraction: CGFloat = 1.0 / 3.0
+    /// 底缘熏黑 amount（滑条语义 0…1；实际遮罩再经 `smokedGlassVeilOpacity`）。
+    static let smokedGlassBottomAmount: Double = 0.80
+    /// 遮罩曲线：`pow(amount, smokedGlassVeilPower)`，与 demo 一致。
+    static let smokedGlassVeilPower: Double = 2.4
+    /// amount ≥ 此值时用 `.normal`（全黑不透）；否则 `.multiply`。
+    static let smokedGlassNormalBlendAmountFloor: Double = 0.995
+
+    static func smokedGlassVeilOpacity(from amount: Double) -> Double {
+        let a = min(1, max(0, amount))
+        return pow(a, smokedGlassVeilPower)
+    }
+
+    /// 遗留令牌（已不用渐变 tint / idle 纱；钉 0 防回退洗灰）。
     static let expandedFrostedGradientTopAlpha: CGFloat = 0
     static let expandedFrostedGradientBottomAlpha: CGFloat = 0
     static let expandedFrostedIdleVeilAlpha: CGFloat = 0
