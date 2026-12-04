@@ -136,13 +136,13 @@ enum IslandChrome {
         return CGSize(width: width, height: height)
     }
 
-    /// 专注终局：高=收起待命（刘海+1pt），禁止再叠 `compactTipBottom` 额外掉高。
+    /// 专注终局（双翼半岛）：高=刘海齐平，禁止再叠 `compactTipBottom` / 全岛 +1pt。
     static func preparedFocusCompletedPanelSize(
         notchWidth: CGFloat,
         notchHeight: CGFloat,
         isCapsulePresentation: Bool = false
     ) -> CGSize {
-        let height = NotchGeometry.compactPanelHeight(notchHeight: notchHeight)
+        let height = NotchGeometry.compactPeninsulaPanelHeight(notchHeight: notchHeight)
         let width = wingTipContentWidth(
             wingWidth: preparedFocusCompletedWingWidth,
             notchWidth: notchWidth,
@@ -179,7 +179,7 @@ enum IslandChrome {
         return wingWidth
     }
 
-    /// 双槽贴刘海：高=收起待命（刘海+1pt）；右为「已复制」圆岛时左宽右窄，勿整条黑底包住圆岛。
+    /// 双槽贴刘海：高=半岛刘海齐平（不加全岛 +1pt）；右为「已复制」圆岛时左宽右窄，勿整条黑底包住圆岛。
     /// 总宽不含 underlap（underlap 吃进 notch 槽，由黑底铺进弧度）。
     /// 外接胶囊：中缝用 `Capsule.dualWingCenterGap`，禁止把假刘海宽当两翼空隙。
     static func preparedDualFlushPanelSize(
@@ -189,7 +189,7 @@ enum IslandChrome {
         wingWidth: CGFloat = dualFlushLeftWingWidth,
         isCapsulePresentation: Bool = false
     ) -> CGSize {
-        let height = NotchGeometry.compactPanelHeight(notchHeight: notchHeight)
+        let height = NotchGeometry.compactPeninsulaPanelHeight(notchHeight: notchHeight)
         let center = IslandCapsulePresentation.dualFlushCenterWidth(
             isCapsulePresentation: isCapsulePresentation,
             hardwareOrSyntheticNotchWidth: notchWidth,

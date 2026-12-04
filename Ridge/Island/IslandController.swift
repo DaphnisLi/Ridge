@@ -591,7 +591,7 @@ final class IslandController: NSObject {
                 )
                 return CGSize(
                     width: NotchGeometry.pixelAlign(dual.width),
-                    height: NotchGeometry.compactPanelHeight(notchHeight: viewModel.notchHeight)
+                    height: dual.height
                 )
             }
             return CGSize(

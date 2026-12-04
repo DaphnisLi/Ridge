@@ -113,12 +113,12 @@ struct IslandContentView: View {
         )
         return CGSize(
             width: NotchGeometry.pixelAlign(dual.width),
-            height: NotchGeometry.compactPanelHeight(notchHeight: overlayNotchHeight)
+            height: dual.height
         )
     }
 
     private var compactSize: CGSize {
-        // 高度一律等于刘海：贴顶时底边齐平，禁止 max(…, 38) 再抬高掉出刘海。
+        // 全岛收起 = 刘海 +1pt；半岛双翼走 dualFlushBodySize（不加 1）。
         let height = NotchGeometry.compactPanelHeight(notchHeight: overlayNotchHeight)
         // 音乐 + 计时 / 音乐 + 下载 / 下载 + 计时：贴刘海左右双翼。
         if showsMediaFocusCompactDual || showsMediaDownloadCompactDual || showsDownloadFocusCompactDual {
