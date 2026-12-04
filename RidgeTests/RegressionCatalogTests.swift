@@ -1255,7 +1255,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertNotNil(IslandMotion.expandSpring(animationSpeed: 1.0, isCapsule: false))
         XCTAssertNotNil(IslandMotion.expandWidthAnimation(animationSpeed: 1.5, isCapsule: true))
         XCTAssertNotNil(IslandMotion.expandHeightAnimation(animationSpeed: 1.0))
-        // 参考页 Apple Fluid Spring：mass 1.0 / stiffness 160 / damping 14（ζ≈0.55，降刚度让摆动更缓）。
+        // 宽轴弹簧可抖；高轴零回弹 + 整壳/内容禁竖向 scale。
         XCTAssertEqual(IslandMotion.expandDurationAt1x, 0.45, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.collapseDurationAt1x, 0.30, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandSpringMass, 1.0, accuracy: 0.001)
@@ -1265,16 +1265,17 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(IslandMotion.expandWidthCurveY1, 0.9, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandWidthCurveX2, 0.32, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandWidthCurveY2, 1.08, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.expandHeightCurveX1, 0.22, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.expandHeightCurveY1, 1.0, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.expandHeightCurveX2, 0.36, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandHeightCurveX1, 0.40, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandHeightCurveY1, 0.0, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandHeightCurveX2, 0.20, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandHeightCurveY2, 1.0, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandResponseAt1x, 0.45, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.expandDamping, 0.80, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.morphResponseAt1x, 0.70, accuracy: 0.001)
-        XCTAssertEqual(IslandMotion.morphDamping, 0.92, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.morphDamping, 1.0, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.collapseContentHoldAt1x, 0.02, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.contentFadeAt1x, 0.32, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.contentRevealScale, 1.0, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.launchShellMorphSuppressNanoseconds, 1_500_000_000)
         XCTAssertEqual(
             IslandMotion.collapseContentHoldNanoseconds(animationSpeed: 1.0),
@@ -1287,7 +1288,7 @@ final class RegressionCatalogTests: XCTestCase {
         // 门闩默认关；解禁由 ContentView onAppear 调度，勿在单测里误开成常开。
         IslandLaunchShellMorphGate.shared.resetForTests()
         XCTAssertFalse(IslandLaunchShellMorphGate.shared.allowsMorph)
-        XCTAssertEqual(IslandMotion.capsuleCollapsedScale, 0.988, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.capsuleCollapsedScale, 1.0, accuracy: 0.001)
         XCTAssertEqual(IslandMotion.notchCollapsedScale, 1.0, accuracy: 0.001)
         XCTAssertEqual(
             IslandMotion.shellScale(isExpanded: false, isCapsule: true),

@@ -18,7 +18,9 @@ alwaysApply: true
 
 锁的是**判定、门闩、令牌、状态机必须/禁止**；不锁整份 Controller / 整份 View 排版。
 
-分区示例（随 catalog 扩充）：`HoverRetention` · `Notice` · `Focus` · `Chrome` · `LayoutMatrix` · `Media` · `FocusTimer` · `Meeting` · `CopiedNotice` · `Download` · `Battery` · `Preview` · `MultiDisplay` · `Capsule` · …
+分区示例（随 catalog 扩充）：`HoverRetention` · `Notice` · `Focus` · `Chrome` · `LayoutMatrix` · `Media` · `FocusTimer` · `Meeting` · `CopiedNotice` · `Download` · `Battery` · `Preview` · `MultiDisplay` · `Capsule` · `ShellMotion` · …
+
+**ShellMotion（展开/收起切换动画）**：用户已强制锁定（水平宽轴抖动 + 竖向零跳动）。未获用户**点名**授权，禁止改 `LockedInvariants.ShellMotion` 任何数值，也禁止在 `IslandMotion` / Driver 旁路抄一套。
 
 ## 绝对禁止（默认）
 

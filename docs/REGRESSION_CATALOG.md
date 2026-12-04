@@ -660,6 +660,8 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-04 | 切换动画强制锁定 `LockedInvariants.ShellMotion` v9；`test_lockedInvariants_shellMotionLockedTokens` |
+| 2026-12-04 | 竖向零跳动：高轴夹紧 + 禁内容/胶囊竖向 scale；仅水平宽轴抖；`test_uiStyleLock_islandMotion` |
 | 2026-12-04 | 收起后宽轴抖动再放缓：k 160→100、c 14→11；`test_uiStyleLock_islandMotion` |
 | 2026-12-04 | 媒体待命预览：测试台 tipCell+meetingMatchedCompactChrome；设置定宽刘海档，禁 88 hugs 小黑团 |
 | 2026-12-04 | 下载整岛预览：去掉 GeometryReader + meetingMatchedCompactChrome；catalog `download-complete-preview-collapse` |

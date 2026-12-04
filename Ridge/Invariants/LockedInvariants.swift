@@ -15,7 +15,7 @@ import Foundation
 /// **禁止**在调用方再抄一套同义分支，否则锁会失效。
 enum LockedInvariants {
     /// 文件身份；测试钉死，防止整文件被换皮却漏测。扩分区须 bump。
-    static let lockID = "ridge.locked-invariants.v8"
+    static let lockID = "ridge.locked-invariants.v9"
 
     // MARK: - island-hover-retention / media-compact / shelf-magnetic
 
@@ -611,6 +611,52 @@ enum LockedInvariants {
     enum Download {
         /// 点打开 / 访达后禁止悬停立刻掀面板。
         static let postOpenHoverSuppress: TimeInterval = 1.6
+    }
+
+    // MARK: - island shell expand/collapse motion（用户 2026-12-04 强制锁定）
+
+    /// 展开/收起壳尺寸分轴动效。**仅水平**宽轴弹簧抖动；**竖向禁止**回弹/过冲/scale 跳动。
+    /// 实现须与 `IslandMotion` / `IslandShellSpringDriver` 转发一致；未获用户明确授权禁止改本分区任何数值。
+    enum ShellMotion {
+        static let expandAnimationEnabled: Bool = true
+
+        static let expandDurationAt1x: Double = 0.45
+        static let collapseDurationAt1x: Double = 0.30
+
+        static let expandSpringMass: Double = 1.0
+        static let expandSpringStiffness: Double = 100.0
+        static let expandSpringDamping: Double = 11.0
+
+        static let expandWidthCurveX1: Double = 0.2
+        static let expandWidthCurveY1: Double = 0.9
+        static let expandWidthCurveX2: Double = 0.32
+        static let expandWidthCurveY2: Double = 1.08
+
+        static let expandHeightCurveX1: Double = 0.40
+        static let expandHeightCurveY1: Double = 0.0
+        static let expandHeightCurveX2: Double = 0.20
+        static let expandHeightCurveY2: Double = 1.0
+
+        static let expandWidthDamping: Double = 0.80
+        static let morphResponseAt1x: Double = 0.70
+        /// 临界阻尼：待命 morph 不带回弹。
+        static let morphDamping: Double = 1.0
+
+        static let collapseContentHoldAt1x: Double = 0.02
+        static let contentFadeAt1x: Double = 0.32
+        /// 内容入场只淡入；竖向缩放恒 1。
+        static let contentRevealScale: CGFloat = 1.0
+
+        /// 整壳 scale 恒 1（含胶囊），禁 scale 冒充竖向跳动。
+        static let capsuleCollapsedScale: CGFloat = 1.0
+        static let notchCollapsedScale: CGFloat = 1.0
+
+        static let launchShellMorphSuppressNanoseconds: UInt64 = 1_500_000_000
+
+        /// 高轴插值必须夹在起止高之间。
+        static let heightAxisClampsToEndpoints: Bool = true
+        /// 允许欠阻尼弹簧的只有宽轴。
+        static let onlyWidthAxisMayOvershoot: Bool = true
     }
 
     // MARK: - capsule-idle-empty-black / 多屏勾选（通用判决；调用方只转发）

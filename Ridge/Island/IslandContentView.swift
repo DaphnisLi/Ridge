@@ -479,7 +479,7 @@ struct IslandContentView: View {
                     // 按内容固有尺寸布局，再上报给 ViewModel；勿先铺满面板。
                     .fixedSize(horizontal: true, vertical: true)
                     .reportIslandPanelSize()
-                    // 展开 / 收起切分支：旧内容瞬时移除，新内容单向淡入+轻缩放（不叠影）。
+                    // 展开 / 收起切分支：旧内容瞬时移除，新内容只淡入（禁竖向缩放跳动）。
                     // 仅展开时做入场；收起直接显示待命内容，避免壳已收小后出现一段空黑壳。
                     // `.id` 让分支切换时重置入场状态；壳宽高仍由外层双 frame 驱动。
                     .modifier(
@@ -502,7 +502,7 @@ struct IslandContentView: View {
                 enabled: appliesOuterClipShape,
                 shape: shape
             ))
-            // 刘海 scale 恒为 1；胶囊收起略缩。无 animation(nil) 钉 isExpanded——见上。
+            // 整壳 scale 恒 1（含胶囊）；禁 scale 冒充竖向跳动。
             .scaleEffect(
                 IslandMotion.shellScale(
                     isExpanded: isExpandedHere,
@@ -804,7 +804,8 @@ struct IslandContentView: View {
                 "toW": Int(size.width),
                 "toH": Int(size.height),
                 "widthSpring": "stiffness 100 / damping 11.0",
-                "heightCurve": "0.22,1,0.36,1",
+                "heightCurve": "0.40,0,0.20,1",
+                "heightAxis": "clampNoBounce",
                 "ms": Int(duration * 1000)
             ])
             // 半岛：黑底跟 dual body，不跟滞后 shell；壳从音乐全岛弹开时左右不得透壁纸。
@@ -1296,10 +1297,9 @@ private struct IslandBody: View {
 }
 
 /// 壳尺寸分轴动画驱动器：
-/// - 宽：参考页 Apple Fluid Spring 的阻尼振子（m=1, k=100, c=11）→ 水平回弹/抖动（收起后更慢）
-/// - 高：`timingCurve(0.22, 1, 0.36, 1)` @450ms 展开 / 300ms 收起 → 竖向零回弹
-/// 逐帧写入 @State，避开 SwiftUI「同帧两条 withAnimation 会并轨/吞掉」的问题，
-/// 并让宽度抖动在高轴已落定后继续，形成「缩成小岛后再横向抖一下」。
+/// - 宽：阻尼振子 → **仅水平**回弹/抖动
+/// - 高：零过冲贝塞尔 + 起止夹紧 → **竖向禁止**回弹/跳动
+/// 逐帧写入 @State；宽度抖动可在高轴落定后继续。
 final class IslandShellSpringDriver {
     var onFrame: ((CGFloat, CGFloat) -> Void)?
 
@@ -1334,8 +1334,7 @@ final class IslandShellSpringDriver {
             velW = v
             lastW = x
             let progress = min(1, max(0, (t - startTime) / max(self.duration, 0.001)))
-            let eased = Self.bezierY(progress)
-            lastH = fromH + (toH - fromH) * eased
+            lastH = Self.clampedHeight(from: fromH, to: toH, progress: progress)
             fromH = lastH
         } else {
             fromW = fromWidth
@@ -1384,7 +1383,10 @@ final class IslandShellSpringDriver {
         let t = now
         let (x, v) = widthPositionVelocity(at: t)
         let progress = min(1, max(0, (t - startTime) / max(duration, 0.001)))
-        let h = fromH + (toH - fromH) * Self.bezierY(progress)
+        // 高轴落定后钉死 toH，宽度可继续抖；竖向绝不跟弹簧走。
+        let h = progress >= 1
+            ? toH
+            : Self.clampedHeight(from: fromH, to: toH, progress: progress)
 
         lastW = x
         lastH = h
@@ -1397,6 +1399,15 @@ final class IslandShellSpringDriver {
             lastH = toH
             stop()
         }
+    }
+
+    /// 高轴插值：贝塞尔进度后再夹进 [min,max](from,to)，杜绝任何过冲。
+    private static func clampedHeight(from: CGFloat, to: CGFloat, progress: Double) -> CGFloat {
+        let eased = bezierY(progress)
+        let raw = from + (to - from) * eased
+        let lo = min(from, to)
+        let hi = max(from, to)
+        return min(max(raw, lo), hi)
     }
 
     /// 阻尼振子解析解：x(t) = target + e^{-αt}(A cos ωd t + B sin ωd t)
@@ -1444,7 +1455,7 @@ final class IslandShellSpringDriver {
     }
 }
 
-/// 内容分支入场：新内容淡入 + 自上沿轻微缩放。
+/// 内容分支入场：新内容**只淡入**（竖向缩放恒 1，禁跳动）。
 /// 仅展开分支启用；收起时待命内容直出，避免壳已收小后出现一段空的纯黑壳。
 private struct IslandContentReveal: ViewModifier {
     let animationSpeed: Double

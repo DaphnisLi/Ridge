@@ -1,4 +1,4 @@
 AUTHORIZED
-authorized-at: 2026-12-04T13:24:00Z
-reason: 用户授权：「已复制」算半岛且优先级最低；其它 D tip 仍满岛覆盖常驻；改 LockedInvariants.LayoutMatrix → v8
-lock-id: ridge.locked-invariants.v8
+authorized-at: 2026-12-04T15:59:00+08:00
+reason: 用户明确要求强制锁定当前展开/收起切换动画（水平宽轴抖动、竖向零跳动）；未再授权绝对禁止改数值。扩写 LockedInvariants.ShellMotion → v9
+lock-id: ridge.locked-invariants.v9

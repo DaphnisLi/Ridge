@@ -4,7 +4,35 @@ import XCTest
 /// 钉死 `LockedInvariants`：未授权改锁定文件时，数值漂移会红。
 final class LockedInvariantsTests: XCTestCase {
     func test_lockedInvariants_lockIDStable() {
-        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v8")
+        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v9")
+    }
+
+    /// 展开/收起切换动画：用户强制锁定；IslandMotion 必须转发，禁旁路抄数值。
+    func test_lockedInvariants_shellMotionLockedTokens() {
+        let m = LockedInvariants.ShellMotion.self
+        XCTAssertTrue(m.expandAnimationEnabled)
+        XCTAssertEqual(m.expandDurationAt1x, 0.45, accuracy: 0.001)
+        XCTAssertEqual(m.collapseDurationAt1x, 0.30, accuracy: 0.001)
+        XCTAssertEqual(m.expandSpringMass, 1.0, accuracy: 0.001)
+        XCTAssertEqual(m.expandSpringStiffness, 100.0, accuracy: 0.001)
+        XCTAssertEqual(m.expandSpringDamping, 11.0, accuracy: 0.001)
+        XCTAssertEqual(m.expandHeightCurveX1, 0.40, accuracy: 0.001)
+        XCTAssertEqual(m.expandHeightCurveY1, 0.0, accuracy: 0.001)
+        XCTAssertEqual(m.expandHeightCurveX2, 0.20, accuracy: 0.001)
+        XCTAssertEqual(m.expandHeightCurveY2, 1.0, accuracy: 0.001)
+        XCTAssertEqual(m.morphDamping, 1.0, accuracy: 0.001)
+        XCTAssertEqual(m.contentRevealScale, 1.0, accuracy: 0.001)
+        XCTAssertEqual(m.capsuleCollapsedScale, 1.0, accuracy: 0.001)
+        XCTAssertEqual(m.notchCollapsedScale, 1.0, accuracy: 0.001)
+        XCTAssertTrue(m.heightAxisClampsToEndpoints)
+        XCTAssertTrue(m.onlyWidthAxisMayOvershoot)
+
+        XCTAssertEqual(IslandMotion.expandSpringStiffness, m.expandSpringStiffness, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandSpringDamping, m.expandSpringDamping, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.expandHeightCurveX1, m.expandHeightCurveX1, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.contentRevealScale, m.contentRevealScale, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.morphDamping, m.morphDamping, accuracy: 0.001)
+        XCTAssertEqual(IslandMotion.capsuleCollapsedScale, m.capsuleCollapsedScale, accuracy: 0.001)
     }
 
     func test_lockedInvariants_hoverRetentionFloorAndPads() {
