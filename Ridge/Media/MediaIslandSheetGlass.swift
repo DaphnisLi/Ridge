@@ -100,35 +100,47 @@ struct MediaIslandPanelGlassFill: View {
         }
     }
 
-    /// clear 玻璃 + 下层纯黑正片叠底（禁 tint 洗灰）；上 1/3 纯黑，自 1/3 → 底缘 amount 0.8。
+    /// 整岛 clear 玻璃在下，产品熏黑曲线盖在上（折射≠改淡黑色）。
     @ViewBuilder
     private var smokedGlassFill: some View {
         if #available(macOS 26.0, *) {
             ZStack {
                 Color.clear
                     .frame(width: panelWidth, height: panelHeight)
-                    .background {
-                        shape
-                            .fill(smokedVeilGradient)
-                            .blendMode(veilBlendMode)
-                            .allowsHitTesting(false)
-                    }
                     .glassEffect(.clear, in: shape)
-                // 顶段已是纯黑；封口只挡贴顶 AA 发丝缝，不改下段透视。
+                // 熏黑曲线锁定：上 1/3 amount=1 → 底缘 0.8；multiply 压在玻璃上，颜色不发白。
+                shape
+                    .fill(smokedVeilGradient)
+                    .frame(width: panelWidth, height: panelHeight)
+                    .blendMode(veilBlendMode)
+                    .allowsHitTesting(false)
                 IslandTopEdgeSeal(
                     fill: IslandTheme.notchDeviceBlack,
                     width: panelWidth,
                     height: panelHeight
                 )
             }
+            .onAppear {
+                AppLog.warn("Island", "媒体展开 smoked glass（黑曲线锁定）", [
+                    "solidFrac": MediaExpandedMetrics.smokedGlassSolidHeightFraction,
+                    "bottomAmount": MediaExpandedMetrics.smokedGlassBottomAmount,
+                    "bottomVeil": MediaExpandedMetrics.smokedGlassVeilOpacity(
+                        from: MediaExpandedMetrics.smokedGlassBottomAmount
+                    ),
+                    "blend": veilBlendMode == .multiply ? "multiply" : "normal"
+                ])
+            }
         } else {
             solidFill
         }
     }
 
-    /// 竖直熏黑：上段 amount=1（不透），底缘 `smokedGlassBottomAmount` 经 `pow(_, 2.4)`。
+    /// 竖直熏黑（产品锁定）：amount 1 @上 1/3 → amount 0.8 @底；经 `pow(_, 2.4)`。
     private var smokedVeilGradient: LinearGradient {
         let solid = MediaExpandedMetrics.smokedGlassSolidHeightFraction
+        let mid = solid + (1 - solid) * 0.5
+        let midAmount = 1 - (1 - MediaExpandedMetrics.smokedGlassBottomAmount) * 0.5
+        let midOpacity = MediaExpandedMetrics.smokedGlassVeilOpacity(from: midAmount)
         let bottomOpacity = MediaExpandedMetrics.smokedGlassVeilOpacity(
             from: MediaExpandedMetrics.smokedGlassBottomAmount
         )
@@ -136,6 +148,7 @@ struct MediaIslandPanelGlassFill: View {
             stops: [
                 .init(color: .black, location: 0),
                 .init(color: .black, location: solid),
+                .init(color: Color.black.opacity(midOpacity), location: mid),
                 .init(color: Color.black.opacity(bottomOpacity), location: 1)
             ],
             startPoint: .top,
@@ -143,7 +156,7 @@ struct MediaIslandPanelGlassFill: View {
         )
     }
 
-    /// 底缘 amount < 0.995 → 整层 multiply（上段全黑仍压成纯黑）；否则 normal。
+    /// 底缘 amount < 0.995 → multiply；上段全黑仍压成纯黑。
     private var veilBlendMode: BlendMode {
         MediaExpandedMetrics.smokedGlassBottomAmount
             >= MediaExpandedMetrics.smokedGlassNormalBlendAmountFloor

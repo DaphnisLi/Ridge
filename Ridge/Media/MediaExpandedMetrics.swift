@@ -131,7 +131,7 @@ enum MediaExpandedMetrics {
     static let expandedFrostedTintAlpha: CGFloat = 0
     /// 上段纯黑高度占比（自上而下）；其下开始过渡到底缘 amount。
     static let smokedGlassSolidHeightFraction: CGFloat = 1.0 / 3.0
-    /// 底缘熏黑 amount（滑条语义 0…1；实际遮罩再经 `smokedGlassVeilOpacity`）。
+    /// 底缘熏黑 amount（滑条语义；须保持 0.8，禁止为「更透」改淡）。
     static let smokedGlassBottomAmount: Double = 0.80
     /// 遮罩曲线：`pow(amount, smokedGlassVeilPower)`，与 demo 一致。
     static let smokedGlassVeilPower: Double = 2.4

@@ -641,6 +641,8 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-12-04 | LayoutMatrix v8：「已复制」半岛右翼（最低）；其它 D 满岛覆盖；`island-notice-layout-matrix` |
+| 2026-12-04 | 音乐展开：熏黑曲线锁回上 1/3→底 0.8；折射≠发白 |
+| 2026-12-04 | 音乐展开玻璃：熏黑改叠玻璃之上，避免只剩底边折射 |
 | 2026-12-04 | 音乐展开 smoked glass：纯黑段 2/3→1/3，自 1/3 过渡到底 0.8；`test_uiStyleLock_mediaExpandedPanel` |
 | 2026-12-04 | 音乐展开 26+ smoked clear glass（上 1/3 纯黑→底 0.8）；15.2 实心黑；`test_uiStyleLock_mediaExpandedPanel` |
 | 2026-12-04 | LayoutMatrix v7：D tip 满岛覆盖常驻；半岛仅会议/下载/计时/音乐；`island-notice-layout-matrix` +1 |
