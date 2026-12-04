@@ -136,7 +136,7 @@ enum IslandChrome {
         return CGSize(width: width, height: height)
     }
 
-    /// 专注终局：高=刘海（与收起待命同），禁止再叠 `compactTipBottom` 掉出刘海下沿。
+    /// 专注终局：高=收起待命（刘海+1pt），禁止再叠 `compactTipBottom` 额外掉高。
     static func preparedFocusCompletedPanelSize(
         notchWidth: CGFloat,
         notchHeight: CGFloat,
@@ -179,7 +179,7 @@ enum IslandChrome {
         return wingWidth
     }
 
-    /// 双槽贴刘海：高=刘海；右为「已复制」圆岛时左宽右窄，勿整条黑底包住圆岛。
+    /// 双槽贴刘海：高=收起待命（刘海+1pt）；右为「已复制」圆岛时左宽右窄，勿整条黑底包住圆岛。
     /// 总宽不含 underlap（underlap 吃进 notch 槽，由黑底铺进弧度）。
     /// 外接胶囊：中缝用 `Capsule.dualWingCenterGap`，禁止把假刘海宽当两翼空隙。
     static func preparedDualFlushPanelSize(

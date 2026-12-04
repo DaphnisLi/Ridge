@@ -710,7 +710,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(MeetingLeadUrgency.relaxed.joinForeground, .black)
         XCTAssertEqual(MeetingLeadUrgency.relaxed.joinBackground, .white)
         XCTAssertEqual(IslandFlushWingStyle.width, 112)
-        XCTAssertEqual(IslandFlushWingStyle.height, 34)
+        XCTAssertEqual(IslandFlushWingStyle.height, 35)
         XCTAssertEqual(IslandFlushWingStyle.outerBottomRadius, 14)
         XCTAssertEqual(
             MeetingLeadUrgency.resolve(secondsToStart: 6 * 60),
@@ -1183,7 +1183,7 @@ final class RegressionCatalogTests: XCTestCase {
 
     func test_uiStyleLock_flushWingGeometry() {
         XCTAssertEqual(IslandFlushWingStyle.width, 112)
-        XCTAssertEqual(IslandFlushWingStyle.height, 34)
+        XCTAssertEqual(IslandFlushWingStyle.height, 35)
         XCTAssertEqual(IslandFlushWingStyle.horizontalPadding, 10)
         XCTAssertEqual(IslandFlushWingStyle.bareContentLeading, 10)
         XCTAssertEqual(IslandFlushWingStyle.bareContentTrailing, 8)
@@ -1887,7 +1887,7 @@ final class RegressionCatalogTests: XCTestCase {
             completed.height,
             NotchGeometry.compactPanelHeight(notchHeight: notchH),
             accuracy: 0.5,
-            "终局高须等于刘海，与收起待命齐平"
+            "终局高须等于收起待命（刘海+1pt）"
         )
         XCTAssertLessThan(
             completed.height,
@@ -2348,8 +2348,12 @@ final class RegressionCatalogTests: XCTestCase {
             + IslandCapsulePresentation.dualWingCenterGap
             + IslandChrome.notchRightOrbDiameter
         let dualOffset = IslandChrome.dualFlushHorizontalOffsetX(rightIsOrb: true)
-        // 贴刘海：高=刘海；左翼略宽于 flush、右仅圆岛可留缝；零 inset；偏移为负=往左伸。
-        XCTAssertEqual(dualFlush.height, 32)
+        // 贴刘海：高=收起待命（刘海+1pt）；左翼略宽于 flush、右仅圆岛可留缝；零 inset；偏移为负=往左伸。
+        XCTAssertEqual(
+            dualFlush.height,
+            NotchGeometry.compactPanelHeight(notchHeight: 32),
+            accuracy: 0.5
+        )
         XCTAssertEqual(dualFlush.width, expectedDualW)
         // 外接胶囊 + 圆岛：中缝=dualWingCenterGap，禁止再吞假刘海 200。
         XCTAssertEqual(capsuleOrbFlush.width, expectedCapsuleOrbW, accuracy: 0.5)
@@ -3577,7 +3581,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(MediaPreviewChrome.compactHorizontal, 10)
         XCTAssertEqual(
             MediaPreviewChrome.compactContentHeight,
-            max(0, NotchGeometry.mediaCompactHeight - 4),
+            max(0, NotchGeometry.compactPanelHeight(notchHeight: NotchGeometry.compactIslandHeight) - 4),
             accuracy: 0.5
         )
         XCTAssertEqual(
@@ -3687,14 +3691,14 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(SettingsIslandPreviewWidth.tip, 360)
     }
 
-    /// 收起高度必须等于刘海高：贴顶时底边齐平，禁止固定 38 抬高掉出刘海。
+    /// 收起高度 = 刘海 + compactHeightExtra（全岛/半岛统一）；禁止再随意加大。
     func test_compactIsland_heightMatchesNotchBottomAlignment() {
+        XCTAssertEqual(NotchGeometry.compactHeightExtra, 1, accuracy: 0.001)
         for notchH: CGFloat in [30, 32, 33, 37] {
             let h = NotchGeometry.compactPanelHeight(notchHeight: notchH)
-            XCTAssertEqual(h, notchH, accuracy: 0.5, "notchH=\(notchH)")
-            XCTAssertLessThanOrEqual(h, notchH + 0.5)
+            XCTAssertEqual(h, notchH + NotchGeometry.compactHeightExtra, accuracy: 0.5, "notchH=\(notchH)")
         }
-        // 预览 fallback 不得高于常见刘海，否则设置样张也会「掉底」。
+        // 预览 fallback 仍表示典型刘海高（不含加高）。
         XCTAssertLessThanOrEqual(NotchGeometry.compactIslandHeight, 34)
         XCTAssertEqual(
             MediaPreviewChrome.compactContentHeight,

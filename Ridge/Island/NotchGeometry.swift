@@ -21,9 +21,11 @@ struct NotchGeometry: Equatable {
 
     /// 常驻态宽度相对刘海略缩，避免溢出菜单栏左右；高度不用此倍率。
     static let compactScale: CGFloat = 0.96
-    /// 无真刘海时的预览 / 测试参考高（≈典型 `safeAreaInsets.top`）。
-    /// 真机收起高度必须用 `compactPanelHeight(notchHeight:)`，与刘海同高、底边齐平。
+    /// 无真刘海时的预览 / 测试参考高（≈典型 `safeAreaInsets.top`，不含收起加高）。
+    /// 真机收起高度必须用 `compactPanelHeight(notchHeight:)`（刘海高 + `compactHeightExtra`）。
     static let compactIslandHeight: CGFloat = 32
+    /// 收起态相对刘海再加高（全岛 / 半岛统一；PRODUCT）。
+    static let compactHeightExtra: CGFloat = 1
     /// 番茄倒计时收起待命（+5m 档）最小宽度（含左右内边距、进度环、暂停/结束，躲开下圆角裁切）。
     static let focusTimerCompactWidth: CGFloat = 360
     static var focusTimerCompactHeight: CGFloat { compactIslandHeight }
@@ -75,9 +77,9 @@ struct NotchGeometry: Equatable {
         max(mediaCompactWidth, notchWidth + mediaCompactSideExtra * 2)
     }
 
-    /// 收起态面板高：与刘海同高。窗体贴顶时底边与刘海底齐平，禁止再抬高「掉出」刘海。
+    /// 收起态面板高：刘海高 + `compactHeightExtra`（全岛/半岛统一）。
     static func compactPanelHeight(notchHeight: CGFloat) -> CGFloat {
-        pixelAlign(max(notchHeight, 1))
+        pixelAlign(max(notchHeight, 1) + compactHeightExtra)
     }
     /// 以下常量为各内容模块的**画布参考**（控制台等 GeometryReader 页自报尺寸用），
     /// 不再由壳层按 ExpandedLayout 写死可见面板宽高；展开面板由内容测量 + IslandChrome 撑开。
