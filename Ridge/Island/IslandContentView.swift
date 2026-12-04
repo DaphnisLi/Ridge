@@ -36,6 +36,8 @@ struct IslandContentView: View {
     /// 可见壳宽高：分轴 `.animation(value:)` 驱动（宽轻过冲 / 高零回弹）。
     @State private var shellWidth: CGFloat = 160
     @State private var shellHeight: CGFloat = 32
+    /// 壳尺寸分轴驱动（宽弹簧 / 高贝塞尔），逐帧写入 shellWidth/Height。
+    @State private var shellMotion = IslandShellSpringDriver()
 
     private var shelfDropEnabled: Bool {
         controlDeck.isModuleEnabled("shelf")
@@ -470,16 +472,24 @@ struct IslandContentView: View {
                     // 按内容固有尺寸布局，再上报给 ViewModel；勿先铺满面板。
                     .fixedSize(horizontal: true, vertical: true)
                     .reportIslandPanelSize()
+                    // 展开 / 收起切分支：旧内容瞬时移除，新内容单向淡入+轻缩放（不叠影）。
+                    // 仅展开时做入场；收起直接显示待命内容，避免壳已收小后出现一段空黑壳。
+                    // `.id` 让分支切换时重置入场状态；壳宽高仍由外层双 frame 驱动。
+                    .modifier(
+                        IslandContentReveal(
+                            animationSpeed: settings.animationSpeed,
+                            enabled: isExpandedHere
+                        )
+                    )
+                    .id(contentShowsExpanded)
                     // 圆岛 / 双槽：内容压过 AppKit OpaqueFill，避免只见黑底不见图标。
                     .zIndex(usesNotchRightOrb || usesDualFlushChrome ? 2 : 0)
                 }
             }
             // 双 `.frame` 分轴（先高后宽）：同 frame 写宽高会并轨，一轴盖掉另一轴。
-            // 待命改尺寸走 animateShell 的 disablesAnimations；禁同帧双 withAnimation。
+            // 壳展开/收起由 animateShell 里的显式 withAnimation 驱动（`.animation(value:)` 在本宿主下不生效）。
             .frame(height: shellHeight, alignment: .top)
-            .animation(expandHeightAnimation, value: shellHeight)
             .frame(width: shellWidth, alignment: .top)
-            .animation(expandWidthAnimation, value: shellWidth)
             .animation(.easeOut(duration: 0.18), value: shelfDropSession.isActive)
             .modifier(IslandOuterClipModifier(
                 enabled: appliesOuterClipShape,
@@ -661,8 +671,16 @@ struct IslandContentView: View {
             contentShowsExpanded = isExpandedHere
             shellWidth = bodySize.width
             shellHeight = bodySize.height
+            shellMotion.onFrame = { w, h in
+                shellWidth = w
+                shellHeight = h
+            }
+            shellMotion.snap(width: shellWidth, height: shellHeight)
             syncCompactPanelSizeIfNeeded()
             scheduleLaunchShellMorphUnlock()
+        }
+        .onDisappear {
+            shellMotion.stop()
         }
         .onChange(of: viewModel.appearance) { _, _ in
             syncCompactPanelSizeIfNeeded()
@@ -747,7 +765,9 @@ struct IslandContentView: View {
         }
     }
 
-    /// 展开轴：只赋值，曲线靠 `.animation(value: shellW/H)`。待命：瞬时写入。
+    /// 展开轴：逐帧驱动——宽用阻尼振子（水平回弹/抖动），高用零回弹贝塞尔。
+    /// 两条 withAnimation 同帧会并轨，所以壳尺寸改由 IslandShellSpringDriver 逐帧写入。
+    /// 待命：瞬时写入。
     private func animateShell(to size: CGSize) {
         let fromW = shellWidth
         let fromH = shellHeight
@@ -755,23 +775,35 @@ struct IslandContentView: View {
         let dh = abs(size.height - fromH)
         guard dw > 0.5 || dh > 0.5 else { return }
 
-        if expandAxisActive {
-            if dw > 0.5 { shellWidth = size.width }
-            if dh > 0.5 { shellHeight = size.height }
-            // warn：便于对照 /tmp/ridge-app.log 确认过冲路径在跑。
-            AppLog.warn("Island", "壳分轴贝塞尔", [
+        // 收起草稿：内容已切回待命，但壳还比目标高——仍要逐帧收，不能瞬拍。
+        let shrinking = size.height < shellHeight - 0.5
+        if expandAxisActive || shrinking {
+            let collapsing = !isExpandedHere
+            let duration = collapsing
+                ? IslandMotion.collapseDurationAt1x
+                : IslandMotion.expandDurationAt1x
+            shellMotion.animate(
+                fromWidth: fromW,
+                fromHeight: fromH,
+                toWidth: size.width,
+                toHeight: size.height,
+                duration: duration
+            )
+            AppLog.warn("Island", "壳尺寸动效", [
                 "expand": isExpandedHere,
                 "holdContent": contentShowsExpanded,
                 "fromW": Int(fromW),
                 "fromH": Int(fromH),
                 "toW": Int(size.width),
                 "toH": Int(size.height),
-                "widthDamping": IslandMotion.expandWidthDamping,
-                "ms": 620
+                "widthSpring": "stiffness 260 / damping 18.0",
+                "heightCurve": "0.22,1,0.36,1",
+                "ms": Int(duration * 1000)
             ])
             return
         }
 
+        shellMotion.snap(width: size.width, height: size.height)
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) {
@@ -783,6 +815,9 @@ struct IslandContentView: View {
     /// 收起（含番茄待命）时用几何尺寸；展开交给内容 Preference。
     /// 多屏：本屏收起不得改写共享 VM——它屏媒体/控制台展开时会被压回刘海高。
     private func syncCompactPanelSizeIfNeeded() {
+        // 收起保活窗口内：壳还在缩、展开内容仍要按大面板布局。
+        // 此时若把 VM 面板尺寸压回 compact，展开卡会先塌成 32pt → 壳内只剩一段纯黑。
+        guard !contentShowsExpanded else { return }
         guard IslandDisplayPolicy.shouldWriteCompactSizeToSharedViewModel(
             overlayIsExpanded: isExpandedHere,
             anySharedExpanded: viewModel.isExpanded
@@ -845,16 +880,12 @@ struct IslandContentView: View {
             guard !Task.isCancelled else { return }
             guard !isExpandedHere else { return }
             contentShowsExpanded = false
-            let compact = compactSize
-            var snap = Transaction()
-            snap.disablesAnimations = true
-            withTransaction(snap) {
-                shellWidth = compact.width
-                shellHeight = compact.height
-            }
+            // 内容已切回待命：允许把共享面板尺寸压回 compact。
+            syncCompactPanelSizeIfNeeded()
+            // 不再硬拍壳尺寸：宽度弹簧可能还在收尾抖动，拍回去会把抖动截断。
             AppLog.info("Island", "收起内容已切回待命", [
-                "shellW": Int(compact.width),
-                "shellH": Int(compact.height)
+                "shellW": Int(shellWidth),
+                "shellH": Int(shellHeight)
             ])
         }
     }
@@ -1246,6 +1277,181 @@ private struct IslandBody: View {
             return MediaExpandedContentSize.bottomInset
         }
         return chromeInsets.bottom
+    }
+}
+
+/// 壳尺寸分轴动画驱动器：
+/// - 宽：参考页 Apple Fluid Spring 的阻尼振子（m=1, k=260, c=19.5）→ 水平回弹/抖动
+/// - 高：`timingCurve(0.22, 1, 0.36, 1)` @620ms → 竖向零回弹
+/// 逐帧写入 @State，避开 SwiftUI「同帧两条 withAnimation 会并轨/吞掉」的问题，
+/// 并让宽度抖动在高轴已落定后继续，形成「缩成小岛后再横向抖一下」。
+final class IslandShellSpringDriver {
+    var onFrame: ((CGFloat, CGFloat) -> Void)?
+
+    private var timer: Timer?
+    private var startTime: TimeInterval = 0
+    private var duration: Double = IslandMotion.expandDurationAt1x
+
+    private var fromW: CGFloat = 0
+    private var toW: CGFloat = 0
+    private var velW: CGFloat = 0
+
+    private var fromH: CGFloat = 0
+    private var toH: CGFloat = 0
+
+    private var lastW: CGFloat = 0
+    private var lastH: CGFloat = 0
+
+    private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    func animate(
+        fromWidth: CGFloat,
+        fromHeight: CGFloat,
+        toWidth: CGFloat,
+        toHeight: CGFloat,
+        duration: Double
+    ) {
+        let t = now
+        if timer != nil {
+            // 打断进行中的动画：从当前插值位置/速度接着走，避免跳变。
+            let (x, v) = widthPositionVelocity(at: t)
+            fromW = x
+            velW = v
+            lastW = x
+            let progress = min(1, max(0, (t - startTime) / max(self.duration, 0.001)))
+            let eased = Self.bezierY(progress)
+            lastH = fromH + (toH - fromH) * eased
+            fromH = lastH
+        } else {
+            fromW = fromWidth
+            fromH = fromHeight
+            velW = 0
+            lastW = fromWidth
+            lastH = fromHeight
+        }
+        toW = toWidth
+        toH = toHeight
+        self.duration = duration
+        startTime = t
+        startTimerIfNeeded()
+    }
+
+    /// 瞬时落位（待命尺寸切换）：停止驱动并保留给定尺寸。
+    func snap(width: CGFloat, height: CGFloat) {
+        stop()
+        fromW = width
+        fromH = height
+        toW = width
+        toH = height
+        velW = 0
+        lastW = width
+        lastH = height
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func startTimerIfNeeded() {
+        guard timer == nil else { return }
+        let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.tick()
+            }
+        }
+        t.tolerance = 0.002
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    private func tick() {
+        let t = now
+        let (x, v) = widthPositionVelocity(at: t)
+        let progress = min(1, max(0, (t - startTime) / max(duration, 0.001)))
+        let h = fromH + (toH - fromH) * Self.bezierY(progress)
+
+        lastW = x
+        lastH = h
+        onFrame?(x, h)
+
+        let widthSettled = abs(x - toW) < 0.4 && abs(v) < 6
+        if progress >= 1, widthSettled {
+            onFrame?(toW, toH)
+            lastW = toW
+            lastH = toH
+            stop()
+        }
+    }
+
+    /// 阻尼振子解析解：x(t) = target + e^{-αt}(A cos ωd t + B sin ωd t)
+    private func widthPositionVelocity(at t: TimeInterval) -> (CGFloat, CGFloat) {
+        let dt = max(0, t - startTime)
+        let alpha = IslandMotion.expandSpringDamping / (2 * IslandMotion.expandSpringMass)
+        let omega0 = (IslandMotion.expandSpringStiffness / IslandMotion.expandSpringMass).squareRoot()
+        let omegaD = max(0.001, (omega0 * omega0 - alpha * alpha).squareRoot())
+        let a = Double(fromW - toW)
+        let b = (Double(velW) + alpha * a) / omegaD
+        let decay = exp(-alpha * dt)
+        let c = cos(omegaD * dt)
+        let s = sin(omegaD * dt)
+        let x = Double(toW) + decay * (a * c + b * s)
+        let v = decay * ((-alpha * a + b * omegaD) * c + (-alpha * b - a * omegaD) * s)
+        return (CGFloat(x), CGFloat(v))
+    }
+
+    private static func bezierY(_ x: Double) -> CGFloat {
+        let x1 = IslandMotion.expandHeightCurveX1
+        let x2 = IslandMotion.expandHeightCurveX2
+        let y1 = IslandMotion.expandHeightCurveY1
+        let y2 = IslandMotion.expandHeightCurveY2
+        if x <= 0 { return 0 }
+        if x >= 1 { return 1 }
+        var s = x
+        for _ in 0..<10 {
+            let cx = bezier(s, x1, x2) - x
+            if abs(cx) < 1e-6 { break }
+            let d = bezierDerivative(s, x1, x2)
+            if abs(d) < 1e-6 { break }
+            s = min(max(s - cx / d, 0), 1)
+        }
+        return CGFloat(bezier(s, y1, y2))
+    }
+
+    private static func bezier(_ t: Double, _ p1: Double, _ p2: Double) -> Double {
+        let mt = 1 - t
+        return 3 * mt * mt * t * p1 + 3 * mt * t * t * p2 + t * t * t
+    }
+
+    private static func bezierDerivative(_ t: Double, _ p1: Double, _ p2: Double) -> Double {
+        let mt = 1 - t
+        return 3 * mt * mt * p1 + 6 * mt * t * (p2 - p1) + 3 * t * t * (1 - p2)
+    }
+}
+
+/// 内容分支入场：新内容淡入 + 自上沿轻微缩放。
+/// 仅展开分支启用；收起时待命内容直出，避免壳已收小后出现一段空的纯黑壳。
+private struct IslandContentReveal: ViewModifier {
+    let animationSpeed: Double
+    let enabled: Bool
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(enabled ? (shown ? 1 : 0) : 1)
+            .scaleEffect(
+                enabled ? (shown ? 1 : IslandMotion.contentRevealScale) : 1,
+                anchor: .top
+            )
+            .onAppear {
+                guard enabled else {
+                    shown = true
+                    return
+                }
+                withAnimation(IslandMotion.contentReveal(animationSpeed: animationSpeed)) {
+                    shown = true
+                }
+            }
     }
 }
 

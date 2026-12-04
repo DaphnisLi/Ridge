@@ -1,22 +1,31 @@
 import SwiftUI
 
-/// 岛壳级动效令牌。
-/// PRODUCT / 实验室「Apple Fluid Spring」分轴：
-/// - 宽：`spring(response: 0.62, dampingFraction: 0.80)`（横向轻弹）
-/// - 高：`timingCurve(0.22, 1, 0.36, 1)` @ 620ms（竖向零回弹）
-/// - 壳必须 **双 `.frame`**（先高后宽）各自绑曲线；同 frame 写宽高会并轨
-/// - 壳贴顶水平居中；禁逐帧改 NSWindow.frame；禁同帧双 withAnimation
+/// 岛壳级动效令牌（分轴，逐帧驱动）。
+/// - 宽：参考页「Apple Fluid Spring」阻尼振子（m=1, k=260, c=18.0，ζ≈0.56）
+///   → 水平方向带可见回弹/抖动；高轴落定后仍会左右摆几下
+/// - 高：展开 `timingCurve(0.22, 1, 0.36, 1)` @450ms；收起 300ms（更快，缩短空黑壳窗口）
+/// - 由 `IslandShellSpringDriver` 逐帧写 shellWidth/Height：`.animation(value:)` 在本 App 的
+///   NSHostingView 根视图替换路径下不生效；两条 `withAnimation` 同帧又并轨
+/// - 壳必须 **双 `.frame`**（先高后宽）；同 frame 写宽高会并轨
+/// - 壳底子树**禁止** `transaction { animation = nil }`，否则黑底瞬移只剩内容在动
+/// - 壳贴顶水平居中；禁逐帧改 NSWindow.frame
 enum IslandMotion {
     static let expandAnimationEnabled: Bool = true
 
-    /// 与实验室一致：620ms 绝对值。
-    static let expandDurationAt1x: Double = 0.62
+    /// 壳高轴时长：展开 450ms、收起 300ms（更快；宽度回弹幅度不变）。
+    static let expandDurationAt1x: Double = 0.45
+    static let collapseDurationAt1x: Double = 0.30
 
-    /// 宽轴弹簧：response 对齐 620ms，阻尼 0.80 → 轻弹。
+    /// 宽轴弹簧：response 对齐展开时长，阻尼 0.80 → 轻弹（兼容旧读数）。
     static let expandWidthResponseAt1x: Double = expandDurationAt1x
     static let expandWidthDamping: Double = 0.80
 
-    /// 实验室宽曲线控制点（文档锚点；运行时宽轴用 spring）。
+    /// 参考页 SwiftUI 物理弹簧：ζ≈0.56 → 可见回弹/抖动（阻尼调低放大振幅）。
+    static let expandSpringMass: Double = 1.0
+    static let expandSpringStiffness: Double = 260.0
+    static let expandSpringDamping: Double = 18.0
+
+    /// 宽轴贝塞尔控制点（与 HTML 参考 1:1）：末端 1.08 → 轻过冲。
     static let expandWidthCurveX1: Double = 0.2
     static let expandWidthCurveY1: Double = 0.9
     static let expandWidthCurveX2: Double = 0.32
@@ -36,12 +45,16 @@ enum IslandMotion {
     static let morphResponseAt1x: Double = 0.70
     static let morphDamping: Double = 0.92
 
-    static let collapseContentHoldAt1x: Double = expandDurationAt1x
+    static let collapseContentHoldAt1x: Double = 0.02
 
     static let capsuleCollapsedScale: CGFloat = 0.988
     static let notchCollapsedScale: CGFloat = 1.0
 
     static let contentFadeAt1x: Double = 0.32
+
+    /// 内容分支入场：淡入 + 自上沿轻微缩放。
+    /// 旧分支瞬时移除（不做交叉淡入 / 叠影），只给新内容做单向入场。
+    static let contentRevealScale: CGFloat = 0.975
 
     static let launchShellMorphSuppressNanoseconds: UInt64 = 1_500_000_000
 
@@ -49,14 +62,16 @@ enum IslandMotion {
         expandWidthAnimation(animationSpeed: animationSpeed, isCapsule: isCapsule)
     }
 
-    /// 横向轻弹弹簧（绝对值，不跟 animationSpeed）。
+    /// 壳弹簧（绝对值，不跟 animationSpeed）：轻微欠阻尼，带一次可见回弹。
     static func expandWidthAnimation(animationSpeed: Double, isCapsule: Bool = false) -> Animation? {
         guard expandAnimationEnabled else { return nil }
         _ = animationSpeed
         _ = isCapsule
-        return .spring(
-            response: expandWidthResponseAt1x,
-            dampingFraction: expandWidthDamping
+        return .interpolatingSpring(
+            mass: expandSpringMass,
+            stiffness: expandSpringStiffness,
+            damping: expandSpringDamping,
+            initialVelocity: 0
         )
     }
 
@@ -80,6 +95,11 @@ enum IslandMotion {
 
     static func contentFade(animationSpeed: Double) -> Animation {
         .easeInOut(duration: contentFadeAt1x / max(animationSpeed, 0.25))
+    }
+
+    /// 展开/收起内容入场动画（略快于壳，壳还在生长时内容先落位）。
+    static func contentReveal(animationSpeed: Double) -> Animation {
+        .easeOut(duration: contentFadeAt1x / max(animationSpeed, 0.25))
     }
 
     static func collapseContentHoldNanoseconds(animationSpeed: Double) -> UInt64 {

@@ -78,8 +78,9 @@ struct MediaIslandPanelGlassFill: View {
                 ])
             }
         }
+        // 壳底必须跟壳宽高同帧缓动：交易里禁动画会让黑底“瞬移”成终态，
+        // 看起来就是展开/收起没有动画（内容层再淡入也救不回来）。
         .animation(nil, value: usesMediaExpandedChrome)
-        .transaction { $0.animation = nil }
     }
 }
 
