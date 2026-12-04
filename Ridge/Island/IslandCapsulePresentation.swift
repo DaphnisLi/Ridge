@@ -79,7 +79,7 @@ enum IslandCapsulePresentation {
         )
     }
 
-    /// 胶囊收起且无 tip / 无媒体·下载·计时待命时：隐藏空黑胶囊。
+    /// 收起且无 tip / 无媒体·下载·计时待命时：隐藏空黑岛（胶囊与有刘海屏一律）。
     /// 仍保留悬停热区：有控制台等可展开页时，移入可展开；纯空态悬停不展开（由既有 `allowsHoverExpand` 闸）。
     static func shouldHideIdleVisual(
         isCapsule: Bool,

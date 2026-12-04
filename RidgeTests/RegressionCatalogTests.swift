@@ -1887,7 +1887,7 @@ final class RegressionCatalogTests: XCTestCase {
             completed.height,
             NotchGeometry.compactPeninsulaPanelHeight(notchHeight: notchH),
             accuracy: 0.5,
-            "终局双翼半岛高须等于刘海（不加全岛 +1pt）"
+            "终局双翼半岛高须等于刘海齐平（不加全岛 +1pt）"
         )
         XCTAssertLessThan(
             completed.height,
@@ -2348,13 +2348,31 @@ final class RegressionCatalogTests: XCTestCase {
             + IslandCapsulePresentation.dualWingCenterGap
             + IslandChrome.notchRightOrbDiameter
         let dualOffset = IslandChrome.dualFlushHorizontalOffsetX(rightIsOrb: true)
-        // 贴刘海：半岛高=刘海齐平（不加全岛 +1pt）；左翼略宽于 flush、右仅圆岛可留缝；零 inset；偏移为负=往左伸。
+        // 贴刘海：半岛高=刘海齐平；左翼略宽于 flush、右仅圆岛可留缝；零 inset；偏移为负=往左伸。
         XCTAssertEqual(
             dualFlush.height,
             NotchGeometry.compactPeninsulaPanelHeight(notchHeight: 32),
             accuracy: 0.5
         )
+        XCTAssertEqual(dualFlush.height, 32, accuracy: 0.01)
         XCTAssertEqual(dualFlush.width, expectedDualW)
+        // 壳弹簧滞后（如仍 247）时黑底仍须按 dual body 宽铺开，禁止绑 shellWidth 导致左右透壁纸。
+        XCTAssertEqual(
+            IslandChrome.dualFlushFillSpanWidth(dualBodyWidth: dualFlush.width),
+            dualFlush.width,
+            accuracy: 0.5
+        )
+        // 壳仍停在全岛 33 时，黑底高仍须 = dual（32），禁止探出刘海。
+        XCTAssertEqual(
+            IslandChrome.dualFlushFillSpanHeight(shellHeight: 33, dualBodyHeight: dualFlush.height),
+            dualFlush.height,
+            accuracy: 0.01
+        )
+        XCTAssertEqual(
+            IslandChrome.dualFlushFillSpanHeight(shellHeight: 30, dualBodyHeight: dualFlush.height),
+            dualFlush.height,
+            accuracy: 0.01
+        )
         // 外接胶囊 + 圆岛：中缝=dualWingCenterGap，禁止再吞假刘海 200。
         XCTAssertEqual(capsuleOrbFlush.width, expectedCapsuleOrbW, accuracy: 0.5)
         XCTAssertEqual(
@@ -3691,9 +3709,10 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(SettingsIslandPreviewWidth.tip, 360)
     }
 
-    /// 全岛收起 = 刘海 + compactHeightExtra；半岛 = 刘海齐平；禁止再随意加大。
+    /// 全岛收起 = 刘海 +1；半岛 = 刘海齐平；禁止再随意加大。
     func test_compactIsland_heightMatchesNotchBottomAlignment() {
         XCTAssertEqual(NotchGeometry.compactHeightExtra, 1, accuracy: 0.001)
+        XCTAssertEqual(NotchGeometry.compactPeninsulaHeightExtra, 0, accuracy: 0.001)
         for notchH: CGFloat in [30, 32, 33, 37] {
             let full = NotchGeometry.compactPanelHeight(notchHeight: notchH)
             let peninsula = NotchGeometry.compactPeninsulaPanelHeight(notchHeight: notchH)
@@ -3703,11 +3722,16 @@ final class RegressionCatalogTests: XCTestCase {
                 accuracy: 0.5,
                 "full notchH=\(notchH)"
             )
-            XCTAssertEqual(peninsula, notchH, accuracy: 0.5, "peninsula notchH=\(notchH)")
+            XCTAssertEqual(
+                peninsula,
+                notchH + NotchGeometry.compactPeninsulaHeightExtra,
+                accuracy: 0.01,
+                "peninsula notchH=\(notchH)"
+            )
             XCTAssertEqual(
                 IslandChrome.preparedDualFlushPanelSize(notchWidth: 172, notchHeight: notchH).height,
                 peninsula,
-                accuracy: 0.5,
+                accuracy: 0.01,
                 "dualFlush notchH=\(notchH)"
             )
         }

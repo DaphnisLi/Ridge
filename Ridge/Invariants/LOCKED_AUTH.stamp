@@ -1,4 +1,4 @@
 AUTHORIZED
-authorized-at: 2026-12-01T09:07:00Z
-reason: 用户授权：展开保展开取消几何外扩（pad/底边额外），仅保留离开后时间延迟再收起
-lock-id: ridge.locked-invariants.v5
+authorized-at: 2026-12-04T10:11:00Z
+reason: 用户授权：去掉有刘海屏空闲时绘制的空黑岛（空闲无 tip/待命不应画假刘海）；扩展 Capsule.shouldHideIdleVisual / shouldInitiallyHideCapsuleIdle 至非胶囊
+lock-id: ridge.locked-invariants.v6

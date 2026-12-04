@@ -3011,7 +3011,7 @@ final class IslandController: NSObject {
         updateVisibility()
     }
 
-    /// 胶囊空闲：无 tip / 无待命内容时藏空黑胶囊（窗 alpha=0，热区仍在）。
+    /// 空闲：无 tip / 无待命内容时藏空黑岛（窗 alpha=0，热区仍在；胶囊与有刘海屏一律）。
     /// 有控制台等常驻页 → 悬停可展开；纯空态悬停不展开（`allowsHoverExpand`）。
     /// 多屏：按本屏 `isExpanded` 结算，勿用全局 OR 把未展开的外接也揭开。
     private func refreshCapsuleIdleVisual(reason: String) {

@@ -165,7 +165,7 @@ final class IslandCapsulePresentationTests: XCTestCase {
         XCTAssertEqual(notchStyle, 18, accuracy: 0.01)
     }
 
-    func test_shouldHideIdleVisual_onlyCapsuleCollapsedWithoutContent() {
+    func test_shouldHideIdleVisual_collapsedWithoutContentHidesOnNotchAndCapsule() {
         XCTAssertTrue(
             IslandCapsulePresentation.shouldHideIdleVisual(
                 isCapsule: true,
@@ -198,7 +198,8 @@ final class IslandCapsulePresentationTests: XCTestCase {
                 hasCompactResident: true
             )
         )
-        XCTAssertFalse(
+        // 有刘海屏空闲也藏，禁止叠假刘海。
+        XCTAssertTrue(
             IslandCapsulePresentation.shouldHideIdleVisual(
                 isCapsule: false,
                 isExpanded: false,
@@ -262,6 +263,14 @@ final class IslandCapsulePresentationTests: XCTestCase {
         XCTAssertTrue(
             IslandCapsulePresentation.shouldHideIdleVisual(
                 isCapsule: true,
+                isExpanded: false,
+                hasNotice: false,
+                hasCompactResident: false
+            )
+        )
+        XCTAssertTrue(
+            IslandCapsulePresentation.shouldHideIdleVisual(
+                isCapsule: false,
                 isExpanded: false,
                 hasNotice: false,
                 hasCompactResident: false

@@ -179,7 +179,7 @@ enum IslandChrome {
         return wingWidth
     }
 
-    /// 双槽贴刘海：高=半岛刘海齐平（不加全岛 +1pt）；右为「已复制」圆岛时左宽右窄，勿整条黑底包住圆岛。
+    /// 双槽贴刘海：高=半岛刘海齐平；右为「已复制」圆岛时左宽右窄，勿整条黑底包住圆岛。
     /// 总宽不含 underlap（underlap 吃进 notch 槽，由黑底铺进弧度）。
     /// 外接胶囊：中缝用 `Capsule.dualWingCenterGap`，禁止把假刘海宽当两翼空隙。
     static func preparedDualFlushPanelSize(
@@ -201,6 +201,19 @@ enum IslandChrome {
             isCapsulePresentation: isCapsulePresentation
         )
         return CGSize(width: width, height: height)
+    }
+
+    /// 双翼黑底铺开宽：必须等于 dual body / `DualNotchWingRow`，**禁止**跟滞后的 `shellWidth`。
+    /// 壳弹簧从音乐全岛 247 弹到半岛 419 时，若黑底绑 shell 会只盖住中间，左右图标透出壁纸。
+    static func dualFlushFillSpanWidth(dualBodyWidth: CGFloat) -> CGFloat {
+        max(dualBodyWidth, 1)
+    }
+
+    /// 双翼黑底铺开高：必须等于 dual body（刘海齐平），**禁止**跟滞后的 `shellHeight`。
+    /// 壳常从全岛 33 弹到半岛 32；若取 max(shell, dual) 翼会比硬件刘海探出 1pt。
+    static func dualFlushFillSpanHeight(shellHeight: CGFloat, dualBodyHeight: CGFloat) -> CGFloat {
+        _ = shellHeight
+        return max(dualBodyHeight, 1)
     }
 
     /// 非对称双槽水平偏移：让内容中的刘海空隙对准硬件刘海，多出来的左翼往左伸（勿往右顶进刘海）。

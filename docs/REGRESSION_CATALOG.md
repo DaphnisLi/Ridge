@@ -23,7 +23,7 @@
 | `media-compact-not-resident` | 播放大面板不得常驻 / 右计时翼 morph 误收 | ≥9 | 有曲目即大面板；双翼右翼误开媒体；**未出岛 morph 已收**；**点时长无效**；**离岛 morph 不恢复数字** | 右翼禁开媒体；Controller 钉 morph；离岛清 hover；整翼热区；`test_mediaCompactNotResident_*` |
 | `island-chrome-double-padding` | 岛边距叠两层 | ≥7 | 内容根再加 padding / tip 误用大底距；外设翼叠距；**媒体展开黑底死盯 overlay 快照留下大块下边空** | `IslandChrome.insets`；展开 hugs live VM；`test_islandChromeDoublePadding_*` |
 | `settings-preview-live-data` | 设置预览用真数据 | ≥2 | 库卡/详情拉实时源；空数据/网络抖时预览难看 | `test_settingsPreviewLiveData_*`：媒体/会议/电量假样张非空 + 股票固定两卡 |
-| `shelf-copied-notice-miss` | 复制成功提示看不见 / 闪一下就没 / 触控板连震 / 音乐时整岛黑 | ≥10 | 取色/框选后看不见；关货架不上岛；hoverEnd 秒收；设置页连震；**播放中复制 DualNotchWingRow+GeoReader 空黑**；**库 sticky 误跳过投递** | 显式双翼宽高；`Surface.dualFlush` 零 inset；sticky 仍投递 copy；同指纹去抖；`test_shelfCopiedNoticeMiss_*` / dualSlots |
+| `shelf-copied-notice-miss` | 复制成功提示看不见 / 闪一下就没 / 触控板连震 / 音乐时整岛黑 / 半岛左右透 | ≥11 | 取色/框选后看不见；关货架不上岛；hoverEnd 秒收；设置页连震；**播放中复制 DualNotchWingRow+GeoReader 空黑**；**库 sticky 误跳过投递**；**壳弹簧滞后黑底绑 shell→左右透壁纸** | 显式双翼宽高；`Surface.dualFlush` 零 inset；**黑底按 dual body 铺开**；sticky 仍投递 copy；同指纹去抖；`test_shelfCopiedNoticeMiss_*` / dualSlots |
 | `tip-outline-panel` | tip 上角圆/直角反复改 | ≥2 | 会议等 tip 上角与贴顶直角期望不一致 | 真岛/预览一律 `.panel`；`test_islandOutline_panelKeepsSquareTopCorners` |
 | `island-focus-steal` | 岛抢焦点 / 矫枉按钮失灵 | ≥9 | 粘键盘；SwiftUI 首击无响应；**选时「正计时」只图标可点 / 写死宽右侧空白 / 播放抢页** | 自适应布局单测 + DirectHit + 挡媒体；`test_islandFocusSteal_picking*` |
 | `library-island-stage-stretch` | 库卡/详情预览黑岛被拉高留空 | 5 | 黑岛过高；电量空黑；番茄垫高；**四 tip 库卡高低不齐** | 环 22；`meetingMatchedCompactChrome`；`test_libraryIslandStageStretch_*` |
@@ -36,7 +36,7 @@
 | `island-notice-layout-matrix` | 岛展示权重 / 左右组合漏测 | 2 | 音乐×专注、C 盖右翼专注、会议盖播放等组合易漏改 | 真值表 32 格 + 全 C 盖专注 + 翼宽 + 权重阶梯；`test_islandNoticeLayoutMatrix_*` |
 | `island-notice-behavior` | 免打扰 / 自动收 / 收岛策略漏测 | 2 | 点免打扰 tip 仍挂；改阈值 mute 不失效；悬停空岛 | `shouldDismissNow` 时钟注入 + Center FIFO + 专注待命；`test_islandNoticeBehavior_*` |
 | `ui-style-drift` | 修行为时顺手改样式 | ≥3 | 间距/字号/圆角/写死宽被「微调」；律动-时长距、胶囊宽、圆钮视觉径反复漂 | 令牌进 `*Metrics`/`UIStyleLock`；`test_uiStyleLock_*` 钉死数值 |
-| `capsule-idle-empty-black` | 无刘海空闲仍露出空黑胶囊 / 外接悬停不显 | ≥9 | 外接空黑；跨屏漏收；它屏压坏媒体；**勾选 Combine sink 落后一拍乱套** | `LockedInvariants.MultiDisplay` / `Capsule`；**硬拦截** `LOCKED_AUTH.stamp` + guard 脚本；Policy 只转发；`test_lockedInvariants_*` / `test_multiDisplay_*` |
+| `capsule-idle-empty-black` | 空闲仍露出空黑岛 / 外接悬停不显 | ≥10 | 外接空黑；**有刘海空闲叠假刘海**；跨屏漏收；它屏压坏媒体；勾选乱套 | `LockedInvariants.Capsule` 空闲藏条含非胶囊；MultiDisplay；stamp+guard；`test_lockedInvariants_*` / `test_multiDisplay_*` |
 | `media-capsule-expanded-clipped` | 媒体展开裁切底栏 / 角钮缺失 | 5 | 底栏裁切；底空黑；开路由晃；顶距/虚高下限 | 禁无 chrome report；顶上探公式；`bottomInset` 2；进度↔钮 0；`idealContentHeight`；禁动 Locked `contentBottom`；`test_uiStyleLock_mediaExpandedPanel` |
 | `launch-quiet-tip-flood` | 冷启动刷环境 tip / 晚到接入 tip | 2 | 启动或十余秒内外设接入连弹 | 12s present 静默 + 30s 接入宽限并入已知；`test_islandNoticeBehavior_launchQuiet*` |
 
@@ -44,13 +44,13 @@
 
 ## 已记录问题（全量）
 
-### capsule-idle-empty-black — 无刘海空闲仍露出空黑胶囊 / 外接悬停不显
+### capsule-idle-empty-black — 空闲仍露出空黑岛 / 外接悬停不显
 
 - **recurring:** true  
-- **occurrences:** 9+（…；**同日：显示器勾选连环 `displaySelection` 建拆；Combine `$selectedDisplayIDs` 回调落后一拍，sink ids 与 live selected 错位**）  
-- **症状:** …；**勾选显示器乱套 / 岛闪没**  
-- **根因倾向:** …；**勾选走 Combine sink 异步/排队，日志见「已更新 [1]」后却「重新挂窗 [1,3]」**  
-- **防护:** …；**勾选/恢复默认同步调用 `applySelectedDisplays()`，禁止再用 `$selectedDisplayIDs` sink 挂窗**；判决进 `LockedInvariants.MultiDisplay` / `Capsule`，`IslandDisplayPolicy` / `IslandCapsulePresentation` 只转发  
+- **occurrences:** 10+（…；**同日：显示器勾选连环 `displaySelection` 建拆；Combine `$selectedDisplayIDs` 回调落后一拍**；**2026-12-04：有刘海空闲仍画刘海宽黑岛，+1pt 后露出假刘海**）  
+- **症状:** …；**勾选显示器乱套 / 岛闪没**；**无 tip/音乐时刘海下多一块 Ridge 黑岛**  
+- **根因倾向:** …；**勾选走 Combine sink 异步/排队**；**`shouldHideIdleVisual` 曾 `guard isCapsule`，有刘海空闲永不藏**  
+- **防护:** …；**勾选同步 `applySelectedDisplays()`**；**空闲藏条胶囊与有刘海一律**（`Capsule.shouldHideIdleVisual` / `shouldInitiallyHideCapsuleIdle`）；Policy / Presentation 只转发  
 - **自动化:** `test_lockedInvariants_multiDisplay*` / `test_lockedInvariants_capsule*`；`test_capsuleIdleEmptyBlack_*`；`test_multiDisplay_*`
 - **日志锚点:** `胶囊展开揭显`；`本屏展开` / `本屏收起`；`胶囊空闲可视结算`；`浮层可见性更新`
 
@@ -125,13 +125,13 @@
 ### shelf-copied-notice-miss — 复制成功有时不上岛提示
 
 - **recurring:** true  
-- **occurrences:** 10（…；设置页连震；dual 会议翼宽黑条；**2026-11-16 DualNotchWingRow+GeometryReader 在 fixedSize 下理想宽≈0 → 只剩黑底**；**2026-11-27：引导结束打开小组件库 sticky 时剪贴板层误 `blocksProgrammaticNoticeExpand` 直接跳过投递**）  
-- **症状:** 复制文字/链接/颜色/截图后不出现「已复制」；取色/框选后尤甚；tip 开着但货架关时 Cmd+C 也不上岛；**或刚展开就收起、几乎看不清**；**或一点复制触控板一直震**；**或正在播放时复制灵动岛全黑**；**或设置小组件库开着复制无圆岛**  
-- **根因倾向:** ① dismiss 后再 present 会先收岛；② 翼→短/圆岛 Preference 缩宽被误缩守卫拒绝；③ `showCopiedNotice` 关；④ 剪贴板轮询只跟货架模块走；⑤ **`copy.*` 未 `keepsExpandedWithoutHover`，指针不在岛上时 0.1s 后 hoverEnd 收岛**；⑥ **设置设计页 sticky↔pointerOverSettings 互殴连震**；⑦ **同指纹短时内 changeCount 抖动反复 present + haptic**；⑧ **expand(notice) 误走控制台画布盖掉 Ø32**；⑨ **media+copy dual 误用会议双翼宽**；⑩ **`IslandDualNotchWingRow` 用 GeometryReader + IslandBody `.fixedSize` → 内容塌宽，OpaqueFill 仍铺满 → 全黑**；⑪ **剪贴板层用设计 sticky 提前 return，与 `expandsDuringSettingsSession` 矛盾**  
-- **防护:** `ClipboardCopiedNoticeGate.syncClipboardMonitoring`；**`prepareNotchRightOrbLayout`（Ø32 圆岛）**；翼→圆岛放行；**`copy.*` 保持展开至入场+定格（`notchRightOrbAutoDismissNanoseconds` ≈1.4s）再收，不悬停续命**；clamp 不得把 Ø32 抬到刘海宽；**`copy.*` 有自动收起 → 设置 sticky 也投递并程序展开（勿在 `ClipboardHistoryStore` 用 `blocksProgrammaticNoticeExpand` 跳过）**；**同指纹 2s 去抖**；**notice expand 套 `applyNoticeTipPanelSizeIfNeeded`**；展开触感 0.4s 节流；**`usesDualFlushChrome`：左右各自 flush OpaqueFill + underlap；右圆岛时仅左填、Ø32 自绘**；**双槽 tip 一律 `bareWingContent`（对齐音乐三区，禁再套黑胶囊）**；**双槽禁 GeometryReader**；**`Surface.dualFlush` 零 inset**  
+- **occurrences:** 11（…；设置页连震；dual 会议翼宽黑条；**2026-11-16 DualNotchWingRow+GeometryReader 在 fixedSize 下理想宽≈0 → 只剩黑底**；**2026-11-27：引导结束打开小组件库 sticky 时剪贴板层误 `blocksProgrammaticNoticeExpand` 直接跳过投递**；**2026-12-04：播放中 dual tip 壳弹簧滞后，黑底绑 shellWidth→中间黑块、左右图标透壁纸**）  
+- **症状:** 复制文字/链接/颜色/截图后不出现「已复制」；取色/框选后尤甚；tip 开着但货架关时 Cmd+C 也不上岛；**或刚展开就收起、几乎看不清**；**或一点复制触控板一直震**；**或正在播放时复制灵动岛全黑**；**或设置小组件库开着复制无圆岛**；**或半岛左右透明、刘海下只剩一块黑岛**  
+- **根因倾向:** ① dismiss 后再 present 会先收岛；② 翼→短/圆岛 Preference 缩宽被误缩守卫拒绝；③ `showCopiedNotice` 关；④ 剪贴板轮询只跟货架模块走；⑤ **`copy.*` 未 `keepsExpandedWithoutHover`，指针不在岛上时 0.1s 后 hoverEnd 收岛**；⑥ **设置设计页 sticky↔pointerOverSettings 互殴连震**；⑦ **同指纹短时内 changeCount 抖动反复 present + haptic**；⑧ **expand(notice) 误走控制台画布盖掉 Ø32**；⑨ **media+copy dual 误用会议双翼宽**；⑩ **`IslandDualNotchWingRow` 用 GeometryReader + IslandBody `.fixedSize` → 内容塌宽，OpaqueFill 仍铺满 → 全黑**；⑪ **剪贴板层用设计 sticky 提前 return，与 `expandsDuringSettingsSession` 矛盾**；⑫ **双翼 OpaqueFill 坐标系绑滞后 `shellWidth`（音乐全岛≈247），内容已按 dual body≈419 居中溢出且禁外层 clip → 左右透**  
+- **防护:** `ClipboardCopiedNoticeGate.syncClipboardMonitoring`；**`prepareNotchRightOrbLayout`（Ø32 圆岛）**；翼→圆岛放行；**`copy.*` 保持展开至入场+定格（`notchRightOrbAutoDismissNanoseconds` ≈1.4s）再收，不悬停续命**；clamp 不得把 Ø32 抬到刘海宽；**`copy.*` 有自动收起 → 设置 sticky 也投递并程序展开（勿在 `ClipboardHistoryStore` 用 `blocksProgrammaticNoticeExpand` 跳过）**；**同指纹 2s 去抖**；**notice expand 套 `applyNoticeTipPanelSizeIfNeeded`**；展开触感 0.4s 节流；**`usesDualFlushChrome`：左右各自 flush OpaqueFill + underlap；右圆岛时仅左填、Ø32 自绘**；**双槽 tip 一律 `bareWingContent`（对齐音乐三区，禁再套黑胶囊）**；**双槽禁 GeometryReader**；**`Surface.dualFlush` 零 inset**；**双翼黑底铺开宽=`dualFlushFillSpanWidth(dualBody)`，禁止跟 shellWidth**  
 
-- **相关代码:** `ClipboardCopiedNoticeGate`、`IslandNoticePayload.usesNotchRightOrbChrome`、`IslandExpandedPanelPolicy`、`ClipboardCopiedIslandView`、`IslandDualNotchWingRow`、`IslandController.blocksProgrammaticNoticeExpand`、`IslandNoticeSlots.usesDualFlushChrome`、`IslandChrome.Surface.dualFlush`  
-- **自动化:** `RegressionCatalogTests.test_shelfCopiedNoticeMiss_*`、`test_islandNoticeDualSlots_*`（含 media+copy dualFlush 零 inset）、`IslandExpandedPanelPolicyTests`
+- **相关代码:** `ClipboardCopiedNoticeGate`、`IslandNoticePayload.usesNotchRightOrbChrome`、`IslandExpandedPanelPolicy`、`ClipboardCopiedIslandView`、`IslandDualNotchWingRow`、`IslandController.blocksProgrammaticNoticeExpand`、`IslandNoticeSlots.usesDualFlushChrome`、`IslandChrome.Surface.dualFlush`、`IslandChrome.dualFlushFillSpanWidth`  
+- **自动化:** `RegressionCatalogTests.test_shelfCopiedNoticeMiss_*`、`test_islandNoticeDualSlots_*`（含 media+copy dualFlush 零 inset / fillSpan）、`IslandExpandedPanelPolicyTests`
 
 ### meeting-join-wrong-calendar-url — 入会打开日程页而非会议室
 
@@ -640,7 +640,12 @@
 
 | 日期 | 变更 |
 |---|---|
-| 2026-12-04 | 收起态仅全岛 +1pt；半岛 dualFlush 回刘海齐平；翼样张高 35→34 |
+| 2026-12-04 | 双翼黑底高禁 max(shellH)：壳 33→dual 32 时翼不再探出刘海 |
+| 2026-12-04 | 半岛收起高减 0.5pt，回刘海齐平（`compactPeninsulaHeightExtra`=0） |
+| 2026-12-04 | capsule-idle +1：有刘海空闲也藏空黑岛；Locked Capsule v6 |
+| 2026-12-04 | 半岛曾试 +0.5pt，已撤回 |
+| 2026-12-04 | shelf-copied +1：双翼黑底按 dual body 铺开，禁绑滞后 shellWidth（左右透壁纸） |
+| 2026-12-04 | 收起态仅全岛 +1pt；半岛曾回齐平，现 +0.5；翼样张高 35→34 |
 | 2026-12-02 | 媒体弃 Liquid Glass→实心黑；部署目标 26→15.2；玻璃 makeKey 门闩关闭 |
 | 2026-12-02 | 刘海顶发丝缝：2pt 实色封口；关 OpaqueFill 顶边 AA |
 | 2026-12-03 | 展开分轴改双 `.frame`（先高后宽）+ 宽 spring(0.62,0.80)；同 frame 并轨会掐横弹 |

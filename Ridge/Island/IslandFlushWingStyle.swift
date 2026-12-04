@@ -5,7 +5,7 @@ import SwiftUI
 enum IslandFlushWingStyle {
     /// 单侧胶囊约宽（稿 ~106–114）；仅设置样张/独立预览用。
     static let width: CGFloat = 112
-    /// 样张/翼内容高：对齐半岛收起壳（典型刘海 32，不加全岛 `compactHeightExtra`；再略留）。
+    /// 样张/翼内容高：对齐半岛收起壳（典型刘海 32 + `compactPeninsulaHeightExtra`；再略留）。
     static let height: CGFloat = 34
     static let horizontalPadding: CGFloat = 10
     /// 真岛 dual bare：内容左右内边距（对齐 `MediaCompactStandbyView.wingLeadContent`）。

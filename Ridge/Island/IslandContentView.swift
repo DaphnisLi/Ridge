@@ -237,9 +237,9 @@ struct IslandContentView: View {
         return compactSize
     }
 
-    /// 胶囊收起且无 tip / 无待命：禁止画黑壳（产品：空闲绝不能露出空黑条）。
+    /// 收起且无 tip / 无待命：禁止画黑壳（产品：空闲绝不能露出空黑岛，有刘海也不叠假刘海）。
     private var capsuleIdleEmpty: Bool {
-        guard overlayUsesCapsule, !isExpandedHere else { return false }
+        guard !isExpandedHere else { return false }
         if noticeCenter.slots.hasNoticePayload { return false }
         if showsMediaCompactStandby || showsDownloadCompactStandby || focusTimer.showsCompactStandby {
             return false
@@ -247,7 +247,7 @@ struct IslandContentView: View {
         return true
     }
 
-    /// 是否绘制岛黑底 / 可见内容（胶囊空闲强制否）。
+    /// 是否绘制岛黑底 / 可见内容（空闲强制否）。
     private var drawsIslandChrome: Bool {
         if overlayHidesIdleVisual || capsuleIdleEmpty { return false }
         return true
@@ -374,6 +374,13 @@ struct IslandContentView: View {
                 if drawsIslandChrome, usesDualFlushChrome {
                     // 内置：flush 上直角 + underlap 贴进刘海。外接：两颗完整胶囊，中缝小、无 underlap。
                     // 翼宽 / 中缝必须与 DualNotchWingRow / dualFlushBodySize 同一套令牌。
+                    // 黑底坐标系跟 dual body，禁止绑滞后 shellWidth（否则壳从 247 弹到 419 时左右透壁纸）。
+                    let dual = dualFlushBodySize
+                    let fillSpanW = IslandChrome.dualFlushFillSpanWidth(dualBodyWidth: dual.width)
+                    let fillSpanH = IslandChrome.dualFlushFillSpanHeight(
+                        shellHeight: shellHeight,
+                        dualBodyHeight: dual.height
+                    )
                     let underlap = overlayUsesCapsule ? 0 : IslandChrome.dualFlushNotchUnderlap
                     let wingW = noticeCenter.slots.dualFlushWingWidth
                     let leftFillW = wingW + underlap
@@ -390,10 +397,10 @@ struct IslandContentView: View {
                             fill: settings.theme.nsFillColor
                         )
                         .allowsHitTesting(false)
-                        .frame(width: leftFillW, height: shellHeight)
+                        .frame(width: leftFillW, height: fillSpanH)
                         .frame(
-                            width: shellWidth,
-                            height: shellHeight,
+                            width: fillSpanW,
+                            height: fillSpanH,
                             alignment: .topLeading
                         )
                         // 刘海态顶封口：勿整条封（会盖住中空刘海），只封左翼顶。
@@ -401,11 +408,11 @@ struct IslandContentView: View {
                             IslandTopEdgeSeal(
                                 fill: settings.theme.nsFillColor,
                                 width: leftFillW,
-                                height: shellHeight
+                                height: fillSpanH
                             )
                             .frame(
-                                width: shellWidth,
-                                height: shellHeight,
+                                width: fillSpanW,
+                                height: fillSpanH,
                                 alignment: .topLeading
                             )
                         }
@@ -419,21 +426,21 @@ struct IslandContentView: View {
                             fill: settings.theme.nsFillColor
                         )
                         .allowsHitTesting(false)
-                        .frame(width: rightFillW, height: shellHeight)
+                        .frame(width: rightFillW, height: fillSpanH)
                         .frame(
-                            width: shellWidth,
-                            height: shellHeight,
+                            width: fillSpanW,
+                            height: fillSpanH,
                             alignment: .topTrailing
                         )
                         if !overlayUsesCapsule {
                             IslandTopEdgeSeal(
                                 fill: settings.theme.nsFillColor,
                                 width: rightFillW,
-                                height: shellHeight
+                                height: fillSpanH
                             )
                             .frame(
-                                width: shellWidth,
-                                height: shellHeight,
+                                width: fillSpanW,
+                                height: fillSpanH,
                                 alignment: .topTrailing
                             )
                         }
@@ -800,6 +807,14 @@ struct IslandContentView: View {
                 "heightCurve": "0.22,1,0.36,1",
                 "ms": Int(duration * 1000)
             ])
+            // 半岛：黑底跟 dual body，不跟滞后 shell；壳从音乐全岛弹开时左右不得透壁纸。
+            if usesDualFlushChrome, fromW + 24 < size.width {
+                AppLog.warn("Island", "双翼黑底按 dual body 铺开（壳宽滞后）", [
+                    "shellW": Int(fromW),
+                    "dualW": Int(size.width),
+                    "fillSpan": Int(IslandChrome.dualFlushFillSpanWidth(dualBodyWidth: size.width))
+                ])
+            }
             return
         }
 

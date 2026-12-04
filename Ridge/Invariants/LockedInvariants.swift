@@ -15,7 +15,7 @@ import Foundation
 /// **禁止**在调用方再抄一套同义分支，否则锁会失效。
 enum LockedInvariants {
     /// 文件身份；测试钉死，防止整文件被换皮却漏测。扩分区须 bump。
-    static let lockID = "ridge.locked-invariants.v5"
+    static let lockID = "ridge.locked-invariants.v6"
 
     // MARK: - island-hover-retention / media-compact / shelf-magnetic
 
@@ -646,14 +646,16 @@ enum LockedInvariants {
             return isExpanded
         }
 
-        /// 胶囊收起且无 tip / 无待命 → 藏空黑条；展开或有内容则不藏。
+        /// 收起且无 tip / 无待命 → 藏空黑条（胶囊与有刘海屏一律）；展开或有内容则不藏。
+        /// `isCapsule` 保留入参兼容调用方，判决不再区分形态。
         static func shouldHideIdleVisual(
             isCapsule: Bool,
             isExpanded: Bool,
             hasNotice: Bool,
             hasCompactResident: Bool
         ) -> Bool {
-            guard isCapsule, !isExpanded else { return false }
+            _ = isCapsule
+            guard !isExpanded else { return false }
             if hasNotice || hasCompactResident { return false }
             return true
         }
@@ -698,13 +700,15 @@ enum LockedInvariants {
             !overlayIsExpanded && !anySharedExpanded
         }
 
-        /// 新建胶囊：仅空闲才 initialHide；tip / 待命时禁止 alpha=0 起步。
+        /// 新建浮层：空闲才 initialHide（胶囊与有刘海屏一律）；tip / 待命时禁止 alpha=0 起步。
+        /// `isCapsule` 保留入参兼容调用方，判决不再区分形态。
         static func shouldInitiallyHideCapsuleIdle(
             isCapsule: Bool,
             hasNotice: Bool,
             hasCompactResident: Bool
         ) -> Bool {
-            isCapsule && !hasNotice && !hasCompactResident
+            _ = isCapsule
+            return !hasNotice && !hasCompactResident
         }
 
         /// displaySelection 路径禁止 reconcile，避免回写连环建拆。

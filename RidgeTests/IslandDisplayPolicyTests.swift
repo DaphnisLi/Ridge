@@ -219,7 +219,7 @@ final class IslandDisplayPolicyTests: XCTestCase {
         XCTAssertFalse(IslandDisplayPolicy.isSharedAcrossDisplaysExpandReason("hover"))
     }
 
-    /// 新建胶囊：仅空闲才初始藏黑条；tip / 待命时禁止 alpha=0 起步。
+    /// 新建浮层：空闲才初始藏黑条（胶囊与有刘海屏一律）；tip / 待命时禁止 alpha=0 起步。
     func test_multiDisplay_capsuleInitialHideRespectsResidentContent() {
         XCTAssertTrue(
             IslandDisplayPolicy.shouldInitiallyHideCapsuleIdle(
@@ -242,7 +242,7 @@ final class IslandDisplayPolicyTests: XCTestCase {
                 hasCompactResident: true
             )
         )
-        XCTAssertFalse(
+        XCTAssertTrue(
             IslandDisplayPolicy.shouldInitiallyHideCapsuleIdle(
                 isCapsule: false,
                 hasNotice: false,

@@ -4,7 +4,7 @@ import XCTest
 /// 钉死 `LockedInvariants`：未授权改锁定文件时，数值漂移会红。
 final class LockedInvariantsTests: XCTestCase {
     func test_lockedInvariants_lockIDStable() {
-        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v5")
+        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v6")
     }
 
     func test_lockedInvariants_hoverRetentionFloorAndPads() {
@@ -326,6 +326,22 @@ final class LockedInvariantsTests: XCTestCase {
                 isExpanded: false,
                 hasNotice: false,
                 hasCompactResident: true
+            )
+        )
+        // 有刘海屏空闲同样藏空黑岛（禁止叠假刘海）。
+        XCTAssertTrue(
+            LockedInvariants.Capsule.shouldHideIdleVisual(
+                isCapsule: false,
+                isExpanded: false,
+                hasNotice: false,
+                hasCompactResident: false
+            )
+        )
+        XCTAssertTrue(
+            LockedInvariants.MultiDisplay.shouldInitiallyHideCapsuleIdle(
+                isCapsule: false,
+                hasNotice: false,
+                hasCompactResident: false
             )
         )
         XCTAssertTrue(
