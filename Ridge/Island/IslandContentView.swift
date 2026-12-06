@@ -317,9 +317,10 @@ struct IslandContentView: View {
         )
     }
 
-    /// 展开/收起（含保活）走分轴贝塞尔；完全收起待命不走这条。
+    /// 展开/收起（含保活）或宽轴弹簧仍在收尾：走分轴驱动，禁 morph/snap 抢插造成「先跳一下」。
     private var expandAxisActive: Bool {
-        IslandMotion.expandAnimationEnabled && (isExpandedHere || contentShowsExpanded)
+        IslandMotion.expandAnimationEnabled
+            && (isExpandedHere || contentShowsExpanded || shellMotion.isAnimating)
     }
 
     /// 圆岛相对刘海中心右偏；双槽非对称时左移，让加宽的左翼往左伸（与 `IslandController` 可点区一致）。
@@ -774,7 +775,7 @@ struct IslandContentView: View {
 
     /// 展开轴：逐帧驱动——宽用阻尼振子（水平回弹/抖动），高用零回弹贝塞尔。
     /// 两条 withAnimation 同帧会并轨，所以壳尺寸改由 IslandShellSpringDriver 逐帧写入。
-    /// 待命：瞬时写入。
+    /// 待命：瞬时写入。宽轴弹簧收尾中禁止 snap（否则收缩态先跳一下再扩缩）。
     private func animateShell(to size: CGSize) {
         let fromW = shellWidth
         let fromH = shellHeight
@@ -784,7 +785,8 @@ struct IslandContentView: View {
 
         // 收起草稿：内容已切回待命，但壳还比目标高——仍要逐帧收，不能瞬拍。
         let shrinking = size.height < shellHeight - 0.5
-        if expandAxisActive || shrinking {
+        let springRunning = shellMotion.isAnimating
+        if expandAxisActive || shrinking || springRunning {
             let collapsing = !isExpandedHere
             let duration = collapsing
                 ? IslandMotion.collapseDurationAt1x
@@ -799,6 +801,7 @@ struct IslandContentView: View {
             AppLog.warn("Island", "壳尺寸动效", [
                 "expand": isExpandedHere,
                 "holdContent": contentShowsExpanded,
+                "springRunning": springRunning,
                 "fromW": Int(fromW),
                 "fromH": Int(fromH),
                 "toW": Int(size.width),
@@ -819,6 +822,10 @@ struct IslandContentView: View {
             return
         }
 
+        AppLog.debug("Island", "壳尺寸瞬时落位", [
+            "w": Int(size.width),
+            "h": Int(size.height)
+        ])
         shellMotion.snap(width: size.width, height: size.height)
         var t = Transaction()
         t.disablesAnimations = true
@@ -1300,6 +1307,7 @@ private struct IslandBody: View {
 /// - 宽：阻尼振子 → **仅水平**回弹/抖动
 /// - 高：零过冲贝塞尔 + 起止夹紧 → **竖向禁止**回弹/跳动
 /// 逐帧写入 @State；宽度抖动可在高轴落定后继续。
+/// `isAnimating` 为 true 时调用方不得 snap / 不得开待命 morph（防收缩态先跳一下）。
 final class IslandShellSpringDriver {
     var onFrame: ((CGFloat, CGFloat) -> Void)?
 
@@ -1318,6 +1326,9 @@ final class IslandShellSpringDriver {
     private var lastH: CGFloat = 0
 
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    /// 宽轴弹簧或高轴贝塞尔仍在跑。
+    var isAnimating: Bool { timer != nil }
 
     func animate(
         fromWidth: CGFloat,

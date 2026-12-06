@@ -1300,6 +1300,19 @@ final class RegressionCatalogTests: XCTestCase {
             1.0,
             accuracy: 0.001
         )
+        // 收起后宽轴收尾：isAnimating 期间禁 snap（防收缩态先跳一下）。
+        let driver = IslandShellSpringDriver()
+        XCTAssertFalse(driver.isAnimating)
+        driver.animate(
+            fromWidth: 380,
+            fromHeight: 120,
+            toWidth: 200,
+            toHeight: 33,
+            duration: 0.30
+        )
+        XCTAssertTrue(driver.isAnimating)
+        driver.snap(width: 200, height: 33)
+        XCTAssertFalse(driver.isAnimating)
         XCTAssertEqual(
             IslandMotion.shellScale(isExpanded: false, isCapsule: false),
             1.0,
