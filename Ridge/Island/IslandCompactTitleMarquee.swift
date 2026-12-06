@@ -8,6 +8,7 @@ struct IslandCompactTitleMarquee: View {
     var visibleWidth: CGFloat
     var fontSize: CGFloat = 12
     var fontWeight: Font.Weight = .semibold
+    var fontDesign: Font.Design = .default
     var foreground: Color = .white
     /// 滚动速度（pt/s）。
     var speed: CGFloat = 28
@@ -70,7 +71,7 @@ struct IslandCompactTitleMarquee: View {
 
     private var titleLabel: some View {
         Text(text)
-            .font(.system(size: fontSize, weight: fontWeight))
+            .font(.system(size: fontSize, weight: fontWeight, design: fontDesign))
             .foregroundStyle(foreground)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)

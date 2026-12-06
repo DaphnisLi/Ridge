@@ -14,22 +14,40 @@ final class SettingsNavigator: ObservableObject {
 
     private init() {}
 
-    func open(_ section: SettingsSection) {
+    /// - Parameter activateApp: `false` 时只展示设置窗、不抢键盘前台（调试 relaunch 用）。
+    func open(_ section: SettingsSection, activateApp: Bool = true) {
         self.section = section
         pendingWidgetPreviewID = nil
         openToken = UUID()
-        AppLog.info("Settings", "请求打开设置", ["section": section.rawValue])
-        NotificationCenter.default.post(name: .ridgeOpenSettings, object: nil)
+        AppLog.info("Settings", "请求打开设置", [
+            "section": section.rawValue,
+            "activateApp": activateApp
+        ])
+        NotificationCenter.default.post(
+            name: .ridgeOpenSettings,
+            object: nil,
+            userInfo: [Self.activateAppUserInfoKey: activateApp]
+        )
     }
 
     /// 打开「小组件」并进入某个小组件预览页（如会议配置）。
-    func openWidgetPreview(_ id: WidgetID) {
+    /// - Parameter activateApp: `false` 时只展示设置窗、不抢键盘前台（调试 relaunch 用）。
+    func openWidgetPreview(_ id: WidgetID, activateApp: Bool = true) {
         section = .widgets
         pendingWidgetPreviewID = id
         openToken = UUID()
-        AppLog.info("Settings", "请求打开小组件预览", ["id": id])
-        NotificationCenter.default.post(name: .ridgeOpenSettings, object: nil)
+        AppLog.info("Settings", "请求打开小组件预览", [
+            "id": id,
+            "activateApp": activateApp
+        ])
+        NotificationCenter.default.post(
+            name: .ridgeOpenSettings,
+            object: nil,
+            userInfo: [Self.activateAppUserInfoKey: activateApp]
+        )
     }
+
+    static let activateAppUserInfoKey = "activateApp"
 
     func consumePendingWidgetPreview() -> WidgetID? {
         let id = pendingWidgetPreviewID

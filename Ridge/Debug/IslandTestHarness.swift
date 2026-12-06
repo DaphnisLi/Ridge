@@ -9,8 +9,6 @@ final class IslandTestHarness: ObservableObject {
 
     @Published private(set) var statusMessage: String = ""
     @Published private(set) var lastLaunchedPID: Int32?
-    @Published var selectedMeetingPlatform: MeetingPlatform = .zoom
-    @Published var selectedMeetingUrgency: MeetingLeadUrgency = .warning
 
     private init() {}
 
@@ -178,37 +176,6 @@ final class IslandTestHarness: ObservableObject {
         }
         session.finishEarly()
         note(L10n.TestLab.statusFocusEnded)
-    }
-
-    // MARK: - Meeting
-
-    func createSelectedMeeting() {
-        Task {
-            if MeetingCalendarService.shared.authStatus != .authorized {
-                _ = await MeetingCalendarService.shared.requestAccess()
-            }
-            do {
-                _ = try IslandTestLabMeetingSeeder.createMeeting(
-                    platform: selectedMeetingPlatform,
-                    urgency: selectedMeetingUrgency
-                )
-                note(L10n.TestLab.statusMeetingCreated(
-                    selectedMeetingPlatform.displayName,
-                    selectedMeetingUrgency.stageTitle
-                ))
-            } catch {
-                note(error.localizedDescription)
-            }
-        }
-    }
-
-    func cleanupMeetings() {
-        do {
-            let n = try IslandTestLabMeetingSeeder.cleanupAll()
-            note(L10n.TestLab.statusMeetingCleaned(n))
-        } catch {
-            note(error.localizedDescription)
-        }
     }
 
     // MARK: - Process
@@ -413,12 +380,13 @@ final class IslandTestHarness: ObservableObject {
         note(L10n.TestLab.statusDeckOpened(pane.title))
     }
 
-    // MARK: - Combos
+    // MARK: - Combos / 半岛五员（会议 > 下载 > 计时 > 音乐 > 已复制）
 
     func comboMediaPlusFocus() {
         setFakeMediaPlaying(true)
         focusEnterRunning(minutes: 25)
         focusJumpToRemaining(seconds: 90)
+        IslandController.shared?.collapse(reason: "testLabPeninsulaMediaFocus")
         note(L10n.TestLab.statusComboMediaFocus)
     }
 
@@ -426,6 +394,30 @@ final class IslandTestHarness: ObservableObject {
         comboMediaPlusFocus()
         presentProcessEndedTip(success: true)
         note(L10n.TestLab.statusComboMediaFocusC)
+    }
+
+    /// 左会议 · 右音乐半岛。
+    func presentPeninsulaMeetingWithMedia(urgency: MeetingLeadUrgency = .warning) {
+        presentMediaStandby()
+        presentMeetingTip(urgency: urgency)
+        IslandController.shared?.collapse(reason: "testLabPeninsulaMeetingMedia")
+        note(L10n.TestLab.statusPeninsulaMeetingMedia)
+    }
+
+    /// 左下载 · 右计时半岛。
+    func presentPeninsulaDownloadWithFocus() {
+        focusEnterRunning(minutes: 25)
+        focusJumpToRemaining(seconds: 90)
+        presentDownloadDownloadingSample()
+        IslandController.shared?.collapse(reason: "testLabPeninsulaDownloadFocus")
+        note(L10n.TestLab.statusPeninsulaDownloadFocus)
+    }
+
+    /// 左音乐 · 右已复制圆岛半岛。
+    func presentPeninsulaMediaWithCopied() {
+        presentMediaStandby()
+        presentCopiedTip()
+        note(L10n.TestLab.statusPeninsulaMediaCopied)
     }
 
     // MARK: - 全状态上岛（真岛投递）

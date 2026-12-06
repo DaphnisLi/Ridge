@@ -227,6 +227,14 @@ final class MeetingCountdownWidget: IslandWidget {
         joinPlatform: String?,
         reason: String
     ) {
+        // 测试台样张占用中：禁止日历 tick 盖掉手投 tip。
+        if MeetingLeadSession.shared.isLabSampleActive {
+            AppLog.debug("Meeting", "测试台样张占用中，跳过日历投递", [
+                "reason": reason,
+                "calendarMeeting": String(meetingID.prefix(8))
+            ])
+            return
+        }
         wantsDisplay = false
         MeetingLeadSession.shared.publish(
             .init(
@@ -247,6 +255,9 @@ final class MeetingCountdownWidget: IslandWidget {
 
     private func clearLead(reason: String) {
         wantsDisplay = false
+        if MeetingLeadSession.shared.shouldPreserveAgainstCalendarClear(reason: reason) {
+            return
+        }
         MeetingLeadSession.shared.publish(nil, reason: reason)
     }
 

@@ -725,7 +725,7 @@ enum L10n {
         static var widgetSummary: String {
             tr(
                 "move_reminder.widget.summary",
-                "无声呼吸态微动画提醒，支持快捷推迟 10 分钟"
+                "无声呼吸态微动画提醒；可一键免打扰至当天"
             )
         }
         static var activeTriggerTitle: String {
@@ -782,9 +782,9 @@ enum L10n {
         static func noticeTitle(_ minutes: Int) -> String {
             String(format: tr("move_reminder.notice.title_format", "已连续坐 %d 分钟"), minutes)
         }
-        /// 岛上左翼极简度规：`久坐 30m`
+        /// 岛上左翼极简度规：`30m`（不写「久坐」）。
         static func metricTitle(_ minutes: Int) -> String {
-            String(format: tr("move_reminder.notice.metric_format", "久坐 %dm"), minutes)
+            String(format: tr("move_reminder.notice.metric_format", "%dm"), minutes)
         }
         static var noticeBadge: String {
             tr("move_reminder.notice.badge", "推荐起立")
@@ -794,13 +794,6 @@ enum L10n {
                 format: tr("move_reminder.notice.subtitle_format", "建议起身活动 %d 分钟"),
                 restMinutes
             )
-        }
-        static var snoozeTen: String {
-            tr("move_reminder.notice.snooze_ten", "稍后 10 分钟")
-        }
-        /// 岛上右翼微钮：`+10m`
-        static var snoozeShort: String {
-            tr("move_reminder.notice.snooze_short", "+10m")
         }
         static var muteToday: String {
             tr("move_reminder.notice.mute_today", "今天不再提醒")
@@ -2520,13 +2513,17 @@ enum L10n {
         static var widgetSummary: String {
             tr(
                 "download_complete.widget.summary",
-                "主流浏览器下载中估速上岛；无进度时仅图标。完成后点按打开或在 Finder 中显示"
+                "主流浏览器下载中上岛显示进度；完成后点按打开或在 Finder 中显示"
             )
         }
         static var doneBadge: String { tr("download_complete.badge.done", "下载完成") }
         static var openBadge: String { tr("download_complete.badge.open", "打开") }
         static var downloadingBadge: String {
             tr("download_complete.badge.downloading", "下载中")
+        }
+        /// 全岛/半岛进行中无可读文件名时的主文案（稿面英文 Download）。
+        static var downloadingLabel: String {
+            tr("download_complete.label.download", "Download")
         }
         /// 设置预览 Tab：并排半翼半岛样张。
         static var peninsulaPreviewStage: String {
@@ -2789,7 +2786,7 @@ enum L10n {
         static var purgeButton: String { tr("resource_monitor.purge_button", "强制回收内存") }
         static var purgeShort: String { tr("resource_monitor.purge_short", "一键释放") }
         /// 岛 tip 悬停主按钮：打开进程树，由用户自选结束（禁止一键杀进程）。
-        static var manageTip: String { tr("resource_monitor.manage_tip", "管理") }
+        static var manageTip: String { tr("resource_monitor.manage_tip", "打开进程树") }
         static var purging: String { tr("resource_monitor.purging", "正在尽力回收内存…") }
         static var purgeNoChange: String {
             tr("resource_monitor.purge_no_change", "已尝试回收，用量未见明显下降")
@@ -3515,11 +3512,17 @@ enum L10n {
 
         static var tipDurationTitle: String { tr("test_lab.tip.title", "提示停留时间") }
         static var tipDurationSubtitle: String {
-            tr("test_lab.tip.subtitle", "覆盖瞬时 tip 默认约 3 秒，方便看 FIFO 与盖住专注后再回来。")
+            tr(
+                "test_lab.tip.subtitle",
+                "仅覆盖瞬时 D tip 默认约 3 秒；不影响浏览器下载常驻、会议与已复制。"
+            )
         }
         static var tipOverrideSwitch: String { tr("test_lab.tip.override", "启用时长覆盖") }
         static var tipOverrideHint: String {
-            tr("test_lab.tip.override_hint", "关闭后恢复默认 3 秒；不影响正式逻辑源码常量。")
+            tr(
+                "test_lab.tip.override_hint",
+                "关闭后恢复默认 3 秒；下载完成态仍固定约 3 秒，不受此项影响。"
+            )
         }
         static var tipSecondsLabel: String { tr("test_lab.tip.seconds", "停留秒数") }
         static var tipReset: String { tr("test_lab.tip.reset", "恢复默认 3 秒") }
@@ -3860,19 +3863,49 @@ enum L10n {
 
         static var comboTitle: String { tr("test_lab.combo.title", "组合剧本") }
         static var comboSubtitle: String {
-            tr("test_lab.combo.subtitle", "一键叠媒体 + 专注，或再盖一层 C 类 tip。")
+            tr(
+                "test_lab.combo.subtitle",
+                "半岛五员：会议 / 下载 / 计时 / 音乐 / 已复制。一键叠左右翼，或再盖一层其它 tip。"
+            )
         }
         static var comboMediaFocus: String {
-            tr("test_lab.combo.media_focus", "假播放 + 专注（剩 90s）")
+            tr("test_lab.combo.media_focus", "半岛：音乐 + 计时")
+        }
+        static var comboMeetingMedia: String {
+            tr("test_lab.combo.meeting_media", "半岛：会议 + 音乐")
+        }
+        static var comboDownloadFocus: String {
+            tr("test_lab.combo.download_focus", "半岛：下载 + 计时")
+        }
+        static var comboMediaCopied: String {
+            tr("test_lab.combo.media_copied", "半岛：音乐 + 已复制")
         }
         static var comboMediaFocusC: String {
-            tr("test_lab.combo.media_focus_c", "假播放 + 专注 + 进程 tip")
+            tr("test_lab.combo.media_focus_c", "音乐 + 计时 + 进程 tip")
         }
         static var statusComboMediaFocus: String {
-            tr("test_lab.status.combo_media_focus", "组合：假播放 + 专注")
+            tr("test_lab.status.combo_media_focus", "半岛：假播放 + 专注")
         }
         static var statusComboMediaFocusC: String {
             tr("test_lab.status.combo_media_focus_c", "组合：假播放 + 专注 + C tip")
+        }
+        static var statusPeninsulaMeetingMedia: String {
+            tr("test_lab.status.peninsula_meeting_media", "半岛：会议 + 音乐")
+        }
+        static var statusPeninsulaDownloadFocus: String {
+            tr("test_lab.status.peninsula_download_focus", "半岛：下载 + 计时")
+        }
+        static var statusPeninsulaMediaCopied: String {
+            tr("test_lab.status.peninsula_media_copied", "半岛：音乐 + 已复制")
+        }
+        static var galleryMediaPeninsula: String {
+            tr("test_lab.gallery.media_peninsula", "待命 · 半岛")
+        }
+        static var galleryFocusPeninsula: String {
+            tr("test_lab.gallery.focus_peninsula", "计时 · 半岛")
+        }
+        static var galleryCopiedPeninsula: String {
+            tr("test_lab.gallery.copied_peninsula", "已复制 · 半岛右圆")
         }
 
         static var statusFakeMediaOn: String { tr("test_lab.status.fake_media_on", "媒体：假播放已开") }
@@ -3886,7 +3919,7 @@ enum L10n {
         static var gallerySubtitle: String {
             tr(
                 "test_lab.gallery.subtitle",
-                "按组件分卡展出真样式（与设置预览同款假数据）；有半岛的 tip 与整岛并排，半岛只画自身半翼。点击样张可投到真岛。"
+                "按组件分卡展出真样式（与设置预览同款假数据）；仅会议/下载/计时/音乐/已复制与整岛并排半岛半翼，点半岛投真实双翼。点击样张可投到真岛。"
             )
         }
 

@@ -62,7 +62,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             OnboardingController.shared.presentIfNeeded()
         }
+        #if DEBUG
+        // 开发 relaunch：`OPEN_SETTINGS` / `OPEN_WIDGET` → UserDefaults → 启动后打开对应设置页。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            Self.consumeDebugOpenSettingsRequest()
+        }
+        #endif
     }
+
+    #if DEBUG
+    /// 读并清除 `ridge.debug.openSettingsSection` / `ridge.debug.openWidgetPreviewID`。
+    private static func consumeDebugOpenSettingsRequest() {
+        let defaults = UserDefaults.standard
+        let widgetKey = "ridge.debug.openWidgetPreviewID"
+        let sectionKey = "ridge.debug.openSettingsSection"
+        if let widgetID = defaults.string(forKey: widgetKey), !widgetID.isEmpty {
+            defaults.removeObject(forKey: widgetKey)
+            defaults.removeObject(forKey: sectionKey)
+            AppLog.warn("Settings", "调试启动：打开小组件预览（不抢前台）", ["id": widgetID])
+            SettingsNavigator.shared.openWidgetPreview(widgetID, activateApp: false)
+            return
+        }
+        guard let raw = defaults.string(forKey: sectionKey), !raw.isEmpty else { return }
+        defaults.removeObject(forKey: sectionKey)
+        guard let section = SettingsSection(rawValue: raw) else {
+            AppLog.warn("Settings", "调试启动：未知设置分区", ["raw": raw])
+            return
+        }
+        AppLog.warn("Settings", "调试启动：打开设置分区（不抢前台）", ["section": raw])
+        SettingsNavigator.shared.open(section, activateApp: false)
+    }
+    #endif
 
     func applicationDidBecomeActive(_ notification: Notification) {
         // 从系统设置授权返回 / Dock 点回时再钉引导窗，避免仍被设置或其它 App 盖住。

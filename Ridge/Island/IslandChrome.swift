@@ -63,14 +63,22 @@ enum IslandChrome {
         LockedInvariants.Chrome.notchRightOrbAutoDismissNanoseconds
     }
 
-    /// 翼 tip 单侧翼宽（会议等与 `prepareMeetingWingNoticeLayout` 一致）。
+    /// 翼 tip 默认单侧翼宽（本机电 / 系统专注等）。
     static let preparedWingWidth: CGFloat = LockedInvariants.Chrome.preparedWingWidth
-    /// 外设满岛 tip 单侧翼宽：比会议收一档；长设备名在左翼内滚动。
+    /// 会议满岛：比默认翼再收窄；右翼会议名滚动（PRODUCT §5.1）。
+    static let preparedMeetingWingWidth: CGFloat = 56
+    /// 外设满岛 tip 单侧翼宽：比默认翼收一档；长设备名在左翼内滚动。
     static let preparedPeripheralWingWidth: CGFloat = LockedInvariants.Chrome.preparedPeripheralWingWidth
     /// 网络 tip 单侧翼宽：比会议略收；SSID / VPN 名放不下则左翼滚动。
     static let preparedNetworkLinkWingWidth: CGFloat = LockedInvariants.Chrome.preparedNetworkLinkWingWidth
     /// 专注终局翼 tip：右翼要装备注+回车，比会议略宽。
     static let preparedFocusCompletedWingWidth: CGFloat = LockedInvariants.Chrome.preparedFocusCompletedWingWidth
+    /// AI 额度：仅图标 + 圆环，极窄；禁套会议翼宽。
+    static let preparedAIUsageWingWidth: CGFloat = 28
+    /// 久坐：左环规 / 右`30m`↔悬停免打扰；贴刘海 1pt，翼宽贴内容（勿再 44 外缘空黑）。
+    static let preparedMoveReminderWingWidth: CGFloat = 28
+    /// RAM 高压：左图标 / 右%（悬停双方钮）；翼宽够装 Ø28 图标。
+    static let preparedRAMPressureWingWidth: CGFloat = 40
 
     /// 短 tip 上岛前强制面板尺寸（遗留；「已复制」已改圆岛）。
     static func preparedShortTipPanelSize(notchWidth: CGFloat, notchHeight: CGFloat) -> CGSize {
@@ -96,7 +104,11 @@ enum IslandChrome {
             && abs(size.height - notchRightOrbDiameter) <= slop
     }
 
+    /// 翼 tip / 半岛内容相对刘海左右缘的空隙（PRODUCT：翼内 padding，勿贴死硬件圆角）。
+    static let wingTipNotchSideGap: CGFloat = 1
+
     /// 翼 tip / 终局满岛中空：内置=刘海宽；外接胶囊单 tip=0（左右翼并成一颗居中）。
+    /// 内容与刘海的 1pt 缝由 `IslandNotchWingTipRow` / `IslandDualNotchWingRow` 翼内 padding 承担，勿再把中空抬宽。
     static func wingTipCenterClearWidth(
         notchWidth: CGFloat,
         isCapsulePresentation: Bool

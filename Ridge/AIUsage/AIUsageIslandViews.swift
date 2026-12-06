@@ -1,6 +1,7 @@
+import AppKit
 import SwiftUI
 
-/// 岛上 AI 额度瞬时 tip：满岛左右翼贴刘海；双槽一侧 flush 胶囊（✦ + % + 点）。
+/// 岛上 AI 额度瞬时 tip：左 App 图标 · 右圆环进度（剩余%）；三态绿/琥珀/红。
 /// 壳层 `usesNotchWingChrome`；根视图禁止外圈 padding。
 struct AIUsageIslandCardView: View {
     let providerName: String
@@ -28,14 +29,10 @@ struct AIUsageIslandCardView: View {
         return max(envNotchHeight, 32)
     }
 
-    /// 左右翼等宽，与会议 tip 同口径。
-    private var wingWidth: CGFloat { compact ? 90 : 98 }
+    /// 真岛满岛翼宽；须与 `IslandChrome.preparedAIUsageWingWidth` 同值。
+    static let liveWingWidth: CGFloat = IslandChrome.preparedAIUsageWingWidth
 
-    private var leftMaxWidth: CGFloat {
-        let iconSlot: CGFloat = compact ? 22 : 24
-        let notchBleed = usesCapsulePresentation ? 0 : notchWidth * 0.48
-        return wingWidth - iconSlot + notchBleed
-    }
+    private var wingWidth: CGFloat { Self.liveWingWidth }
 
     private var totalWidth: CGFloat {
         IslandChrome.wingTipContentWidth(
@@ -44,6 +41,26 @@ struct AIUsageIslandCardView: View {
             isCapsulePresentation: usesCapsulePresentation
         )
     }
+
+    /// 胶囊态：图标与圆环间距（PRODUCT：紧挨成簇）。
+    private static let capsuleClusterSpacing: CGFloat = 8
+    /// 左右内边：右侧须吃进圆环描边半宽，禁右缘裁切。
+    private static let capsuleHorizontalPad: CGFloat = 8
+
+    /// 左 App 图标外框（PRODUCT ≈22）。
+    private var iconSide: CGFloat { compact ? 20 : 22 }
+    /// 右圆环外框：略小于左图标（PRODUCT ≈18）。
+    private var ringSide: CGFloat { compact ? 16 : 18 }
+    private var ringLine: CGFloat { compact ? 1.8 : 2.0 }
+    private var iconCorner: CGFloat { compact ? 4.5 : 5.5 }
+
+    /// 圆环弧长：剩余额度 0…1；未知时画空轨。
+    private var remainingFraction: CGFloat {
+        guard let remainingPercent else { return 0 }
+        return CGFloat(min(100, max(0, remainingPercent))) / 100
+    }
+
+    private var ringTint: Color { stage.accent }
 
     var body: some View {
         Group {
@@ -58,36 +75,43 @@ struct AIUsageIslandCardView: View {
     }
 
     private var fullWingBody: some View {
-        HStack(spacing: 0) {
-            leftCluster
-                .frame(width: usesCapsulePresentation ? wingWidth : wingWidth + notchWidth * 0.48, alignment: .leading)
-            Spacer(minLength: 0)
-            rightCluster
-                .fixedSize(horizontal: true, vertical: false)
+        Group {
+            if usesCapsulePresentation {
+                // 无刘海：同尺寸成簇居中。
+                HStack(alignment: .center, spacing: Self.capsuleClusterSpacing) {
+                    providerIcon
+                    remainingRing
+                }
+                .padding(.horizontal, Self.capsuleHorizontalPad)
+                .frame(height: barHeight)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            } else {
+                // 有刘海：左右分翼 + 刘海侧 1pt；禁再把左翼吃进刘海宽（曾 notch*0.28 贴死）。
+                IslandNotchWingTipRow(
+                    wingWidth: wingWidth,
+                    centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                        notchWidth: notchWidth,
+                        isCapsulePresentation: false
+                    ),
+                    height: barHeight,
+                    totalWidth: totalWidth,
+                    leftAlignment: .center,
+                    rightAlignment: .center
+                ) {
+                    providerIcon
+                } right: {
+                    remainingRing
+                }
+            }
         }
-        .frame(width: totalWidth, height: barHeight)
-        .clipped()
     }
 
-    /// 仅双槽半块：外 ✦ 贴百分比，右侧刘海侧脉冲点；满岛仍走 `fullWingBody` + `stage.accent`。
+    /// 半岛半块：图标贴左，圆环紧跟（同外框）。
     private func flushCapsule(side: IslandFlushWingStyle.Side) -> some View {
-        let tint = stage.flushAccent
-        let row = HStack(spacing: 0) {
-            HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
-                Text("✦")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(tint)
-                Text(percentText)
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color.white.opacity(0.92))
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
-            Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
-            Circle()
-                .fill(tint)
-                .frame(width: 6, height: 6)
-                .modifier(AIUsagePingModifier(enabled: stage == .warning || stage == .critical))
+        let row = HStack(spacing: Self.capsuleClusterSpacing) {
+            providerIcon
+            remainingRing
+            Spacer(minLength: 0)
         }
         if bareWingContent {
             return AnyView(row.islandBareFlushWingContent())
@@ -95,36 +119,56 @@ struct AIUsageIslandCardView: View {
         return AnyView(IslandFlushWingCapsule(side: side) { row })
     }
 
-    // MARK: - Left
+    /// 系统图标透明边补偿：放大后再裁进 `iconSide`。
+    private static let iconBleedScale: CGFloat = 1.28
 
-    private var leftCluster: some View {
-        HStack(spacing: 6) {
-            statusRing
-                .layoutPriority(1)
-            Text(providerName)
-                .font(.system(size: compact ? 10.5 : 11, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.92))
-                .lineLimit(1)
-            Text(percentText)
-                .font(.system(size: compact ? 10.5 : 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(stage.accent)
-                .lineLimit(1)
-                .layoutPriority(1)
+    private var providerIcon: some View {
+        Group {
+            if let image = Self.cursorAppIcon() {
+                // NSWorkspace 图标四周空白大；仅 fill 仍显小，须 bleed 放大再 clip。
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+                    .frame(
+                        width: iconSide * Self.iconBleedScale,
+                        height: iconSide * Self.iconBleedScale
+                    )
+                    .frame(width: iconSide, height: iconSide)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: iconCorner, style: .continuous))
+            } else {
+                Image(systemName: "sparkles")
+                    .font(.system(size: compact ? 12 : 14, weight: .semibold))
+                    .foregroundStyle(ringTint)
+                    .frame(width: iconSide, height: iconSide)
+            }
         }
-        .frame(maxWidth: leftMaxWidth, alignment: .leading)
+        .frame(width: iconSide, height: iconSide)
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 
-    private var statusRing: some View {
+    /// 圆环进度：外框小于左图标；`strokeBorder` 内描边，禁竖向拉高。
+    private var remainingRing: some View {
         ZStack {
             Circle()
-                .strokeBorder(stage.accent, lineWidth: 2)
-                .frame(width: compact ? 12 : 14, height: compact ? 12 : 14)
+                .strokeBorder(ringTint.opacity(0.28), lineWidth: ringLine)
             Circle()
-                .fill(stage.accent)
-                .frame(width: compact ? 5 : 6, height: compact ? 5 : 6)
-                .modifier(AIUsagePingModifier(enabled: stage == .critical))
+                .trim(from: 0, to: max(remainingFraction, remainingPercent == nil ? 0 : 0.02))
+                .stroke(
+                    ringTint,
+                    style: StrokeStyle(lineWidth: ringLine, lineCap: .round)
+                )
+                // trim+stroke 默认画在中线；略内收与 strokeBorder 外缘对齐。
+                .padding(ringLine / 2)
+                .rotationEffect(.degrees(-90))
+                .shadow(color: ringTint.opacity(0.45), radius: 1.5, x: 0, y: 0)
+                .modifier(AIUsagePingModifier(enabled: stage == .warning || stage == .critical))
         }
-        .frame(width: compact ? 12 : 14, height: compact ? 12 : 14)
+        .frame(width: ringSide, height: ringSide)
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 
     private var percentText: String {
@@ -132,50 +176,6 @@ struct AIUsageIslandCardView: View {
             return "--%"
         }
         return remainingPercent.map { "\($0)%" } ?? "--%"
-    }
-
-    // MARK: - Right
-
-    /// 重置文案胶囊：色点 +「重置 … / …m 重置」，底色跟档位走。
-    private var rightCluster: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(stage.accent)
-                .frame(width: compact ? 4.5 : 5, height: compact ? 4.5 : 5)
-                .modifier(AIUsagePingModifier(enabled: stage == .critical))
-            Text(Self.resetCountdownText(resetsAt))
-                .font(.system(size: compact ? 10 : 10.5, weight: .semibold, design: .monospaced))
-                .foregroundStyle(resetForeground)
-                .lineLimit(1)
-                .monospacedDigit()
-        }
-        .padding(.horizontal, compact ? 7 : 8)
-        .padding(.vertical, compact ? 2.5 : 3)
-        .background(
-            Capsule(style: .continuous)
-                .fill(resetBackground)
-        )
-        .layoutPriority(1)
-    }
-
-    private var resetForeground: Color {
-        switch stage {
-        case .abundant, .unknown:
-            return Color.white.opacity(0.90)
-        case .warning, .critical:
-            return stage.accent
-        }
-    }
-
-    private var resetBackground: Color {
-        switch stage {
-        case .abundant, .unknown:
-            return Color.white.opacity(0.10)
-        case .warning:
-            return stage.accent.opacity(0.14)
-        case .critical:
-            return stage.accent.opacity(0.18)
-        }
     }
 
     private var accessibilityText: String {
@@ -188,15 +188,11 @@ struct AIUsageIslandCardView: View {
 
     // MARK: - Formatters
 
-    /// 设置页等一行摘要（与岛上右翼同文案）。
+    /// 设置页等一行摘要。
     static func notchResetBadge(_ date: Date?) -> String {
         resetCountdownText(date)
     }
 
-    /// 重置倒计时三档：
-    /// - 24 小时外：`重置 14d 后`
-    /// - 24 小时内（且 >1h）：`重置 9h 后`
-    /// - 1 小时内：`47m 重置`
     static func resetCountdownText(_ date: Date?, now: Date = Date()) -> String {
         guard let date else { return L10n.AIUsage.resetUnknown }
         let remain = date.timeIntervalSince(now)
@@ -214,7 +210,26 @@ struct AIUsageIslandCardView: View {
         return L10n.AIUsage.resetInMinutesLeading(minutes)
     }
 
-    /// 设置 / 图鉴样张：百分比默认取用户当前档位阈值；`flushSide` 时只出半岛自身半翼。
+    /// Cursor.app 图标；找不到则 nil（UI 走 sparkles 占位）。
+    static func cursorAppIcon() -> NSImage? {
+        let candidates = [
+            "com.todesktop.230313mzl4w4u92",
+            "com.cursor.Cursor",
+            "Cursor"
+        ]
+        for id in candidates {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                return NSWorkspace.shared.icon(forFile: url.path)
+            }
+        }
+        let path = "/Applications/Cursor.app"
+        if FileManager.default.fileExists(atPath: path) {
+            return NSWorkspace.shared.icon(forFile: path)
+        }
+        return nil
+    }
+
+    /// 设置 / 图鉴样张。
     static func previewSample(
         stage: AIUsageStage = .abundant,
         remainingPercent: Int? = nil,
@@ -250,7 +265,7 @@ struct AIUsageIslandCardView: View {
     }
 }
 
-/// 截流态内点轻微闪烁（对照稿 `animate-ping` 降级，避免撑破行高）。
+/// 预警 / 危急态弧轻微闪烁。
 private struct AIUsagePingModifier: ViewModifier {
     let enabled: Bool
     @State private var pulse = false
@@ -258,7 +273,7 @@ private struct AIUsagePingModifier: ViewModifier {
     func body(content: Content) -> some View {
         if enabled {
             content
-                .opacity(pulse ? 0.35 : 1)
+                .opacity(pulse ? 0.55 : 1)
                 .onAppear {
                     withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
                         pulse = true

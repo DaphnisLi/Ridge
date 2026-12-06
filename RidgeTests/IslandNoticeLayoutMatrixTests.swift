@@ -155,48 +155,25 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                                         focus ? "F" : "-",
                                         hasC ? "C" : "-"
                                     ].joined()
+                                    // 与 LayoutMatrix 同序：会议 > 下载 > 计时 > 音乐 > 已复制，取前二。
                                     let expected: IslandNoticeLayout
                                     if exclusive {
                                         expected = .fullNotice(self.exclusive)
-                                    } else if meetingOn {
-                                        if hasC {
-                                            // 已复制半岛右翼（最低）
-                                            expected = .dual(left: .notice(meeting), right: .notice(c))
-                                        } else if download {
-                                            expected = .dual(left: .notice(meeting), right: .download)
-                                        } else if focus {
-                                            expected = .dual(left: .notice(meeting), right: .focus)
-                                        } else {
-                                            expected = .fullNotice(meeting)
-                                        }
-                                    } else if media {
-                                        if hasC {
-                                            expected = .dual(left: .media, right: .notice(c))
-                                        } else if download {
-                                            expected = .dual(left: .media, right: .download)
-                                        } else if focus {
-                                            expected = .dual(left: .media, right: .focus)
-                                        } else {
-                                            expected = .fullMedia
-                                        }
-                                    } else if download {
-                                        if hasC {
-                                            expected = .dual(left: .download, right: .notice(c))
-                                        } else if focus {
-                                            expected = .dual(left: .download, right: .focus)
-                                        } else {
-                                            expected = .fullDownload
-                                        }
-                                    } else if hasC {
-                                        if focus {
-                                            expected = .dual(left: .focus, right: .notice(c))
-                                        } else {
-                                            expected = .fullNotice(c)
-                                        }
-                                    } else if focus {
-                                        expected = .fullFocus
                                     } else {
-                                        expected = .empty
+                                        var sides: [IslandNoticeLayoutSide] = []
+                                        if meetingOn { sides.append(.notice(self.meeting)) }
+                                        if download { sides.append(.download) }
+                                        if focus { sides.append(.focus) }
+                                        if media { sides.append(.media) }
+                                        if hasC { sides.append(.notice(self.copy)) }
+                                        switch sides.count {
+                                        case 0:
+                                            expected = .empty
+                                        case 1:
+                                            expected = LockedInvariants.LayoutMatrix.soloLayout(for: sides[0])
+                                        default:
+                                            expected = .dual(left: sides[0], right: sides[1])
+                                        }
                                     }
                                     list.append(
                                         Row(
@@ -244,7 +221,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                 XCTAssertTrue(slots.anyUsesNotchWingChrome, "满岛 A/会议须翼壳: \(row.name)")
                 XCTAssertFalse(slots.usesDualFlushChrome, "满岛 A/会议非 dualFlush: \(row.name)")
             case .fullNotice(let p) where p.usesDualFlushSoloChrome:
-                XCTAssertTrue(slots.usesDualFlushChrome, "RAM/进程结束单独须 dualFlush: \(row.name)")
+                XCTAssertTrue(slots.usesDualFlushChrome, "进程结束单独须 dualFlush: \(row.name)")
             case .fullMedia, .fullDownload, .fullFocus, .empty:
                 XCTAssertFalse(slots.usesDualFlushChrome, "\(row.name)")
                 XCTAssertFalse(slots.anyUsesNotchWingChrome, "\(row.name)")
@@ -254,28 +231,30 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         }
     }
 
-    // MARK: - 2. 已复制半岛盖右翼专注再恢复（会议左 / 播放左）
+    // MARK: - 2. 两翼已满时已复制不挤更高员；仅一常驻时可居右
 
     func test_islandNoticeLayoutMatrix_cCoversRightFocusThenRestores() {
-        // 播放 + 专注
+        // 计时 + 音乐：左计时右音乐；再来已复制仍两常驻（复制等）
         let mediaFocus = IslandNoticeSlots(focusResident: true, mediaResident: true)
         XCTAssertEqual(
             mediaFocus.resolvedLayout,
-            .dual(left: .media, right: .focus)
+            .dual(left: .focus, right: .media)
         )
         let withCopy = IslandNoticeSlotPolicy.applying(incoming: copy, to: mediaFocus)
         XCTAssertEqual(
             withCopy?.resolvedLayout,
-            .dual(left: .media, right: .notice(copy))
+            .dual(left: .focus, right: .media),
+            "两翼已满，复制不挤计时/音乐"
         )
+        XCTAssertEqual(withCopy?.secondary?.id, copy.id)
         XCTAssertTrue(withCopy?.focusResident == true)
         let restored = IslandNoticeSlotPolicy.dismissing(id: copy.id, from: withCopy!)
         XCTAssertEqual(
             restored.resolvedLayout,
-            .dual(left: .media, right: .focus)
+            .dual(left: .focus, right: .media)
         )
 
-        // 会议 + 专注
+        // 会议 + 专注：两翼已满，复制不挤
         let meetingFocus = IslandNoticeSlotPolicy.applying(
             incoming: meeting,
             to: IslandNoticeSlots(focusResident: true)
@@ -287,7 +266,8 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         let meetingCopy = IslandNoticeSlotPolicy.applying(incoming: copy, to: meetingFocus)!
         XCTAssertEqual(
             meetingCopy.resolvedLayout,
-            .dual(left: .notice(meeting), right: .notice(copy))
+            .dual(left: .notice(meeting), right: .focus),
+            "两翼已满，复制不挤会议/计时"
         )
         let meetingRestored = IslandNoticeSlotPolicy.dismissing(id: copy.id, from: meetingCopy)
         XCTAssertEqual(
@@ -336,7 +316,18 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                     rightOrb: false,
                     holdHover: true
                 )
-            case .ramPressure, .processEnded:
+            case .ramPressure:
+                return Expect(
+                    lane: .secondary,
+                    autoDismiss: true,
+                    keepsExpanded: true,
+                    expandsInSettings: true,
+                    notchWing: true,
+                    dualFlushSolo: false,
+                    rightOrb: false,
+                    holdHover: true
+                )
+            case .processEnded:
                 return Expect(
                     lane: .secondary,
                     autoDismiss: true,
@@ -476,8 +467,13 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             )
         }
 
-        // 单独 RAM / 进程结束：紧凑双翼；单独已复制：圆岛；并排时不走整岛圆岛 chrome。
-        XCTAssertTrue(IslandNoticeSlots(secondary: ram).usesDualFlushCompactWings)
+        // 单独 RAM：窄翼 tip；进程结束：紧凑双翼；单独已复制：圆岛；并排时不走整岛圆岛 chrome。
+        XCTAssertFalse(IslandNoticeSlots(secondary: ram).usesDualFlushCompactWings)
+        XCTAssertTrue(IslandNoticeSlots(secondary: ram).anyUsesNotchWingChrome)
+        XCTAssertEqual(
+            IslandNoticeSlots(secondary: ram).wingTipPreparedWingWidth,
+            IslandChrome.preparedRAMPressureWingWidth
+        )
         XCTAssertTrue(IslandNoticeSlots(secondary: processEnded).usesDualFlushCompactWings)
         XCTAssertFalse(IslandNoticeSlots(secondary: copy).usesDualFlushCompactWings)
         XCTAssertTrue(IslandNoticeSlots(secondary: copy).anyUsesNotchRightOrbChrome)
@@ -546,7 +542,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         XCTAssertTrue(cleared.secondaryQueue.isEmpty)
         XCTAssertTrue(cleared.focusResident)
         XCTAssertTrue(cleared.mediaResident)
-        XCTAssertEqual(cleared.resolvedLayout, .dual(left: .media, right: .focus))
+        XCTAssertEqual(cleared.resolvedLayout, .dual(left: .focus, right: .media))
 
         // 会议 rank 高于久坐；久坐不能盖会议 primary（久坐是 C，进 secondary）
         let meetingSlots = IslandNoticeSlotPolicy.applying(incoming: meeting, to: IslandNoticeSlots())!
@@ -555,27 +551,30 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         XCTAssertEqual(withMove.secondary?.id, move.id)
     }
 
-    // MARK: - 5. 会议盖播放 + 三常驻与 C
+    // MARK: - 5. 会议+音乐并排 + 三常驻与 D
 
     func test_islandNoticeLayoutMatrix_meetingCoversMediaAndTripleResidents() {
-        // 会议 + 播放 → 满岛会议，mediaResident 仍亮
+        // 会议 + 播放 → 左会议右音乐
         var meetingMedia = IslandNoticeSlots(mediaResident: true)
         meetingMedia = IslandNoticeSlotPolicy.applying(incoming: meeting, to: meetingMedia)!
         XCTAssertTrue(meetingMedia.mediaResident)
-        XCTAssertEqual(meetingMedia.resolvedLayout, .fullNotice(meeting))
+        XCTAssertEqual(
+            meetingMedia.resolvedLayout,
+            .dual(left: .notice(meeting), right: .media)
+        )
 
-        // 会议 + 播放 + 专注 → 左会议右专注（播放仍被盖）
+        // 会议 + 播放 + 专注 → 左会议右计时（音乐等）
         meetingMedia.focusResident = true
         XCTAssertEqual(
             meetingMedia.resolvedLayout,
             .dual(left: .notice(meeting), right: .focus)
         )
 
-        // 再来已复制 → 右翼半岛；撤后右翼回专注
+        // 再来已复制 → 两翼仍会议+计时；撤后不变
         let withC = IslandNoticeSlotPolicy.applying(incoming: copy, to: meetingMedia)!
         XCTAssertEqual(
             withC.resolvedLayout,
-            .dual(left: .notice(meeting), right: .notice(copy))
+            .dual(left: .notice(meeting), right: .focus)
         )
         let back = IslandNoticeSlotPolicy.dismissing(id: copy.id, from: withC)
         XCTAssertEqual(
@@ -584,7 +583,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         )
         XCTAssertTrue(back.mediaResident)
 
-        // 播放 + 专注 + 复制再久坐：复制半岛；撤后久坐满岛盖；再撤回半岛
+        // 计时 + 音乐 + 复制再久坐：复制挂 secondary 但不挤两翼；撤复制后久坐满岛盖
         var mediaFocus = IslandNoticeSlots(focusResident: true, mediaResident: true)
         mediaFocus = IslandNoticeSlotPolicy.applying(incoming: copy, to: mediaFocus)!
         mediaFocus = IslandNoticeSlotPolicy.applying(incoming: move, to: mediaFocus)!
@@ -592,7 +591,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         XCTAssertEqual(mediaFocus.secondaryQueue.map(\.id), [move.id])
         XCTAssertEqual(
             mediaFocus.resolvedLayout,
-            .dual(left: .media, right: .notice(copy))
+            .dual(left: .focus, right: .media)
         )
         let afterCopy = IslandNoticeSlotPolicy.dismissing(id: copy.id, from: mediaFocus)
         XCTAssertEqual(
@@ -602,7 +601,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         let afterMove = IslandNoticeSlotPolicy.dismissing(id: move.id, from: afterCopy)
         XCTAssertEqual(
             afterMove.resolvedLayout,
-            .dual(left: .media, right: .focus)
+            .dual(left: .focus, right: .media)
         )
     }
 
@@ -674,27 +673,31 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
     // MARK: - 7. 产品权重阶梯（命名规则）
 
     func test_islandNoticeLayoutMatrix_priorityLadderNamedRules() {
-        // 取色/框选/会议 > 播放 > 专注 > C
+        // 半岛序：会议 > 下载 > 计时 > 音乐 > 已复制
         let mediaFocus = IslandNoticeSlots(focusResident: true, mediaResident: true)
-        XCTAssertEqual(mediaFocus.resolvedLayout, .dual(left: .media, right: .focus), "播放左、专注右")
+        XCTAssertEqual(mediaFocus.resolvedLayout, .dual(left: .focus, right: .media), "计时左、音乐右")
 
         var meetingOverMedia = IslandNoticeSlots(mediaResident: true)
         meetingOverMedia = IslandNoticeSlotPolicy.applying(incoming: meeting, to: meetingOverMedia)!
-        XCTAssertEqual(meetingOverMedia.resolvedLayout, .fullNotice(meeting), "会议盖播放满岛")
+        XCTAssertEqual(
+            meetingOverMedia.resolvedLayout,
+            .dual(left: .notice(meeting), right: .media),
+            "会议+音乐并排"
+        )
 
         var meetingFocus = meetingOverMedia
         meetingFocus.focusResident = true
         XCTAssertEqual(
             meetingFocus.resolvedLayout,
             .dual(left: .notice(meeting), right: .focus),
-            "会议+专注：左会议右专注，播放仍被盖"
+            "会议+计时：音乐等右翼"
         )
 
         let withC = IslandNoticeSlotPolicy.applying(incoming: copy, to: meetingFocus)!
         XCTAssertEqual(
             withC.resolvedLayout,
-            .dual(left: .notice(meeting), right: .notice(copy)),
-            "已复制半岛右翼（最低）"
+            .dual(left: .notice(meeting), right: .focus),
+            "两翼已满，已复制不挤"
         )
 
         let exclusiveOverAll = IslandNoticeSlotPolicy.applying(
@@ -718,15 +721,16 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             XCTAssertFalse(LockedInvariants.LayoutMatrix.isPeninsulaCopy(tip), tip.sourceTag)
         }
 
-        // 已复制：半岛右翼暂盖专注
+        // 已复制：两翼已满（计时+音乐）时不挤；仅挂 secondary
         var mediaFocusCopy = IslandNoticeSlots(focusResident: true, mediaResident: true)
         mediaFocusCopy = IslandNoticeSlotPolicy.applying(incoming: peninsulaCopy, to: mediaFocusCopy)!
         XCTAssertEqual(
             mediaFocusCopy.resolvedLayout,
-            .dual(left: .media, right: .notice(peninsulaCopy))
+            .dual(left: .focus, right: .media)
         )
+        XCTAssertEqual(mediaFocusCopy.secondary?.id, peninsulaCopy.id)
         let mediaCopyRestored = IslandNoticeSlotPolicy.dismissing(id: peninsulaCopy.id, from: mediaFocusCopy)
-        XCTAssertEqual(mediaCopyRestored.resolvedLayout, .dual(left: .media, right: .focus))
+        XCTAssertEqual(mediaCopyRestored.resolvedLayout, .dual(left: .focus, right: .media))
 
         var meetingFocusCopy = IslandNoticeSlotPolicy.applying(
             incoming: meeting,
@@ -735,7 +739,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         meetingFocusCopy = IslandNoticeSlotPolicy.applying(incoming: peninsulaCopy, to: meetingFocusCopy)!
         XCTAssertEqual(
             meetingFocusCopy.resolvedLayout,
-            .dual(left: .notice(meeting), right: .notice(peninsulaCopy))
+            .dual(left: .notice(meeting), right: .focus)
         )
         let meetingCopyRestored = IslandNoticeSlotPolicy.dismissing(
             id: peninsulaCopy.id,
@@ -768,8 +772,8 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             let mediaRestored = IslandNoticeSlotPolicy.dismissing(id: tip.id, from: mediaFocus)
             XCTAssertEqual(
                 mediaRestored.resolvedLayout,
-                .dual(left: .media, right: .focus),
-                "撤 D 后专注回右: \(tip.sourceTag)"
+                .dual(left: .focus, right: .media),
+                "撤 D 后左计时右音乐: \(tip.sourceTag)"
             )
 
             var meetingFocus = IslandNoticeSlotPolicy.applying(
@@ -843,17 +847,18 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             XCTAssertEqual(meet.primary?.id, meeting.id, tip.sourceTag)
         }
 
-        // RAM / 进程结束：满岛（含盖住常驻）= 紧凑翼
+        // RAM：满岛窄翼 tip（盖住常驻）；进程结束：满岛紧凑双翼
         let soloRAM = IslandNoticeSlots(secondary: ram)
-        XCTAssertTrue(soloRAM.usesDualFlushCompactWings)
-        XCTAssertEqual(soloRAM.dualFlushWingWidth, IslandChrome.dualFlushCompactWingWidth)
+        XCTAssertFalse(soloRAM.usesDualFlushCompactWings)
+        XCTAssertTrue(soloRAM.anyUsesNotchWingChrome)
+        XCTAssertEqual(soloRAM.wingTipPreparedWingWidth, IslandChrome.preparedRAMPressureWingWidth)
 
         var ramWithMedia = IslandNoticeSlots(mediaResident: true)
         ramWithMedia = IslandNoticeSlotPolicy.applying(incoming: ram, to: ramWithMedia)!
         XCTAssertEqual(ramWithMedia.resolvedLayout, .fullNotice(ram))
-        XCTAssertTrue(ramWithMedia.usesDualFlushChrome)
-        XCTAssertTrue(ramWithMedia.usesDualFlushCompactWings)
-        XCTAssertEqual(ramWithMedia.dualFlushWingWidth, IslandChrome.dualFlushCompactWingWidth)
+        XCTAssertFalse(ramWithMedia.usesDualFlushChrome)
+        XCTAssertTrue(ramWithMedia.anyUsesNotchWingChrome)
+        XCTAssertEqual(ramWithMedia.wingTipPreparedWingWidth, IslandChrome.preparedRAMPressureWingWidth)
 
         let soloProcess = IslandNoticeSlots(secondary: processEnded)
         XCTAssertTrue(soloProcess.usesDualFlushCompactWings)

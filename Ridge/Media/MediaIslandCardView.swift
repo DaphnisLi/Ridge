@@ -337,19 +337,32 @@ struct MediaIslandCardView: View {
         }
     }
 
-    /// 歌名与歌手紧贴（spacing 0）；禁 Spacer 拉开。
+    /// 歌名与歌手紧贴（spacing 0）；展不开横向滚动（PRODUCT §2.3）；禁 Spacer 拉开。
+    /// 两行高须合计 `titleArtistBlockHeight`（16+14），勿抬开封面齐底。
     private var titleArtistStack: some View {
         VStack(alignment: .leading, spacing: MediaExpandedMetrics.titleArtistSpacing) {
-            Text(title)
-                .font(.system(size: MediaExpandedMetrics.titleFontSize, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            Text(artist.isEmpty ? " " : artist)
-                .font(.system(size: MediaExpandedMetrics.artistFontSize, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.55))
-                .lineLimit(1)
-                .truncationMode(.tail)
+            GeometryReader { geo in
+                IslandCompactTitleMarquee(
+                    text: title,
+                    visibleWidth: geo.size.width,
+                    fontSize: MediaExpandedMetrics.titleFontSize,
+                    fontWeight: .semibold,
+                    foreground: .white,
+                    logTag: "Media"
+                )
+            }
+            .frame(height: 16)
+            GeometryReader { geo in
+                IslandCompactTitleMarquee(
+                    text: artist.isEmpty ? " " : artist,
+                    visibleWidth: geo.size.width,
+                    fontSize: MediaExpandedMetrics.artistFontSize,
+                    fontWeight: .medium,
+                    foreground: Color.white.opacity(0.55),
+                    logTag: "Media"
+                )
+            }
+            .frame(height: 14)
         }
     }
 

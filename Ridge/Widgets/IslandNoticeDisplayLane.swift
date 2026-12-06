@@ -12,10 +12,9 @@ import Foundation
 /// 形态摘要：
 /// - A → 满岛独占（清 D 队列）
 /// - 非复制 D → **满岛覆盖**常驻
-/// - 半岛：会议 > 下载 > 计时 > 音乐 > 已复制（复制只居右）
-/// - B 会议盖播放；会议 + C → 左会议 · 右下载或计时
-/// - B 播放 + C 下载 → 左音乐 · 右下载（下完再露计时）
-/// - C 内：下载 + 计时 → 左下载 · 右计时；仅下载 → 全岛
+/// - 半岛五员可同存：会议 > 下载 > 计时 > 音乐 > 已复制；按序取前两翼（高左次右）
+/// - 已复制只居右，且不挤掉更高右翼；两翼已满则等空位或超时
+/// - 例：会议+音乐 → 左会议右音乐；下载+音乐 → 左下载右音乐；计时+音乐 → 左计时右音乐
 ///
 /// 多条 D：**FIFO**，同时只一条。凡 `.dual` 一律 **dualFlush**。
 enum IslandNoticeDisplayLane: Int, Equatable, Comparable {
@@ -56,11 +55,11 @@ struct IslandNoticeSlots: Equatable {
     var secondary: IslandNoticePayload?
     /// 等待中的 D（FIFO）。
     var secondaryQueue: [IslandNoticePayload] = []
-    /// **C** 计时进行中（有 B 时居右；被同档下载暂盖后会回到右翼；被 D 满岛盖后 tip 撤再露）。
+    /// **C** 计时进行中（半岛序第三；与更高员并排时居右或等右翼；被 D 满岛盖后 tip 撤再露）。
     var focusResident: Bool = false
-    /// **B** 音乐播放中（同档会议在时满岛盖住音乐；被 D 满岛盖后 tip 撤再露）。
+    /// **B** 音乐播放中（半岛序第四；可与会议/下载/计时并排居右或等右翼；被 D 满岛盖后 tip 撤再露）。
     var mediaResident: Bool = false
-    /// **C** 浏览器下载常驻（同档内高于计时；与 B 并排占右；单独=全岛；被 D 满岛盖后 tip 撤再露）。
+    /// **C** 浏览器下载常驻（半岛序第二；高于计时/音乐；单独=全岛；被 D 满岛盖后 tip 撤再露）。
     var downloadResident: Bool = false
 
     var current: IslandNoticePayload? { primary ?? secondary }
@@ -131,7 +130,7 @@ struct IslandNoticeSlots: Equatable {
         }
     }
 
-    /// 当前翼 tip 预备单侧翼宽。
+    /// 当前翼 tip 预备单侧翼宽（按 tip 内容收窄，禁止一律会议翼）。
     var wingTipPreparedWingWidth: CGFloat {
         if anyUsesCompactPeripheralWing {
             return IslandChrome.preparedPeripheralWingWidth
@@ -139,8 +138,26 @@ struct IslandNoticeSlots: Equatable {
         if anyUsesNetworkLinkWing {
             return IslandChrome.preparedNetworkLinkWingWidth
         }
+        if case .fullNotice(let payload) = resolvedLayout {
+            switch payload {
+            case .aiUsageAlert:
+                return IslandChrome.preparedAIUsageWingWidth
+            case .moveReminder:
+                return IslandChrome.preparedMoveReminderWingWidth
+            case .ramPressure:
+                return IslandChrome.preparedRAMPressureWingWidth
+            case .meetingLead:
+                return IslandChrome.preparedMeetingWingWidth
+            default:
+                break
+            }
+        }
         return IslandChrome.preparedWingWidth
     }
+
+    /// 仅真实无刘海胶囊才「hugs」；有刘海禁把额度/久坐/RAM 强行缩成贴摄像头小胶囊（内容进盲区）。
+    /// 保留 API 供 Controller 查询；恒 false——胶囊态走 `geometry.isCapsulePresentation`。
+    var wingTipHugsContentWidth: Bool { false }
 
     /// 任意 `.dual` 都走贴刘海左右 flush；单独进程结束等走 dualFlush 双翼。
     var usesDualFlushChrome: Bool {
@@ -166,11 +183,11 @@ struct IslandNoticeSlots: Equatable {
         return payload.usesDualFlushTrailingOnlyChrome
     }
 
-    /// RAM / 进程结束满岛：左右翼用紧凑宽。
+    /// 进程结束满岛：左右翼用紧凑宽（RAM 已改窄翼 tip）。
     var usesDualFlushCompactWings: Bool {
         guard case .fullNotice(let payload) = resolvedLayout else { return false }
         switch payload {
-        case .ramPressure, .processEnded:
+        case .processEnded:
             return true
         default:
             return false

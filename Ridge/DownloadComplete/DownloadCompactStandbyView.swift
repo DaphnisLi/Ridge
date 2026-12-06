@@ -1,10 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// 下载常驻（产品 **C**，同档内高于计时）：
-/// - **全岛**（单独）：方案 04——进行中图标+名 / 定宽估速+微圆环；完成勾+名 / AppKit「打开」
-/// - **半岛**（并排半翼）：左文件名 · 右薄荷绿估速；底边进度；悬停 morph「打开」
-/// 根视图不加外圈 padding。
+/// 下载常驻（产品 **C**，同档内高于计时；非瞬时 D tip）：
+/// - **进行中全岛**：图标 + `Download` + 中段 80% 进度条 + 右百分比
+/// - **进行中半岛**：上行图标 + `Download` + 百分比；同款进度条贴底
+/// - **完成**：全岛勾 + `Download` /「打开」；半岛 `Download` + 绿勾，悬停 morph「打开」
+/// 根视图不加外圈 padding。测试台 tip 时长覆盖不影响本常驻。
 struct DownloadCompactStandbyView: View {
     let fileName: String
     var phase: DownloadIslandPhase = .completed
@@ -19,21 +20,27 @@ struct DownloadCompactStandbyView: View {
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @State private var localHover = false
 
-    private let downloadAccent = Color(red: 0.678, green: 0.776, blue: 1.0)
     private let checkGreen = Color(red: 0.325, green: 0.882, blue: 0.435)
     private let speedGreen = IslandFlushWingStyle.accentSuccess
     private let iconSide: CGFloat = 14
     private let leftClusterSpacing: CGFloat = IslandFlushWingStyle.iconLabelSpacing
-    /// 全岛右翼速度列定宽，避免 `MB/s` 文案长短拽翼宽。
-    private static let speedColumnWidth: CGFloat = 78
+    /// 进度条基准高；绘制时 × `progressBarScale`（PRODUCT §5.16）。
+    private static let progressBarHeight: CGFloat = 6
+    /// 全岛中段 / 半岛底边：同款进度条相对可用宽与高的比例。
+    private static let progressBarScale: CGFloat = 0.8
+    private static var scaledProgressBarHeight: CGFloat {
+        progressBarHeight * progressBarScale
+    }
 
     private var notchWidth: CGFloat {
         envNotchWidth > 40 ? envNotchWidth : previewNotchWidth
     }
 
-    private var speedLabel: String? {
-        guard phase == .downloading else { return nil }
-        return DownloadTransferFormatting.speedText(bytesPerSecond: speedBytesPerSecond)
+    /// 0…100 整数；无可信总长时为 0。
+    private var progressPercentText: String {
+        guard let fraction = progressFraction, fraction >= 0 else { return "0" }
+        let pct = Int((min(1, fraction) * 100).rounded(.down))
+        return "\(pct)"
     }
 
     private var showsOpenShortcutChip: Bool {
@@ -85,12 +92,9 @@ struct DownloadCompactStandbyView: View {
 
     private var accessibilityTitle: String {
         if phase == .downloading {
-            if let speedLabel {
-                return "\(L10n.DownloadComplete.downloadingBadge)，\(fileName)，\(speedLabel)"
-            }
-            return "\(L10n.DownloadComplete.downloadingBadge)，\(fileName)"
+            return "\(L10n.DownloadComplete.downloadingLabel)，\(progressPercentText)%"
         }
-        return "\(L10n.DownloadComplete.openBadge)，\(fileName)"
+        return "\(L10n.DownloadComplete.openBadge)，\(L10n.DownloadComplete.downloadingLabel)"
     }
 
     // MARK: - 半岛（半翼）
@@ -132,53 +136,111 @@ struct DownloadCompactStandbyView: View {
     }
 
     private var peninsulaIdleLayer: some View {
-        let row = HStack(spacing: 0) {
-            Text(fileName)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.95))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .layoutPriority(1)
-            Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
-            peninsulaIdleTrailing
-        }
-        return ZStack(alignment: .bottom) {
-            Group {
-                if bareWingContent {
-                    row.islandBareFlushWingContent()
-                } else {
-                    row.padding(.horizontal, IslandFlushWingStyle.horizontalPadding)
+        Group {
+            switch phase {
+            case .downloading:
+                // 上行有内边；底边进度条铺满半岛宽、中性色（PRODUCT §5.16）。
+                ZStack(alignment: .bottom) {
+                    peninsulaDownloadingHeader
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    DownloadPeninsulaProgressBar(fraction: progressFraction)
+                        .frame(height: Self.scaledProgressBarHeight)
+                        .frame(maxWidth: .infinity)
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-
-            if phase == .downloading {
-                DownloadPeninsulaProgressBar(fraction: progressFraction)
-                    .frame(height: 3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .allowsHitTesting(false)
+            case .completed:
+                peninsulaCompletedRow
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture(perform: performTap)
         .accessibilityAddTraits(.isButton)
     }
 
-    @ViewBuilder
-    private var peninsulaIdleTrailing: some View {
-        switch phase {
-        case .downloading:
-            Text(speedLabel ?? "0 KB/s")
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .foregroundStyle(speedGreen)
+    private var peninsulaDownloadingHeader: some View {
+        let row = HStack(spacing: 0) {
+            HStack(spacing: leftClusterSpacing) {
+                leadIcon
+                    .frame(width: iconSide)
+                Text(L10n.DownloadComplete.downloadingLabel)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.95))
+                    .lineLimit(1)
+                    .layoutPriority(1)
+            }
+            Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
+            Text(progressPercentText)
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Color.white.opacity(0.95))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-        case .completed:
+        }
+        if bareWingContent {
+            return AnyView(row.islandBareFlushWingContent())
+        }
+        return AnyView(row.padding(.horizontal, IslandFlushWingStyle.horizontalPadding))
+    }
+
+    private var peninsulaCompletedRow: some View {
+        let row = HStack(spacing: 0) {
+            Text(L10n.DownloadComplete.downloadingLabel)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.95))
+                .lineLimit(1)
+                .layoutPriority(1)
+            Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(checkGreen)
                 .accessibilityHidden(true)
         }
+        if bareWingContent {
+            return AnyView(row.islandBareFlushWingContent())
+        }
+        return AnyView(row.padding(.horizontal, IslandFlushWingStyle.horizontalPadding))
+    }
+
+    /// 全岛进行中行：图标 · Download · 中段 80% 进度条（靠右）· 百分比。
+    private var fullIslandDownloadingRow: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: leftClusterSpacing) {
+                leadIcon
+                    .frame(width: iconSide)
+                Text(L10n.DownloadComplete.downloadingLabel)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.95))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
+            }
+            .layoutPriority(1)
+
+            fullIslandProgressBarSlot
+                .layoutPriority(0)
+
+            Text(progressPercentText)
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Color.white.opacity(0.95))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    /// 全岛中段槽：条宽/高 × scale，**靠右**对齐，离开刘海中空。
+    private var fullIslandProgressBarSlot: some View {
+        Color.clear
+            .frame(minWidth: max(notchWidth * 0.35, 48), maxWidth: .infinity)
+            .frame(height: Self.progressBarHeight)
+            .overlay {
+                GeometryReader { geo in
+                    DownloadPeninsulaProgressBar(fraction: progressFraction)
+                        .frame(
+                            width: geo.size.width * Self.progressBarScale,
+                            height: Self.scaledProgressBarHeight
+                        )
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .trailing)
+                }
+            }
     }
 
     @ViewBuilder
@@ -203,18 +265,46 @@ struct DownloadCompactStandbyView: View {
 
     // MARK: - 全岛
 
-    /// 满岛：左图标+名 · 中留白（刘海）· 右估速/打开。
+    /// 满岛：进行中中段 80% 进度行；完成 勾+Download · 打开。
     /// 禁止 GeometryReader：测试台 tipCell hugs + fixedSize 下理想宽≈0，会塌成竖条只剩图标（同媒体收起）。
     private var fullStandbyBody: some View {
+        Group {
+            switch phase {
+            case .downloading:
+                fullIslandDownloadingRow
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: performTap)
+                    .accessibilityAddTraits(.isButton)
+            case .completed:
+                fullIslandCompletedBody
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .frame(
+            minWidth: SettingsIslandPreviewWidth.library,
+            minHeight: SettingsIslandPreviewWidth.tipBarHeight
+        )
+        .onAppear {
+            AppLog.debug("Download", "全岛待命布局", [
+                "phase": phase.rawValue,
+                "file": fileName,
+                "label": L10n.DownloadComplete.downloadingLabel,
+                "progressPct": progressPercentText,
+                "speedBps": Int(speedBytesPerSecond ?? -1),
+                "notch": Int(notchWidth)
+            ])
+        }
+    }
+
+    private var fullIslandCompletedBody: some View {
         HStack(spacing: 0) {
             HStack(spacing: leftClusterSpacing) {
                 leadIcon
                     .frame(width: iconSide)
-                Text(fileName)
+                Text(L10n.DownloadComplete.downloadingLabel)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.white.opacity(0.95))
                     .lineLimit(1)
-                    .truncationMode(.middle)
                     .layoutPriority(1)
             }
             .layoutPriority(1)
@@ -227,42 +317,7 @@ struct DownloadCompactStandbyView: View {
                 .onTapGesture(perform: performTap)
                 .accessibilityHidden(true)
 
-            fullIslandTrailingStatus
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .frame(
-            minWidth: SettingsIslandPreviewWidth.library,
-            minHeight: SettingsIslandPreviewWidth.tipBarHeight
-        )
-        .onAppear {
-            AppLog.debug("Download", "全岛待命布局", [
-                "phase": phase.rawValue,
-                "file": fileName,
-                "notch": Int(notchWidth)
-            ])
-        }
-    }
-
-    @ViewBuilder
-    private var fullIslandTrailingStatus: some View {
-        switch phase {
-        case .completed:
             openBadge
-        case .downloading:
-            HStack(spacing: 6) {
-                Text(speedLabel ?? "0 KB/s")
-                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(Color.white.opacity(0.85))
-                    .lineLimit(1)
-                    .opacity(speedLabel == nil ? 0 : 1)
-                    .frame(width: Self.speedColumnWidth, alignment: .trailing)
-                    .accessibilityHidden(speedLabel == nil)
-                DownloadMicroGaugeRing(
-                    progress: progressFraction,
-                    tint: downloadAccent
-                )
-            }
-            .fixedSize(horizontal: true, vertical: false)
         }
     }
 
@@ -307,10 +362,10 @@ struct DownloadCompactStandbyView: View {
     private var leadIcon: some View {
         Group {
             if phase == .downloading {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(downloadAccent)
-                    .symbolEffect(.pulse, options: .repeating, isActive: true)
+                // 稿面：白箭头下至线（非脉冲蓝圈）。
+                Image(systemName: "arrow.down.to.line")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.95))
             } else {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 14, weight: .semibold))
@@ -378,11 +433,12 @@ extension DownloadCompactStandbyView {
 private struct DownloadPeninsulaProgressBar: View {
     var fraction: Double?
 
-    private let blue = Color(red: 0.15, green: 0.45, blue: 0.95)
-    private let cyan = Color(red: 0.25, green: 0.85, blue: 0.85)
-    private let green = IslandFlushWingStyle.accentSuccess
-
     @State private var indeterminatePhase: CGFloat = 0
+
+    /// 确定进度：白色填充（PRODUCT §5.16；禁蓝青绿渐变）。
+    private let fillWhite = Color.white
+    /// 不确定扫动：略透明白。
+    private let indeterminateWhite = Color.white.opacity(0.45)
 
     var body: some View {
         GeometryReader { geo in
@@ -390,28 +446,16 @@ private struct DownloadPeninsulaProgressBar: View {
             let h = max(geo.size.height, 1)
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.white.opacity(0.08))
+                    .fill(Color.white.opacity(0.12))
                     .frame(width: w, height: h)
                 if let fraction, fraction >= 0 {
                     let fill = min(1, max(0.04, fraction))
                     Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [blue, cyan, green],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
+                        .fill(fillWhite)
                         .frame(width: w * fill, height: h)
                 } else {
                     Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [blue.opacity(0.2), cyan, green.opacity(0.2)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
+                        .fill(indeterminateWhite)
                         .frame(width: w * 0.28, height: h)
                         .offset(x: (w - w * 0.28) * indeterminatePhase)
                 }
@@ -424,6 +468,7 @@ private struct DownloadPeninsulaProgressBar: View {
             withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: true)) {
                 indeterminatePhase = 1
             }
+            AppLog.debug("Download", "进度条不确定态扫动", ["white": true])
         }
     }
 }

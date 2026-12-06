@@ -4,7 +4,7 @@ import XCTest
 /// 钉死 `LockedInvariants`：未授权改锁定文件时，数值漂移会红。
 final class LockedInvariantsTests: XCTestCase {
     func test_lockedInvariants_lockIDStable() {
-        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v9")
+        XCTAssertEqual(LockedInvariants.lockID, "ridge.locked-invariants.v11")
     }
 
     /// 展开/收起切换动画：用户强制锁定；IslandMotion 必须转发，禁旁路抄数值。
@@ -248,10 +248,10 @@ final class LockedInvariantsTests: XCTestCase {
         let b = IslandNoticeSlotPolicy.resolvedLayout(slots)
         XCTAssertEqual(a, b)
         if case .dual(let left, let right) = a {
-            XCTAssertEqual(left, .media)
-            XCTAssertEqual(right, .focus)
+            XCTAssertEqual(left, .focus)
+            XCTAssertEqual(right, .media)
         } else {
-            XCTFail("期望左音乐右专注")
+            XCTFail("期望左计时右音乐")
         }
 
         slots = IslandNoticeSlots()

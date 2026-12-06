@@ -178,7 +178,7 @@ final class MoveReminderSettings: ObservableObject {
         ])
     }
 
-    // MARK: - Mute / Snooze
+    // MARK: - Mute / 遗留稍后
 
     func muteForRestOfDay() {
         let cal = Calendar.current
@@ -188,16 +188,11 @@ final class MoveReminderSettings: ObservableObject {
         AppLog.info("MoveReminder", "今天不再提醒", ["until": ISO8601DateFormatter().string(from: next)])
     }
 
-    func snooze(minutes: Int) {
-        let until = Date().addingTimeInterval(TimeInterval(minutes * 60))
-        defaults.set(until.timeIntervalSince1970, forKey: Key.snoozeUntil)
-        AppLog.info("MoveReminder", "稍后提醒", ["minutes": minutes])
-    }
-
     func clearMute() {
         defaults.removeObject(forKey: Key.muteUntil)
     }
 
+    /// 产品已去掉「+10m」；仅清遗留 UserDefaults，禁止再写入稍后截止时间。
     func clearSnooze() {
         defaults.removeObject(forKey: Key.snoozeUntil)
     }
@@ -211,11 +206,13 @@ final class MoveReminderSettings: ObservableObject {
         return false
     }
 
+    /// 兼容旧版稍后截止；到期或恢复默认时清掉，新路径不再写入。
     func isSnoozedNow(at date: Date = Date()) -> Bool {
         let snooze = defaults.double(forKey: Key.snoozeUntil)
         if snooze > 0, date.timeIntervalSince1970 < snooze { return true }
         if snooze > 0, date.timeIntervalSince1970 >= snooze {
             defaults.removeObject(forKey: Key.snoozeUntil)
+            AppLog.debug("MoveReminder", "遗留稍后已过期并清除")
         }
         return false
     }

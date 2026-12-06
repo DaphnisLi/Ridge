@@ -201,21 +201,18 @@ struct NetworkLinkNoticeCard: View {
     }
 
     private var fullWingBody: some View {
-        HStack(spacing: 0) {
+        IslandNotchWingTipRow(
+            wingWidth: wingWidth,
+            centerClearWidth: centerClearWidth,
+            height: barHeight,
+            totalWidth: totalWidth,
+            leftAlignment: .leading,
+            rightAlignment: .trailing
+        ) {
             leftCluster
-                .frame(width: wingWidth, alignment: .leading)
-                .clipped()
-            if centerClearWidth > 0.5 {
-                Color.clear
-                    .frame(width: centerClearWidth)
-                    .accessibilityHidden(true)
-            }
+        } right: {
             rightCluster
-                .frame(width: wingWidth, alignment: .trailing)
-                .clipped()
         }
-        .frame(width: totalWidth, height: barHeight)
-        .clipped()
     }
 
     /// 半岛：仅图标+名称；连接绿图标 / 断开红图标；名称白；对齐其它 tip 的 bare 左右内边距。

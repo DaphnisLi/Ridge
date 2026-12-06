@@ -146,7 +146,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
 
     var usesNotchWingChrome: Bool {
         switch self {
-        case .meetingLead, .aiUsageAlert, .moveReminder, .colorPickTip, .ocrSelectTip,
+        case .meetingLead, .aiUsageAlert, .moveReminder, .ramPressure, .colorPickTip, .ocrSelectTip,
              .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected,
              .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged,
              .networkWifiConnected, .networkWiredConnected, .networkVPNConnected,
@@ -179,17 +179,17 @@ enum IslandNoticePayload: Identifiable, Hashable {
         }
     }
 
-    /// 单独上岛时走左右 flush（RAM / 进程结束双翼贴刘海）；勿抬会议双翼宽。
+    /// 单独上岛时走左右 flush（进程结束双翼贴刘海）；勿抬会议双翼宽。RAM 已改窄翼 tip。
     var usesDualFlushSoloChrome: Bool {
         switch self {
-        case .ramPressure, .processEnded:
+        case .processEnded:
             return true
         default:
             return false
         }
     }
 
-    /// 单独上岛只要右翼半块；RAM 单独为左右双翼整岛，不走 trailing-only。
+    /// 单独上岛只要右翼半块；当前无此态。
     var usesDualFlushTrailingOnlyChrome: Bool {
         false
     }
@@ -396,9 +396,9 @@ final class IslandNoticeCenter: ObservableObject {
 
     private func syncResidents() {
         let focus = FocusTimerSession.shared.showsCompactStandby
-        // 音乐是 B；可与专注并排（左音乐右专注），mediaResident 跟播放态。
+        // 音乐是 B；半岛序第四，可与会议/下载/计时并排（高左次右），mediaResident 跟播放态。
         let media = MediaCompactPresence.isActive
-        // C 档下载：同档内高于计时；与计时并排占左、与 B 音乐并排占右；旗标跟会话。
+        // C 档下载：半岛序第二（高于计时/音乐）；旗标跟会话。
         let download = DownloadCompactPresence.isActive
         guard slots.focusResident != focus
             || slots.mediaResident != media

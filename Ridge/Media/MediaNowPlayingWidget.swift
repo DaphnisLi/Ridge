@@ -159,10 +159,11 @@ enum MediaCompactPresence {
             && NowPlayingService.shared.snapshot?.isPlaying == true
     }
 
-    /// 画面上正露媒体翼：收起态、无瞬时 tip 盖住。悬停/点按才开大面板。
+    /// 画面上正露媒体翼（满岛或半岛一侧）。悬停/点按才开大面板。
+    /// 非复制 D 满岛覆盖时 layout 无 `.media`；会议+音乐并排时右翼仍算可见。
     @MainActor
     static var isVisiblyShowingCompact: Bool {
-        guard isActive, IslandNoticeCenter.shared.current == nil else { return false }
+        guard isActive else { return false }
         // 展开态正停在专注选时等其它页时，不算播放小岛可见——否则点「正计时」会被 compactHover 抢成媒体。
         if let controller = IslandController.shared,
            controller.viewModel.isExpanded
@@ -175,8 +176,12 @@ enum MediaCompactPresence {
             }
         }
         switch IslandNoticeCenter.shared.slots.resolvedLayout {
-        case .fullMedia, .dual(left: .media, _):
+        case .fullMedia:
             return true
+        case .dual(let left, let right):
+            if case .media = left { return true }
+            if case .media = right { return true }
+            return false
         default:
             return false
         }

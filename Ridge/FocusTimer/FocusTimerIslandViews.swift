@@ -1188,22 +1188,19 @@ struct FocusTimerCompletedView: View {
     }
 
     var body: some View {
-        // 左右翼贴刘海；壳层 notchWingTip 顶距 0，消灭展开页大顶空。
-        HStack(spacing: 0) {
+        // 左右翼贴刘海；翼内相对刘海缘各留 1pt；壳层 notchWingTip 顶距 0。
+        IslandNotchWingTipRow(
+            wingWidth: wingWidth,
+            centerClearWidth: centerClearWidth,
+            height: barHeight,
+            totalWidth: totalWidth,
+            leftAlignment: .leading,
+            rightAlignment: .trailing
+        ) {
             leftCluster
-                .frame(width: wingWidth, alignment: .leading)
-                .clipped()
-            if centerClearWidth > 0.5 {
-                Color.clear
-                    .frame(width: centerClearWidth)
-                    .accessibilityHidden(true)
-            }
+        } right: {
             rightCluster
-                .frame(width: wingWidth, alignment: .trailing)
-                .clipped()
         }
-        .frame(width: totalWidth, height: barHeight)
-        .clipped()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
             "\(L10n.FocusTimer.completedTitle)，\(durationLabel)"

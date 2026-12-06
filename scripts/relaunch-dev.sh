@@ -175,6 +175,24 @@ touch "${INSTALL_APP}" "${INSTALL_APP}/Contents/Info.plist" || true
 rm -rf "${HOME}/Library/Caches/com.apple.iconservices.store" "${HOME}/Library/Caches/com.apple.iconservices" 2>/dev/null || true
 killall Dock >/dev/null 2>&1 || true
 
+# 启动后自动打开设置（DEBUG 读 UserDefaults）。
+# 默认：岛测试台。覆盖：OPEN_SETTINGS=general / OPEN_WIDGET=builtin.media / OPEN_SETTINGS= 空串跳过。
+BUNDLE_ID="app.daphnis.Ridge"
+if [[ -n "${OPEN_WIDGET:-}" ]]; then
+  echo "==> Will open widget preview: ${OPEN_WIDGET}"
+  defaults write "${BUNDLE_ID}" ridge.debug.openWidgetPreviewID -string "${OPEN_WIDGET}"
+  defaults delete "${BUNDLE_ID}" ridge.debug.openSettingsSection 2>/dev/null || true
+elif [[ "${OPEN_SETTINGS+x}" == "x" && -z "${OPEN_SETTINGS}" ]]; then
+  echo "==> Skip auto-open settings (OPEN_SETTINGS empty)"
+  defaults delete "${BUNDLE_ID}" ridge.debug.openSettingsSection 2>/dev/null || true
+  defaults delete "${BUNDLE_ID}" ridge.debug.openWidgetPreviewID 2>/dev/null || true
+else
+  OPEN_SECTION="${OPEN_SETTINGS:-islandTestLab}"
+  echo "==> Will open settings section: ${OPEN_SECTION}"
+  defaults write "${BUNDLE_ID}" ridge.debug.openSettingsSection -string "${OPEN_SECTION}"
+  defaults delete "${BUNDLE_ID}" ridge.debug.openWidgetPreviewID 2>/dev/null || true
+fi
+
 echo "==> Opening ${INSTALL_APP}"
 open "${INSTALL_APP}"
 

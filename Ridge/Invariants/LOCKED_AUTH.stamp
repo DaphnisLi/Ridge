@@ -1,4 +1,4 @@
 AUTHORIZED
-authorized-at: 2026-12-04T15:59:00+08:00
-reason: 用户明确要求强制锁定当前展开/收起切换动画（水平宽轴抖动、竖向零跳动）；未再授权绝对禁止改数值。扩写 LockedInvariants.ShellMotion → v9
-lock-id: ridge.locked-invariants.v9
+authorized-at: 2026-12-06T16:11:00+08:00
+reason: 用户授权缩小半岛翼宽 LockedInvariants.Chrome.dualFlushLeftWingWidth 120→100；并改全岛/半岛下载中样式。
+lock-id: ridge.locked-invariants.v11

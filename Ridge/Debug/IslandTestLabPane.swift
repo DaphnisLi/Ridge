@@ -136,39 +136,17 @@ struct IslandTestLabPane: View {
 
             IslandTestLabGallerySamples(component: .meeting)
 
-            sectionLabel(L10n.TestLab.sectionTools)
-            VStack(alignment: .leading, spacing: 10) {
-                labeledPicker(L10n.TestLab.meetingPlatform) {
-                    Picker("", selection: $harness.selectedMeetingPlatform) {
-                        ForEach(MeetingPlatform.supportedForJoin) { platform in
-                            Text(platform.displayName).tag(platform)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                }
-
-                labeledPicker(L10n.TestLab.meetingUrgency) {
-                    Picker("", selection: $harness.selectedMeetingUrgency) {
-                        ForEach(MeetingLeadUrgency.allCases) { urgency in
-                            Text("\(urgency.stageTitle) · \(urgencyLabel(urgency))").tag(urgency)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                }
-            }
-
-            buttonRow([
-                (L10n.TestLab.meetingCreate, { harness.createSelectedMeeting() }),
-                (L10n.TestLab.meetingCleanup, { harness.cleanupMeetings() })
-            ], destructiveSecond: true)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonGrid(
+                MeetingLeadUrgency.allCases.map { urgency in
+                    (urgency.stageTitle, { harness.presentMeetingTip(urgency: urgency) })
+                } + [
+                    (L10n.TestLab.comboMeetingMedia, {
+                        harness.presentPeninsulaMeetingWithMedia()
+                    })
+                ]
+            )
         }
-    }
-
-    private func urgencyLabel(_ urgency: MeetingLeadUrgency) -> String {
-        let sec = Int(IslandTestLabMeetingSeeder.secondsUntilStart(for: urgency))
-        return "+\(sec / 60)m\(sec % 60 == 0 ? "" : "\(sec % 60)s")"
     }
 
     // MARK: AI
@@ -176,6 +154,12 @@ struct IslandTestLabPane: View {
     private var aiCard: some View {
         labCard(title: L10n.TestLab.aiTitle, symbol: "sparkles", subtitle: L10n.TestLab.aiSubtitle) {
             IslandTestLabGallerySamples(component: .ai)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonGrid([
+                (L10n.AIUsage.stageAbundant, { harness.presentAITip(stage: .abundant) }),
+                (L10n.AIUsage.stageWarning, { harness.presentAITip(stage: .warning) }),
+                (L10n.AIUsage.stageCritical, { harness.presentAITip(stage: .critical) })
+            ])
         }
     }
 
@@ -184,6 +168,10 @@ struct IslandTestLabPane: View {
     private var moveCard: some View {
         labCard(title: L10n.TestLab.moveTitle, symbol: "figure.stand", subtitle: L10n.TestLab.moveSubtitle) {
             IslandTestLabGallerySamples(component: .move)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonRow([
+                (L10n.TestLab.tipMove, { harness.presentMoveReminderTip() })
+            ])
         }
     }
 
@@ -192,6 +180,10 @@ struct IslandTestLabPane: View {
     private var ramCard: some View {
         labCard(title: L10n.TestLab.ramTitle, symbol: "memorychip", subtitle: L10n.TestLab.ramSubtitle) {
             IslandTestLabGallerySamples(component: .ram)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonRow([
+                (L10n.TestLab.tipRAM, { harness.presentRAMTip() })
+            ])
         }
     }
 
@@ -205,6 +197,18 @@ struct IslandTestLabPane: View {
                     .foregroundStyle(SettingsChrome.onSurfaceVariant)
             }
             IslandTestLabGallerySamples(component: .process)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonGrid([
+                (L10n.TestLab.galleryProcessOK, {
+                    harness.presentProcessEndedTip(outcome: .succeeded)
+                }),
+                (L10n.TestLab.galleryProcessFail, {
+                    harness.presentProcessEndedTip(outcome: .failed(code: 1))
+                }),
+                (L10n.TestLab.galleryProcessSignal, {
+                    harness.presentProcessEndedTip(outcome: .signaled(signal: 15))
+                })
+            ])
             sectionLabel(L10n.TestLab.sectionTools)
             buttonGrid([
                 (L10n.TestLab.processLaunchSleep, { harness.launchSleepAndWatch(seconds: 12) }),
@@ -218,6 +222,12 @@ struct IslandTestLabPane: View {
     private var peripheralCard: some View {
         labCard(title: L10n.TestLab.peripheralTitle, symbol: "battery.100", subtitle: L10n.TestLab.peripheralSubtitle) {
             IslandTestLabGallerySamples(component: .peripheral)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonGrid([
+                (L10n.PeripheralTip.connectBadge, { harness.presentPeripheralTip(style: .connect) }),
+                (L10n.TestLab.galleryPeripheralFull, { harness.presentPeripheralTip(style: .full) }),
+                (L10n.TestLab.galleryPeripheralLow, { harness.presentPeripheralTip(style: .low) })
+            ])
             sectionLabel(L10n.TestLab.sectionTools)
             buttonGrid([
                 (L10n.TestLab.peripheralInjectMouse, {
@@ -243,6 +253,21 @@ struct IslandTestLabPane: View {
             subtitle: L10n.TestLab.macBatterySubtitle
         ) {
             IslandTestLabGallerySamples(component: .macBattery)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonGrid([
+                (L10n.TestLab.macBatteryTipCharging, {
+                    harness.presentMacBatteryTip(kind: .charging)
+                }),
+                (L10n.TestLab.macBatteryTipFull, {
+                    harness.presentMacBatteryTip(kind: .full)
+                }),
+                (L10n.TestLab.macBatteryTipLow, {
+                    harness.presentMacBatteryTip(kind: .low)
+                }),
+                (L10n.TestLab.macBatteryTipUnplug, {
+                    harness.presentMacBatteryTip(kind: .unplugged)
+                })
+            ])
         }
     }
 
@@ -284,6 +309,15 @@ struct IslandTestLabPane: View {
             subtitle: L10n.TestLab.systemFocusSubtitle
         ) {
             IslandTestLabGallerySamples(component: .systemFocus)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonGrid([
+                (L10n.TestLab.systemFocusTipOn, {
+                    harness.presentSystemFocusTip(kind: .on)
+                }),
+                (L10n.TestLab.systemFocusTipOff, {
+                    harness.presentSystemFocusTip(kind: .off)
+                })
+            ])
         }
     }
 
@@ -296,6 +330,18 @@ struct IslandTestLabPane: View {
             subtitle: L10n.TestLab.downloadCompleteSubtitle
         ) {
             IslandTestLabGallerySamples(component: .download)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonGrid([
+                (L10n.TestLab.downloadCompletePresentDownloading, {
+                    harness.presentDownloadDownloadingSample()
+                }),
+                (L10n.TestLab.downloadCompletePresent, {
+                    harness.presentDownloadCompleteSample()
+                }),
+                (L10n.TestLab.comboDownloadFocus, {
+                    harness.presentPeninsulaDownloadWithFocus()
+                })
+            ])
             sectionLabel(L10n.TestLab.sectionTools)
             buttonGrid([
                 (L10n.TestLab.downloadCompleteForceComplete, {
@@ -314,7 +360,13 @@ struct IslandTestLabPane: View {
         labCard(title: L10n.TestLab.captureTitle, symbol: "eyedropper", subtitle: L10n.TestLab.captureSubtitle) {
             IslandTestLabGallerySamples(component: .capture)
             sectionLabel(L10n.TestLab.sectionTools)
-            buttonRow([
+            buttonGrid([
+                (L10n.TestLab.galleryCopied, { harness.presentCopiedTip() }),
+                (L10n.TestLab.comboMediaCopied, {
+                    harness.presentPeninsulaMediaWithCopied()
+                }),
+                (L10n.TestLab.galleryColorPick, { harness.presentColorPickTip() }),
+                (L10n.TestLab.galleryOCR, { harness.presentOCRTip() }),
                 (L10n.TestLab.tipDismissManual, { harness.dismissManualTips() })
             ])
         }
@@ -325,8 +377,17 @@ struct IslandTestLabPane: View {
     private var mediaCard: some View {
         labCard(title: L10n.TestLab.mediaTitle, symbol: "music.note", subtitle: L10n.TestLab.mediaSubtitle) {
             IslandTestLabGallerySamples(component: .media)
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonGrid([
+                (L10n.TestLab.galleryMediaStandby, { harness.presentMediaStandby() }),
+                (L10n.TestLab.galleryMediaExpanded, { harness.presentMediaExpanded() }),
+                (L10n.TestLab.comboMediaFocus, { harness.comboMediaPlusFocus() }),
+                (L10n.TestLab.comboMeetingMedia, {
+                    harness.presentPeninsulaMeetingWithMedia()
+                })
+            ])
             sectionLabel(L10n.TestLab.sectionTools)
-            buttonRow([
+            buttonGrid([
                 (L10n.TestLab.mediaFakeOn, { harness.setFakeMediaPlaying(true) }),
                 (L10n.TestLab.mediaFakeOff, { harness.setFakeMediaPlaying(false) })
             ])
@@ -350,6 +411,35 @@ struct IslandTestLabPane: View {
 
             IslandTestLabGallerySamples(component: .focus)
 
+            sectionLabel(L10n.TestLab.sectionStates)
+            buttonGrid([
+                (L10n.TestLab.comboMediaFocus, { harness.comboMediaPlusFocus() }),
+                (L10n.TestLab.comboDownloadFocus, {
+                    harness.presentPeninsulaDownloadWithFocus()
+                })
+            ])
+
+            // 共用选时入口（倒计时 / 正计时都从这里起钟）。
+            sectionLabel(L10n.TestLab.focusSharedSection)
+            buttonGrid([
+                (L10n.FocusTimer.phasePicking, {
+                    harness.focusApplyPreviewTab(.picking)
+                })
+            ])
+
+            // 倒计时：态与加时/快进工具独立，勿与正计时混用。
+            sectionLabel(L10n.TestLab.focusCountdownSection)
+            buttonGrid([
+                (L10n.FocusTimer.phaseStandby, {
+                    harness.focusApplyPreviewTab(.standby)
+                }),
+                (L10n.FocusTimer.phaseOvertime, {
+                    harness.focusApplyPreviewTab(.overtime)
+                }),
+                (L10n.FocusTimer.phaseCompleted, {
+                    harness.focusApplyPreviewTab(.completed)
+                })
+            ])
             sectionLabel(L10n.TestLab.focusCountdownTools)
             buttonGrid([
                 (L10n.TestLab.focusAdvance1m, { harness.focusAdvance(byMinutes: 1) }),
@@ -359,7 +449,8 @@ struct IslandTestLabPane: View {
                 (L10n.TestLab.focusJumpEnd, { harness.focusJumpToEnd() })
             ])
 
-            sectionLabel(L10n.TestLab.focusCountUpTools)
+            // 正计时：单独态与加分/加时；验收时分秒档用 +1 时。
+            sectionLabel(L10n.TestLab.focusCountUpSection)
             buttonGrid([
                 (L10n.TestLab.focusCountUpEnterMMSS, {
                     harness.focusEnterCountUp(elapsedSeconds: 90)
@@ -369,7 +460,10 @@ struct IslandTestLabPane: View {
                 }),
                 (L10n.TestLab.focusCountUpEnterZero, {
                     harness.focusEnterCountUp(elapsedSeconds: 0)
-                }),
+                })
+            ])
+            sectionLabel(L10n.TestLab.focusCountUpTools)
+            buttonGrid([
                 (L10n.TestLab.focusCountUpAdvance1m, {
                     harness.focusCountUpAdvance(byMinutes: 1)
                 }),
@@ -404,6 +498,21 @@ struct IslandTestLabPane: View {
             subtitle: L10n.TestLab.worldStocksSubtitle
         ) {
             IslandTestLabGallerySamples(component: .worldStocks)
+            sectionLabel(L10n.TestLab.sectionTools)
+            buttonGrid([
+                (L10n.TestLab.galleryWorldClock, {
+                    harness.openPanelWidget(
+                        id: WorldClockWidget.manifest.id,
+                        title: L10n.TestLab.galleryWorldClock
+                    )
+                }),
+                (L10n.TestLab.galleryStocks, {
+                    harness.openPanelWidget(
+                        id: StockWidget.manifest.id,
+                        title: L10n.TestLab.galleryStocks
+                    )
+                })
+            ])
         }
     }
 
@@ -412,6 +521,12 @@ struct IslandTestLabPane: View {
     private var controlDeckCard: some View {
         labCard(title: L10n.TestLab.deckTitle, symbol: "square.grid.2x2", subtitle: L10n.TestLab.deckSubtitle) {
             IslandTestLabGallerySamples(component: .deck)
+            sectionLabel(L10n.TestLab.sectionTools)
+            buttonGrid(
+                ControlDeckSettings.Pane.allCases.map { pane in
+                    (pane.title, { harness.openControlDeck(pane: pane) })
+                }
+            )
         }
     }
 
@@ -419,8 +534,18 @@ struct IslandTestLabPane: View {
 
     private var comboCard: some View {
         labCard(title: L10n.TestLab.comboTitle, symbol: "rectangle.split.2x1", subtitle: L10n.TestLab.comboSubtitle) {
+            sectionLabel(L10n.TestLab.sectionStates)
             buttonGrid([
+                (L10n.TestLab.comboMeetingMedia, {
+                    harness.presentPeninsulaMeetingWithMedia()
+                }),
+                (L10n.TestLab.comboDownloadFocus, {
+                    harness.presentPeninsulaDownloadWithFocus()
+                }),
                 (L10n.TestLab.comboMediaFocus, { harness.comboMediaPlusFocus() }),
+                (L10n.TestLab.comboMediaCopied, {
+                    harness.presentPeninsulaMediaWithCopied()
+                }),
                 (L10n.TestLab.comboMediaFocusC, { harness.comboMediaFocusPlusC() })
             ])
         }
@@ -468,26 +593,6 @@ struct IslandTestLabPane: View {
             }
             .padding(cardPad)
         }
-    }
-
-    private func labeledPicker<Content: View>(
-        _ title: String,
-        @ViewBuilder picker: () -> Content
-    ) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Text(title)
-                .font(SettingsChrome.Font.label)
-                .foregroundStyle(SettingsChrome.onSurfaceVariant)
-                .frame(width: 48, alignment: .leading)
-            picker()
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: SettingsChrome.Radius.chip, style: .continuous)
-                .fill(SettingsChrome.surfaceContainerLow)
-        )
     }
 
     private func labButton(

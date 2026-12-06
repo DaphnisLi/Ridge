@@ -33,10 +33,10 @@
 | `meeting-tip-stays-after-join` | 点入会后 tip 仍不消失 | ≥3 | 已入会仍贴着会前提示；tick/改选把同一场贴回 | 会话级 `dismissedAfterJoinID` + publish 拒投；`test_meetingTipAfterJoin_*` |
 | `meeting-join-wrong-calendar-url` | 入会打开日程页而非会议室 | ≥2 | 点入会进 Google/Outlook 日程；钉钉丢会议号 | 跳过日程页；先扫平台；钉钉原 https；`test_meetingJoinLink_*` |
 | `settings-session-swallows-transient-notice` | 设置开着 / 不悬停就看不见 tip | 3 | 改 RAM 阈值仅入槽；测试台创建会议悬停才见 | 仅设计 sticky 挡；`settingsBlocksProgrammaticNoticeExpand`；`test_shelfCopiedNoticeMiss_settingsBlocksStickyForceExpand` |
-| `island-notice-layout-matrix` | 岛展示权重 / 左右组合漏测 | 3 | 音乐×专注、D 满岛盖常驻、会议盖播放等组合易漏改 | 真值表 64 格 + 全 D 满岛盖 + 半岛仅四者 + 权重阶梯；`test_islandNoticeLayoutMatrix_*` |
+| `island-notice-layout-matrix` | 岛展示权重 / 左右组合漏测 | 4 | 半岛五员并排、音乐×计时左右序、D 满岛盖常驻、复制不挤更高翼等易漏改 | 真值表 64 格 + 全 D 满岛盖 + 半岛五员取前二 + 权重阶梯；`test_islandNoticeLayoutMatrix_*` |
 | `island-notice-behavior` | 免打扰 / 自动收 / 收岛策略漏测 | 2 | 点免打扰 tip 仍挂；改阈值 mute 不失效；悬停空岛 | `shouldDismissNow` 时钟注入 + Center FIFO + 专注待命；`test_islandNoticeBehavior_*` |
 | `ui-style-drift` | 修行为时顺手改样式 | ≥3 | 间距/字号/圆角/写死宽被「微调」；律动-时长距、胶囊宽、圆钮视觉径反复漂 | 令牌进 `*Metrics`/`UIStyleLock`；`test_uiStyleLock_*` 钉死数值 |
-| `capsule-idle-empty-black` | 空闲仍露出空黑岛 / 外接悬停不显 | ≥10 | 外接空黑；**有刘海空闲叠假刘海**；跨屏漏收；它屏压坏媒体；勾选乱套 | `LockedInvariants.Capsule` 空闲藏条含非胶囊；MultiDisplay；stamp+guard；`test_lockedInvariants_*` / `test_multiDisplay_*` |
+| `capsule-idle-empty-black` | 空闲仍露出空黑岛 / 外接悬停不显 | ≥11 | 外接空黑；**有刘海空闲叠假刘海**；**会前提示无快照仍占槽→空黑刘海壳**；跨屏漏收；它屏压坏媒体；勾选乱套 | `LockedInvariants.Capsule` 空闲藏条含非胶囊；无快照撤 meeting tip；MultiDisplay；`test_lockedInvariants_*` / `test_meetingLabSample_*` |
 | `media-capsule-expanded-clipped` | 媒体展开裁切底栏 / 角钮缺失 | 5 | 底栏裁切；底空黑；开路由晃；顶距/虚高下限 | 禁无 chrome report；顶上探公式；`bottomInset` 2；进度↔钮 0；`idealContentHeight`；禁动 Locked `contentBottom`；`test_uiStyleLock_mediaExpandedPanel` |
 | `launch-quiet-tip-flood` | 冷启动刷环境 tip / 晚到接入 tip | 2 | 启动或十余秒内外设接入连弹 | 12s present 静默 + 30s 接入宽限并入已知；`test_islandNoticeBehavior_launchQuiet*` |
 
@@ -47,7 +47,7 @@
 ### capsule-idle-empty-black — 空闲仍露出空黑岛 / 外接悬停不显
 
 - **recurring:** true  
-- **occurrences:** 10+（…；**同日：显示器勾选连环 `displaySelection` 建拆；Combine `$selectedDisplayIDs` 回调落后一拍**；**2026-12-04：有刘海空闲仍画刘海宽黑岛，+1pt 后露出假刘海**）  
+- **occurrences:** 11+（…；**同日：显示器勾选连环 `displaySelection` 建拆；Combine `$selectedDisplayIDs` 回调落后一拍**；**2026-12-04：有刘海空闲仍画刘海宽黑岛，+1pt 后露出假刘海**；**2026-12-06：测试台会议被日历 tick 清后 tip 槽空壳→假刘海**）  
 - **症状:** …；**勾选显示器乱套 / 岛闪没**；**无 tip/音乐时刘海下多一块 Ridge 黑岛**  
 - **根因倾向:** …；**勾选走 Combine sink 异步/排队**；**`shouldHideIdleVisual` 曾 `guard isCapsule`，有刘海空闲永不藏**  
 - **防护:** …；**勾选同步 `applySelectedDisplays()`**；**空闲藏条胶囊与有刘海一律**（`Capsule.shouldHideIdleVisual` / `shouldInitiallyHideCapsuleIdle`）；Policy / Presentation 只转发  
@@ -163,12 +163,12 @@
 
 ### island-notice-layout-matrix — 岛展示权重 / 左右组合漏测
 
-- **recurring:** true  
-- **occurrences:** 3（2026-11-17：音乐×专注并存规则；同日固化取色/会议>播放>专注>C 与 C 盖右翼专注；**2026-12-04：D 改满岛覆盖常驻，半岛仅会议/下载/计时/音乐**）  
-- **症状:** 改布局只测几条组合，其它格（会议+播放+专注+D 等）易漏改、行为漂移；D 误与常驻并排半岛  
-- **根因倾向:** 布局是多维真值表，零散 assert 盖不全；新增 tip case 不进契约表  
-- **防护:** `IslandNoticeLayoutMatrixTests`：A×会议×播放×下载×专注×已复制 共 64 格；全部 tip 契约穷尽 switch；投递/FIFO/独占；**已复制半岛右翼**；**其它 D 满岛盖常驻再恢复**；**权重阶梯**（A > 满岛非复制 D > 半岛会议>下载>计时>音乐>已复制）；RAM/进程结束满岛紧凑翼；`LockedInvariants.LayoutMatrix` v8  
-- **相关代码:** `IslandNoticeSlotPolicy.resolvedLayout`、`LockedInvariants.LayoutMatrix`、`IslandNoticePayload`  
+- **recurring:** true
+- **occurrences:** 4（2026-11-17：音乐×专注并存规则；同日固化取色/会议>播放>专注>C 与 C 盖右翼专注；**2026-12-04：D 改满岛覆盖常驻，半岛仅会议/下载/计时/音乐**；**2026-12-06：半岛五员按序取前两翼，会议+音乐并排，复制不挤更高右翼；LayoutMatrix → v10**）
+- **症状:** 改布局只测几条组合，其它格（会议+播放+专注+D 等）易漏改、行为漂移；D 误与常驻并排半岛；**会议满岛盖播放导致无法左右共享**
+- **根因倾向:** 布局是多维真值表，零散 assert 盖不全；新增 tip case 不进契约表；Locked 矩阵滞后于 PRODUCT §3
+- **防护:** `IslandNoticeLayoutMatrixTests`：A×会议×播放×下载×专注×已复制 共 64 格；全部 tip 契约穷尽 switch；投递/FIFO/独占；**半岛五员取前二（高左次右）**；**已复制不挤更高右翼**；**其它 D 满岛盖常驻再恢复**；**权重阶梯**（A > 满岛非复制 D > 半岛会议>下载>计时>音乐>已复制）；RAM/进程结束满岛紧凑翼；`LockedInvariants.LayoutMatrix` v10
+- **相关代码:** `IslandNoticeSlotPolicy.resolvedLayout`、`LockedInvariants.LayoutMatrix`、`IslandNoticePayload`、`IslandContentView` 常驻双翼跟 layout
 - **自动化:** `test_islandNoticeLayoutMatrix_*`（进 recurring 套件）
 
 ### island-notice-behavior — 免打扰 / 自动收 / 收岛策略漏测
@@ -476,6 +476,16 @@
 - **相关代码:** `MoveReminderSession.tick` / `MoveReminderIdleProbe`  
 - **自动化建议:** 可选：模拟 idle≥leave 须清零、accum≥trigger 须 present
 
+### move-reminder-hug-under-notch — 久坐 tip 上岛但看不见内容
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-06：成簇 hugs 后用户反馈「根本看不见内容」）  
+- **症状:** 久坐 tip 已投递/展开，岛上却像空的或只有黑条，环规/分钟/免打扰都看不见  
+- **根因倾向:** 有刘海仍 `wingTipHugsContentWidth` 把预备宽缩成无中空胶囊，内容成簇居中 → 压进摄像头盲区；随后「可点区过窄」再抬回双翼宽，簇仍居中继续挡在刘海下  
+- **防护:** PRODUCT：有刘海左右分翼，**仅胶囊**成簇；`wingTipHugsContentWidth` 恒 false；预备宽只认 `geometry.isCapsulePresentation`；久坐/额度满岛 body 按胶囊/刘海分支  
+- **相关代码:** `MoveReminderNoticeCard.fullWingBody`、`AIUsageIslandCardView.fullWingBody`、`IslandNoticeDisplayLane.wingTipHugsContentWidth`、`IslandController.prepareWingTipNoticeLayout`  
+- **自动化建议:** 可选：有刘海时 `preparedWingTipPanelSize(..., isCapsulePresentation: false)` 宽 ≥ notch+2×wing；hug 强制不得抬高 `isCapsulePresentation`
+
 ### ram-mute-tip-stays — 点免打扰后 RAM tip 不立刻消失
 
 - **recurring:** false  
@@ -660,6 +670,8 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-06 | 测试台会议样张抗日历 tick 清除；空快照撤 tip 槽防假刘海；恢复测试台工具钮 |
+| 2026-12-06 | 测试台会议样张抗日历 tick 清除；空快照撤 tip 槽防假刘海；恢复测试台工具钮 |
 | 2026-12-06 | 收起后宽轴弹簧收尾禁 snap/morph，去掉收缩态先跳一下；水平扩缩保留 |
 | 2026-12-04 | 切换动画强制锁定 `LockedInvariants.ShellMotion` v9；`test_lockedInvariants_shellMotionLockedTokens` |
 | 2026-12-04 | 竖向零跳动：高轴夹紧 + 禁内容/胶囊竖向 scale；仅水平宽轴抖；`test_uiStyleLock_islandMotion` |

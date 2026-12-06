@@ -264,12 +264,14 @@ final class IslandExpandedPanelPolicyTests: XCTestCase {
             "音乐+下载时右翼是下载，不是计时"
         )
 
+        // 左下载·右计时：专注在 trailing
         XCTAssertTrue(
             IslandExpandedPanelPolicy.isPointerOverFocusTrailingWing(
                 mouse: rightEdgeInside,
                 notchFrame: notch,
                 panelFrame: dual,
-                focusTrailingDualVisible: true
+                focusTrailingDualVisible: true,
+                focusWingSide: .trailing
             )
         )
         // 右翼 underlap 伸进刘海：贴右缘内侧也须认成右计时翼，否则点暂停会误开媒体。
@@ -278,7 +280,8 @@ final class IslandExpandedPanelPolicyTests: XCTestCase {
                 mouse: CGPoint(x: notch.maxX - 6, y: dual.midY),
                 notchFrame: notch,
                 panelFrame: dual,
-                focusTrailingDualVisible: true
+                focusTrailingDualVisible: true,
+                focusWingSide: .trailing
             ),
             "刘海右缘 underlap 内须算右计时翼"
         )
@@ -287,7 +290,8 @@ final class IslandExpandedPanelPolicyTests: XCTestCase {
                 mouse: CGPoint(x: notch.midX, y: notch.midY),
                 notchFrame: notch,
                 panelFrame: dual,
-                focusTrailingDualVisible: true
+                focusTrailingDualVisible: true,
+                focusWingSide: .trailing
             ),
             "刘海中线不算右计时翼"
         )
@@ -296,9 +300,45 @@ final class IslandExpandedPanelPolicyTests: XCTestCase {
                 mouse: CGPoint(x: dual.maxX + 80, y: dual.midY),
                 notchFrame: notch,
                 panelFrame: dual,
-                focusTrailingDualVisible: true
+                focusTrailingDualVisible: true,
+                focusWingSide: .trailing
             ),
             "远出外扩区外不算在岛上"
+        )
+
+        // 左计时·右音乐：专注在 leading
+        let leftEdgeInside = CGPoint(x: dual.minX + 2, y: dual.midY)
+        XCTAssertTrue(
+            IslandExpandedPanelPolicy.isPointerOverFocusTrailingWing(
+                mouse: leftEdgeInside,
+                notchFrame: notch,
+                panelFrame: dual,
+                focusTrailingDualVisible: true,
+                focusWingSide: .leading
+            ),
+            "左计时翼须认成专注翼"
+        )
+        XCTAssertFalse(
+            IslandExpandedPanelPolicy.isPointerOverFocusTrailingWing(
+                mouse: rightEdgeInside,
+                notchFrame: notch,
+                panelFrame: dual,
+                focusTrailingDualVisible: true,
+                focusWingSide: .leading
+            ),
+            "右音乐翼不算专注翼"
+        )
+        XCTAssertEqual(
+            IslandExpandedPanelPolicy.focusWingSide(
+                from: .dual(left: .focus, right: .media)
+            ),
+            .leading
+        )
+        XCTAssertEqual(
+            IslandExpandedPanelPolicy.focusWingSide(
+                from: .dual(left: .download, right: .focus)
+            ),
+            .trailing
         )
     }
 

@@ -28,6 +28,14 @@ final class MeetingLeadSession: ObservableObject {
 
     @Published private(set) var snapshot: Snapshot?
 
+    /// 测试台样张 id 前缀；日历 widget 空结果不得清掉这类 tip。
+    static let labMeetingIDPrefix = "lab.meeting."
+
+    /// 当前是否为测试台投递的样张（日历 tick / 空列表禁止覆盖或清除）。
+    var isLabSampleActive: Bool {
+        snapshot?.meetingID.hasPrefix(Self.labMeetingIDPrefix) == true
+    }
+
     /// 用户已点入会的会议 id（会话级权威；勿只存在 widget weak self 上）。
     private(set) var dismissedAfterJoinID: String?
 
@@ -71,8 +79,12 @@ final class MeetingLeadSession: ObservableObject {
             seconds = 1 * 60 + 15
             title = L10n.Meeting.previewSampleTitleCritical
         }
-        let id = "lab.meeting.\(urgency.rawValue).\(UUID().uuidString.prefix(6))"
+        let id = "\(Self.labMeetingIDPrefix)\(urgency.rawValue).\(UUID().uuidString.prefix(6))"
         let start = Date().addingTimeInterval(seconds)
+        // 换紧迫度时先撤旧样张再投，避免 dismissed / 同 id 挡住。
+        if isLabSampleActive {
+            publish(nil, reason: "testLab.replace")
+        }
         publish(
             Snapshot(
                 meetingID: id,
@@ -90,10 +102,22 @@ final class MeetingLeadSession: ObservableObject {
         )
         AppLog.info("Meeting", "测试台已投递会前样张", [
             "urgency": urgency.rawValue,
-            "secToStart": Int(seconds)
+            "secToStart": Int(seconds),
+            "meeting": String(id.prefix(24))
         ])
     }
     #endif
+
+    /// 日历 widget 空结果 / 改选时：测试台样张须保留，直至 clearAll / 入会 / 显式 replace。
+    func shouldPreserveAgainstCalendarClear(reason: String) -> Bool {
+        guard isLabSampleActive else { return false }
+        if reason.hasPrefix("testLab") { return false }
+        if reason == "joined" || reason == "leadTickEnded" || reason == "leadTickGraceExpired" {
+            return false
+        }
+        AppLog.info("Meeting", "保留测试台会前样张，跳过日历清除", ["reason": reason])
+        return true
+    }
 
     func clearDismissedAfterJoinIfAbsent(from meetingIDs: Set<String>) {
         guard let dismissed = dismissedAfterJoinID,

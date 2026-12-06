@@ -1313,12 +1313,13 @@ final class IslandController: NSObject {
         ])
     }
 
-    /// 会议翼 tip 上岛前强制宽面板：否则可点区停在刘海/短条，右翼「进入」点穿到下层。
+    /// 翼 tip 上岛前强制面板：翼宽跟当前 slots（会议 / AI / 久坐 / RAM 等各自收窄）。
     func prepareMeetingWingNoticeLayout(reason: String) {
+        let wing = IslandNoticeCenter.shared.slots.wingTipPreparedWingWidth
         prepareWingTipNoticeLayout(
-            wingWidth: IslandChrome.preparedWingWidth,
+            wingWidth: wing,
             reason: reason,
-            logLabel: "会议翼"
+            logLabel: "翼 tip"
         )
     }
 
@@ -1345,6 +1346,9 @@ final class IslandController: NSObject {
         reason: String,
         logLabel: String
     ) {
+        let slots = IslandNoticeCenter.shared.slots
+        // 有刘海禁止用 wingTipHugs 强行缩成胶囊宽——会把内容压进摄像头盲区。
+        let capsule = viewModel.usesCapsulePresentation
         for overlay in overlays {
             guard let geo = overlay.geometry else { continue }
             overlay.panelSize = IslandChrome.preparedWingTipPanelSize(
@@ -1358,7 +1362,7 @@ final class IslandController: NSObject {
             notchWidth: viewModel.notchWidth,
             notchHeight: viewModel.notchHeight,
             wingWidth: wingWidth,
-            isCapsulePresentation: viewModel.usesCapsulePresentation
+            isCapsulePresentation: capsule
         )
         viewModel.forcePanelSize(size, reason: reason)
         if viewModel.isExpanded {
@@ -1373,7 +1377,8 @@ final class IslandController: NSObject {
             "h": Int(size.height),
             "wingW": Int(wingWidth),
             "notchW": Int(viewModel.notchWidth),
-            "capsule": viewModel.usesCapsulePresentation
+            "capsule": capsule,
+            "hugForced": slots.wingTipHugsContentWidth
         ])
     }
 
@@ -1845,15 +1850,17 @@ final class IslandController: NSObject {
         // 收起双翼 / 计时待命：panelSize 过窄时右翼落在可点区外 → 穿透 → morph 误收。
         ensureCollapsedCompactPanelSizeIfNeeded(geometry: geometry)
 
-        // 左音乐·右计时 / 左下载·右计时：右翼只出操作钮，禁止开媒体大面板。
+        // 半岛双翼含计时时：计时翼只出操作钮，禁止开媒体大面板（左计时·右音乐 / 左下载·右计时）。
         // media 用 isActive（与 ContentView 双翼条件一致），勿仅靠 isVisiblyShowingCompact——
-        // slots 尚未写成 .dual 时会误判成左翼，往右滑开媒体 / 收 morph。
+        // slots 尚未写成 .dual 时会误判，往音乐翼滑开媒体 / 收 morph。
         let focusTrailingDualVisible = IslandExpandedPanelPolicy.isFocusTrailingDualStandby(
             mediaVisible: MediaCompactPresence.isActive,
             downloadActive: DownloadCompactPresence.isActive,
             focusStandby: FocusTimerSession.shared.showsCompactStandby,
-            hasNoticePayload: IslandNoticeCenter.shared.slots.hasNoticePayload
+            hasNoticePayload: noticeSlots.hasNoticePayload
         )
+        let focusWingSide = IslandExpandedPanelPolicy.focusWingSide(from: noticeSlots.resolvedLayout)
+            ?? (DownloadCompactPresence.isActive ? .trailing : .leading)
         let compactPanelOnScreen = geometry.panelFrameOnScreen(
             size: viewModel.panelSize,
             horizontalOffset: currentPanelHorizontalOffset(panel: viewModel.panelSize)
@@ -1862,12 +1869,13 @@ final class IslandController: NSObject {
             mouse: mouse,
             notchFrame: geometry.notchFrame,
             panelFrame: compactPanelOnScreen,
-            focusTrailingDualVisible: focusTrailingDualVisible
+            focusTrailingDualVisible: focusTrailingDualVisible,
+            focusWingSide: focusWingSide
         )
-        // 钉住右翼 morph：与可点框同步，避免 SwiftUI onHover 贴边先丢、按钮点空。
+        // 钉住计时翼 morph：与可点框同步，避免 SwiftUI onHover 贴边先丢、按钮点空。
         FocusTrailingWingHover.shared.setActive(
             overFocusTrailingWing && !viewModel.isExpanded,
-            reason: overFocusTrailingWing ? "pointerOverTrailing" : "pointerAway"
+            reason: overFocusTrailingWing ? "pointerOverFocusWing" : "pointerAway"
         )
 
         // 按住拖动 / 列表纵滑宽限内：保持展开，避免滚一半指针微移就收岛。

@@ -181,21 +181,18 @@ struct SystemFocusNoticeCard: View {
     }
 
     private var fullWingBody: some View {
-        HStack(spacing: 0) {
+        IslandNotchWingTipRow(
+            wingWidth: wingWidth,
+            centerClearWidth: centerClearWidth,
+            height: barHeight,
+            totalWidth: totalWidth,
+            leftAlignment: .leading,
+            rightAlignment: .trailing
+        ) {
             leftCluster
-                .frame(width: wingWidth, alignment: .leading)
-                .clipped()
-            if centerClearWidth > 0.5 {
-                Color.clear
-                    .frame(width: centerClearWidth)
-                    .accessibilityHidden(true)
-            }
+        } right: {
             rightCluster
-                .frame(width: wingWidth, alignment: .trailing)
-                .clipped()
         }
-        .frame(width: totalWidth, height: barHeight)
-        .clipped()
     }
 
     /// 半岛（方案 03）：左图标贴名称 · 中留白 · 右硬件微点 / 空心环。
@@ -276,14 +273,20 @@ struct SystemFocusNoticeCard: View {
     }
 
     private var rightCluster: some View {
-        HStack(spacing: 6) {
-            Text(notice.detail)
-                .font(.system(size: compact ? 11 : 12, weight: .semibold, design: .default))
-                .foregroundStyle(detailColor)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+        let indicator: CGFloat = 10
+        let detailBudget = max(0, wingWidth - indicator - 8)
+        return HStack(spacing: 6) {
+            IslandCompactTitleMarquee(
+                text: notice.detail,
+                visibleWidth: detailBudget,
+                fontSize: compact ? 11 : 12,
+                fontWeight: .semibold,
+                foreground: detailColor,
+                logTag: "SystemFocus"
+            )
             SystemFocusStatusIndicator(isOn: isOn, accent: modeAccent)
+                .frame(width: indicator, height: indicator)
+                .layoutPriority(1)
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
     }

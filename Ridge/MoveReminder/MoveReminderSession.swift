@@ -81,13 +81,6 @@ final class MoveReminderSession: ObservableObject {
         AppLog.info("MoveReminder", "久坐提醒会话已停止")
     }
 
-    func snoozeTenMinutes() {
-        settings.snooze(minutes: 10)
-        resetAccumulation(reason: "snooze")
-        dismissNoticeIfNeeded(reason: "snooze")
-        fireHapticIfNeeded()
-    }
-
     func muteForToday() {
         settings.muteForRestOfDay()
         resetAccumulation(reason: "muteToday")

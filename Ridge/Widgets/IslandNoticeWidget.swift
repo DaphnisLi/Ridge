@@ -498,7 +498,26 @@ private struct MeetingLeadNoticeCard: View {
                 onRequestAuth: { MeetingLeadSession.shared.requestAuthFromNotice() }
             )
         } else {
-            Color.clear.frame(width: 1, height: 1)
+            // 无快照却仍占 tip 槽 → 空黑假刘海；立刻撤掉。
+            Color.clear
+                .frame(width: 1, height: 1)
+                .onAppear {
+                    dismissOrphanMeetingNotice()
+                }
+                .onChange(of: lead.snapshot?.meetingID) { _, newID in
+                    if newID == nil {
+                        dismissOrphanMeetingNotice()
+                    }
+                }
+        }
+    }
+
+    private func dismissOrphanMeetingNotice() {
+        let center = IslandNoticeCenter.shared
+        let ids = [center.slots.primary?.id, center.slots.secondary?.id].compactMap { $0 }
+        for id in ids where id.hasPrefix("meeting.lead.") {
+            AppLog.warn("Meeting", "会前提示无快照仍占槽，已撤空黑壳", ["id": id])
+            center.dismiss(id: id)
         }
     }
 }
@@ -683,25 +702,19 @@ struct PeripheralBatteryNoticeCard: View {
     }
 
     private var fullWingBody: some View {
-        // 左右翼必须各占满 wingWidth：右翼若只 fixedSize，子宽 < totalWidth，
-        // 外层 .frame 会居中整条 → 左右外缘空一大截（用户「边距这么大」）。
-        // 外缘只靠壳层 `notchWingTip` horizontal；卡根禁止再叠 padding。
-        // 胶囊单 tip：中空=0，并成一颗居中。
-        HStack(spacing: 0) {
+        // 左右翼各占满 wingWidth；外缘只靠壳层 chrome；刘海侧 1pt 由 IslandNotchWingTipRow 垫。
+        IslandNotchWingTipRow(
+            wingWidth: wingWidth,
+            centerClearWidth: centerClearWidth,
+            height: barHeight,
+            totalWidth: totalWidth,
+            leftAlignment: .leading,
+            rightAlignment: .trailing
+        ) {
             leftCluster
-                .frame(width: wingWidth, alignment: .leading)
-                .clipped()
-            if centerClearWidth > 0.5 {
-                Color.clear
-                    .frame(width: centerClearWidth)
-                    .accessibilityHidden(true)
-            }
+        } right: {
             rightCluster
-                .frame(width: wingWidth, alignment: .trailing)
-                .clipped()
         }
-        .frame(width: totalWidth, height: barHeight)
-        .clipped()
     }
 
     /// 半岛：左簇设备图标+电量%/「已连接」；右侧状态环与满岛同款（接入蓝弧 / 满电绿闪 / 低电红弧）。
@@ -897,12 +910,19 @@ struct PeripheralBatteryStatusGlyph: View {
     }
 }
 
-/// RAM 高压 tip：满岛紧凑双翼贴刘海——左 `● 96% RAM`，右 App 名+内存（无图标）；悬停右翼切免打扰+管理。
-/// 盖住会议/音乐/计时等常驻（不并排半岛）。程序 expand + 约 3s。禁止一键杀进程。根视图禁止外圈 padding。
+/// RAM 高压 tip：窄翼——左 `RAMPressureIcon`、右百分比；悬停左免打扰 / 右进程树。
+/// 盖住常驻；**不**再画 Top App。程序 expand + 约 3s。禁止一键杀进程。根视图禁止外圈 padding。
 struct RAMPressureNoticeCard: View {
     let notice: ResourceRAMPressureNotice
+    var compact: Bool = false
     var flushSide: IslandFlushWingStyle.Side? = nil
     var bareWingContent: Bool = false
+    var previewNotchWidth: CGFloat = 110
+
+    /// 真岛满岛翼宽；须与 `IslandChrome.preparedRAMPressureWingWidth` 同值。
+    static let liveWingWidth: CGFloat = IslandChrome.preparedRAMPressureWingWidth
+    /// 真岛左图标框边长；近岛高，须明显大于右百分比字号（PRODUCT §5.10）。
+    static let liveIconSide: CGFloat = 28
 
     #if DEBUG
     /// 测试台样式图鉴假数据。`flushSide` 时只出半岛自身半翼。
@@ -910,7 +930,6 @@ struct RAMPressureNoticeCard: View {
         compact: Bool = true,
         flushSide: IslandFlushWingStyle.Side? = nil
     ) -> some View {
-        _ = compact
         let card = RAMPressureNoticeCard(
             notice: ResourceRAMPressureNotice(
                 id: "preview.ram",
@@ -920,6 +939,7 @@ struct RAMPressureNoticeCard: View {
                 topAppBundleID: "com.apple.dt.Xcode",
                 topAppMemoryBytes: 4_200_000_000
             ),
+            compact: compact,
             flushSide: flushSide,
             bareWingContent: flushSide != nil
         )
@@ -938,44 +958,44 @@ struct RAMPressureNoticeCard: View {
 
     private let accentRed = IslandFlushWingStyle.accentDanger
     private let muteWell = Color.white.opacity(0.14)
-    private let compactWing = IslandChrome.dualFlushCompactWingWidth
+
+    @Environment(\.islandNotchWidth) private var envNotchWidth
+    @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+
+    private var notchWidth: CGFloat {
+        compact ? previewNotchWidth : max(envNotchWidth, 110)
+    }
+
+    private var barHeight: CGFloat {
+        if flushSide != nil { return IslandFlushWingStyle.height }
+        if compact { return 30 }
+        return max(envNotchHeight, 32)
+    }
+
+    private var wingWidth: CGFloat { Self.liveWingWidth }
+
+    private var totalWidth: CGFloat {
+        IslandChrome.wingTipContentWidth(
+            wingWidth: wingWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
+    }
+
+    /// 胶囊态：图标与百分比紧挨（PRODUCT：禁中空）。
+    private static let capsuleClusterSpacing: CGFloat = 8
+    private static let capsuleHorizontalPad: CGFloat = 8
 
     /// 仅本 tip 的 SwiftUI hover；勿跟 `isHoveringIsland`（常驻展开会粘住不复原）。
     private var showsActions: Bool { localHover }
 
-    private var topAppName: String {
-        let raw = notice.topAppName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !raw.isEmpty else { return L10n.ResourceMonitor.unknownApp }
-        return raw
-    }
-
-    private var topAppMemoryLabel: String {
-        L10n.ResourceMonitor.tipMemory(notice.topAppMemoryBytes)
-    }
-
-    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
-
     var body: some View {
         Group {
-            if flushSide != nil {
-                // 与 B/专注并排：本翼半块（右侧）。
-                halfWingBody
-            } else if usesCapsulePresentation {
-                // 外接单 tip：左右内容并成一颗居中胶囊。
-                HStack(spacing: 0) {
-                    leftWingIdle
-                        .frame(width: compactWing, height: IslandFlushWingStyle.height)
-                    rightWingBody
-                        .frame(width: compactWing, height: IslandFlushWingStyle.height)
-                }
-                .frame(width: compactWing * 2, height: IslandFlushWingStyle.height)
+            if let flushSide {
+                flushCapsule(side: flushSide)
             } else {
-                // 单独：紧凑左右双翼贴刘海。
-                IslandDualNotchWingRow(wingWidth: compactWing) {
-                    leftWingIdle
-                } right: {
-                    rightWingBody
-                }
+                fullWingBody
             }
         }
         .contentShape(Rectangle())
@@ -992,102 +1012,108 @@ struct RAMPressureNoticeCard: View {
         )
     }
 
-    private var leftWingIdle: some View {
-        idleRAMRow
-            .islandBareFlushWingContent()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .opacity(showsActions ? 0.35 : 1)
-    }
-
-    /// 右翼：idle App 名 + 内存 ↔ 悬停免打扰 + 管理。
-    private var rightWingBody: some View {
-        ZStack {
-            topAppRow
-                .opacity(showsActions ? 0 : 1)
-                .scaleEffect(showsActions ? 0.95 : 1)
-                .allowsHitTesting(!showsActions)
-            hoverActionsRow
-                .opacity(showsActions ? 1 : 0)
-                .scaleEffect(showsActions ? 1 : 0.95)
-                .allowsHitTesting(showsActions)
-        }
-        .islandBareFlushWingContent()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    /// 半块内容：idle 用量 ↔ 悬停双按钮。
-    private var halfWingBody: some View {
-        ZStack {
-            idleRAMRow
-                .opacity(showsActions ? 0 : 1)
-                .scaleEffect(showsActions ? 0.95 : 1)
-                .allowsHitTesting(!showsActions)
-            hoverActionsRow
-                .opacity(showsActions ? 1 : 0)
-                .scaleEffect(showsActions ? 1 : 0.95)
-                .allowsHitTesting(showsActions)
-        }
-        .islandBareFlushWingContent()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var idleRAMRow: some View {
-        HStack(spacing: 0) {
-            // 红点紧贴百分比；「RAM」仍靠右。
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(accentRed)
-                    .frame(width: 7, height: 7)
-                Text(L10n.ResourceMonitor.tipPercent(notice.ramPercent))
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .monospacedDigit()
-                    .lineLimit(1)
+    private var fullWingBody: some View {
+        Group {
+            if usesCapsulePresentation {
+                // 胶囊：闲时图标+百分比；悬停左免打扰 / 右进程树。
+                HStack(alignment: .center, spacing: Self.capsuleClusterSpacing) {
+                    leftCluster
+                    rightCluster
+                }
+                .padding(.horizontal, Self.capsuleHorizontalPad)
+                .frame(height: barHeight)
+            } else {
+                // 有刘海：左右各自在翼框内居中；刘海侧各留 1pt；悬停左免打扰、右进程树。
+                IslandNotchWingTipRow(
+                    wingWidth: wingWidth,
+                    centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                        notchWidth: notchWidth,
+                        isCapsulePresentation: false
+                    ),
+                    height: barHeight,
+                    totalWidth: totalWidth,
+                    leftAlignment: .center,
+                    rightAlignment: .center
+                ) {
+                    leftCluster
+                } right: {
+                    rightCluster
+                }
             }
-            Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
-            Text(L10n.ResourceMonitor.ramTipLabel)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.45))
-                .lineLimit(1)
         }
     }
 
-    /// 右翼 idle：名称靠左、用量靠右；无 App 图标。
-    private var topAppRow: some View {
-        HStack(spacing: 0) {
-            Text(topAppName)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
-            Text(topAppMemoryLabel)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(Color.white.opacity(0.55))
+    /// 半岛半块：图标贴左，红百分比紧跟；悬停仍双方钮并排（半翼宽不够分左右）。
+    private func flushCapsule(side: IslandFlushWingStyle.Side) -> some View {
+        let row = HStack(spacing: Self.capsuleClusterSpacing) {
+            leftCluster
+            rightCluster
+            Spacer(minLength: 0)
+        }
+        if bareWingContent {
+            return AnyView(row.islandBareFlushWingContent())
+        }
+        return AnyView(IslandFlushWingCapsule(side: side) { row })
+    }
+
+    /// 近岛高（资产含黑边，框用 26/28）。
+    private var memoryIconSide: CGFloat { compact ? 26 : Self.liveIconSide }
+
+    private var memoryIcon: some View {
+        Image("RAMPressureIcon")
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fit)
+            .frame(width: memoryIconSide, height: memoryIconSide)
+            .accessibilityHidden(true)
+    }
+
+    /// 左翼 idle：芯片告警图标 ↔ 悬停免打扰。
+    private var leftCluster: some View {
+        ZStack {
+            memoryIcon
+                .opacity(showsActions ? 0 : 1)
+                .scaleEffect(showsActions ? 0.95 : 1)
+                .allowsHitTesting(!showsActions)
+            muteButton
+                .opacity(showsActions ? 1 : 0)
+                .scaleEffect(showsActions ? 1 : 0.95)
+                .allowsHitTesting(showsActions)
+        }
+    }
+
+    /// 右翼 idle：红色百分比 ↔ 悬停打开进程树。
+    private var rightCluster: some View {
+        ZStack {
+            Text(L10n.ResourceMonitor.tipPercent(notice.ramPercent))
+                .font(.system(size: compact ? 12.5 : 13, weight: .bold, design: .rounded))
+                .foregroundStyle(accentRed)
                 .monospacedDigit()
                 .lineLimit(1)
+                .opacity(showsActions ? 0 : 1)
+                .scaleEffect(showsActions ? 0.95 : 1)
+                .allowsHitTesting(!showsActions)
+            manageButton
+                .opacity(showsActions ? 1 : 0)
+                .scaleEffect(showsActions ? 1 : 0.95)
+                .allowsHitTesting(showsActions)
         }
     }
 
-    private var hoverActionsRow: some View {
-        HStack(spacing: 8) {
-            muteButton
-            manageButton
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
-    }
+    private static let actionButtonSide: CGFloat = 28
 
     /// 浮层岛上 SwiftUI Button 易点不中；与会议半块一样用 onTapGesture。
     private var muteButton: some View {
-        Image(systemName: "bell.slash")
+        Image(systemName: "bell.slash.fill")
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 28, height: 28)
+            .frame(width: Self.actionButtonSide, height: Self.actionButtonSide)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(muteWell)
             )
             .contentShape(Rectangle())
+            .fixedSize(horizontal: true, vertical: true)
             .onTapGesture {
                 AppLog.info("IslandNotice", "RAM 通知：免打扰 30 分钟", ["id": notice.id])
                 ResourceMonitorSession.shared.muteAlerts30m()
@@ -1098,30 +1124,30 @@ struct RAMPressureNoticeCard: View {
             .accessibilityLabel(L10n.ResourceMonitor.muteTip)
     }
 
+    /// 打开进程树：与免打扰同尺寸方钮（禁文字胶囊拉扁）。
     private var manageButton: some View {
-        HStack(spacing: 4) {
-            Text(L10n.ResourceMonitor.manageTip)
-                .font(.system(size: 12, weight: .bold))
-            Image(systemName: "list.bullet")
-                .font(.system(size: 10, weight: .bold))
-        }
-        .foregroundStyle(.black)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(Capsule(style: .continuous).fill(Color.white))
-        .contentShape(Capsule(style: .continuous))
-        .onTapGesture {
-            AppLog.info("IslandNotice", "RAM 通知：打开进程树设置页", ["id": notice.id])
-            IslandNoticeCenter.shared.dismiss(id: notice.id)
-            IslandController.shared?.collapse(reason: "ramManage")
-            SettingsNavigator.shared.open(.resourceMonitor)
-        }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(L10n.ResourceMonitor.manageTip)
+        Image(systemName: "chart.bar.fill")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.black)
+            .frame(width: Self.actionButtonSide, height: Self.actionButtonSide)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.white)
+            )
+            .contentShape(Rectangle())
+            .fixedSize(horizontal: true, vertical: true)
+            .onTapGesture {
+                AppLog.info("IslandNotice", "RAM 通知：打开进程树设置页", ["id": notice.id])
+                IslandNoticeCenter.shared.dismiss(id: notice.id)
+                IslandController.shared?.collapse(reason: "ramManage")
+                SettingsNavigator.shared.open(.resourceMonitor)
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(L10n.ResourceMonitor.manageTip)
     }
 }
 
-/// 进程监视结束 tip（C）：稿「Sequoia 双翼」——左 `>_`+短名+状态点，右 exit 徽标+耗时。
+/// 进程监视结束 tip（D）：稿「Sequoia 双翼」——左 `>_`+短名（无状态点），右仅 exit 徽标（无耗时）。
 /// 满岛左右 flush（盖住常驻，不并排半岛）。根视图禁止外圈 padding。
 struct ProcessEndedNoticeCard: View {
     let notice: ProjectWatchEndedNotice?
@@ -1223,45 +1249,43 @@ struct ProcessEndedNoticeCard: View {
         .accessibilityHint(canOpenLog ? L10n.Projects.viewLog : "")
     }
 
-    /// 左翼：`>_` 与进程名紧贴靠左，状态点靠右。
+    /// 左翼：`>_` 与进程名紧贴靠左；名展不开则滚动（PRODUCT §2.3）。
     private var leadingWingBody: some View {
-        HStack(spacing: 0) {
+        let promptWidth: CGFloat = 18
+        let titleBudget = max(
+            0,
+            IslandChrome.dualFlushCompactWingWidth
+                - IslandFlushWingStyle.bareContentLeading
+                - IslandFlushWingStyle.bareContentTrailing
+                - promptWidth
+                - 4
+        )
+        return HStack(spacing: 0) {
             HStack(spacing: 4) {
                 Text(">_")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundStyle(accent)
-                Text(shortLabel)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-            Spacer(minLength: 4)
-            Circle()
-                .fill(accent)
-                .frame(width: 6, height: 6)
-        }
-        .islandBareFlushWingContent()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    /// 右翼：exit 徽标与耗时紧挨，不再拉开。
-    private var trailingWingBody: some View {
-        HStack(spacing: 0) {
-            HStack(spacing: 5) {
-                exitBadge
-                if let duration = tipDurationText {
-                    Text(duration)
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(durationColor)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
+                    .fixedSize(horizontal: true, vertical: false)
+                IslandCompactTitleMarquee(
+                    text: shortLabel,
+                    visibleWidth: titleBudget,
+                    fontSize: 11,
+                    fontWeight: .bold,
+                    fontDesign: .monospaced,
+                    foreground: .white,
+                    logTag: "IslandNotice"
+                )
             }
             Spacer(minLength: 0)
         }
         .islandBareFlushWingContent()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// 右翼：仅 exit 徽标，翼内居中（PRODUCT：不画耗时；禁贴左/贴右）。
+    private var trailingWingBody: some View {
+        exitBadge
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
     private var exitBadge: some View {
@@ -1290,11 +1314,6 @@ struct ProcessEndedNoticeCard: View {
         return base
     }
 
-    private var tipDurationText: String? {
-        guard let notice, notice.durationSeconds > 0 else { return nil }
-        return L10n.Projects.tipDuration(notice.durationSeconds)
-    }
-
     private var accent: Color {
         switch outcome {
         case .succeeded: return IslandFlushWingStyle.accentSuccess
@@ -1310,13 +1329,6 @@ struct ProcessEndedNoticeCard: View {
         case .failed: return Color(red: 0.22, green: 0.04, blue: 0.05)
         case .signaled: return Color(red: 0.20, green: 0.12, blue: 0.02)
         case .unknown: return Color.white.opacity(0.10)
-        }
-    }
-
-    private var durationColor: Color {
-        switch outcome {
-        case .failed: return Color(red: 1.0, green: 0.75, blue: 0.72)
-        default: return Color.white.opacity(0.60)
         }
     }
 }

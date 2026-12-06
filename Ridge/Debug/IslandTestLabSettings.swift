@@ -12,7 +12,7 @@ final class IslandTestLabSettings: ObservableObject {
         static let tipSeconds = "debug.islandTestLab.tipSeconds"
     }
 
-    /// 是否覆盖瞬时 tip 默认约 3s。
+    /// 是否覆盖瞬时 D tip 默认约 3s（不影响下载常驻 / 会议 / 已复制）。
     @Published var tipOverrideEnabled: Bool {
         didSet {
             UserDefaults.standard.set(tipOverrideEnabled, forKey: Key.tipOverrideEnabled)

@@ -38,19 +38,7 @@ struct WorldClockIslandView: View {
             blue: snap.dayPhase.tint.2
         )
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                Text(snap.city.displayTitle)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.95))
-                    .lineLimit(1)
-                Spacer(minLength: 2)
-                Text(snap.city.flag)
-                    .font(.system(size: 11))
-            }
-            Text(snap.city.displayCityName)
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.55))
-                .lineLimit(1)
+            WorldClockCityTitleBlock(snap: snap)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(snap.timeText)
                     .font(.system(size: 16, weight: .bold, design: .monospaced))
@@ -151,19 +139,7 @@ struct WorldClockIslandStaticView: View {
             blue: snap.dayPhase.tint.2
         )
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                Text(snap.city.displayTitle)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.95))
-                    .lineLimit(1)
-                Spacer(minLength: 2)
-                Text(snap.city.flag)
-                    .font(.system(size: 11))
-            }
-            Text(snap.city.displayCityName)
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.55))
-                .lineLimit(1)
+            WorldClockCityTitleBlock(snap: snap)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(snap.timeText)
                     .font(.system(size: 16, weight: .bold, design: .monospaced))
@@ -192,5 +168,42 @@ struct WorldClockIslandStaticView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.white.opacity(0.06))
         )
+    }
+}
+
+/// 城市标题 / 地名：展不开横向滚动（PRODUCT §2.3）。
+private struct WorldClockCityTitleBlock: View {
+    let snap: WorldClockCitySnapshot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                GeometryReader { geo in
+                    IslandCompactTitleMarquee(
+                        text: snap.city.displayTitle,
+                        visibleWidth: max(0, geo.size.width),
+                        fontSize: 11,
+                        fontWeight: .semibold,
+                        foreground: .white.opacity(0.95),
+                        logTag: "WorldClock"
+                    )
+                }
+                .frame(maxWidth: .infinity, minHeight: 14, maxHeight: 14)
+                Text(snap.city.flag)
+                    .font(.system(size: 11))
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            GeometryReader { geo in
+                IslandCompactTitleMarquee(
+                    text: snap.city.displayCityName,
+                    visibleWidth: geo.size.width,
+                    fontSize: 11,
+                    fontWeight: .regular,
+                    foreground: .white.opacity(0.55),
+                    logTag: "WorldClock"
+                )
+            }
+            .frame(height: 14)
+        }
     }
 }

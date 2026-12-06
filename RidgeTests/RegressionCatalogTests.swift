@@ -685,12 +685,13 @@ final class RegressionCatalogTests: XCTestCase {
     /// 半块 flush 档位映射；满岛会议入会钮色/文案保持原契约（勿被 flush 稿改掉）。
     func test_islandFlushWing_severityColorsAndMeetingJoinLabel() {
         XCTAssertEqual(L10n.Meeting.joinEnter, "入会")
-        // 半块会议固定日程 calendar；勿用 video.fill。
-        XCTAssertEqual(MeetingLeadUrgency.relaxed.flushSymbolName, "calendar")
-        XCTAssertEqual(MeetingLeadUrgency.warning.flushSymbolName, "calendar")
-        XCTAssertEqual(MeetingLeadUrgency.critical.flushSymbolName, "calendar")
-        XCTAssertEqual(MeetingLeadUrgency.relaxed.symbolName, "calendar")
+        // 会议左标三档统一 video.fill（满岛 / 半岛）；禁再切 calendar / 电波。
+        XCTAssertEqual(MeetingLeadUrgency.relaxed.flushSymbolName, "video.fill")
+        XCTAssertEqual(MeetingLeadUrgency.warning.flushSymbolName, "video.fill")
+        XCTAssertEqual(MeetingLeadUrgency.critical.flushSymbolName, "video.fill")
+        XCTAssertEqual(MeetingLeadUrgency.relaxed.symbolName, "video.fill")
         XCTAssertEqual(MeetingLeadUrgency.warning.symbolName, "video.fill")
+        XCTAssertEqual(MeetingLeadUrgency.critical.symbolName, "video.fill")
         XCTAssertEqual(MeetingLeadUrgency.relaxed.flushSeverity, .info)
         XCTAssertEqual(MeetingLeadUrgency.warning.flushSeverity, .warning)
         XCTAssertEqual(MeetingLeadUrgency.critical.flushSeverity, .danger)
@@ -709,7 +710,7 @@ final class RegressionCatalogTests: XCTestCase {
         // 满岛入会钮：充裕白底黑字，勿变成 flush morph 蓝底白字。
         XCTAssertEqual(MeetingLeadUrgency.relaxed.joinForeground, .black)
         XCTAssertEqual(MeetingLeadUrgency.relaxed.joinBackground, .white)
-        XCTAssertEqual(IslandFlushWingStyle.width, 112)
+        XCTAssertEqual(IslandFlushWingStyle.width, 100)
         XCTAssertEqual(IslandFlushWingStyle.height, 34)
         XCTAssertEqual(IslandFlushWingStyle.outerBottomRadius, 14)
         XCTAssertEqual(
@@ -1064,7 +1065,7 @@ final class RegressionCatalogTests: XCTestCase {
     func test_uiStyleLock_mediaCompactStandby() {
         XCTAssertEqual(MediaCompactStandbyMetrics.artworkSide, 22)
         XCTAssertEqual(MediaCompactStandbyMetrics.leftClusterSpacing, 8)
-        XCTAssertEqual(MediaCompactStandbyMetrics.equalizerTrailingInset, 10)
+        XCTAssertEqual(MediaCompactStandbyMetrics.equalizerTrailingInset, 2)
         XCTAssertEqual(MediaCompactStandbyMetrics.equalizerElapsedSpacing, 12)
         XCTAssertEqual(MediaCompactStandbyMetrics.titleFontSize, 12)
         XCTAssertEqual(MediaCompactStandbyMetrics.elapsedFontSize, 13)
@@ -1200,7 +1201,7 @@ final class RegressionCatalogTests: XCTestCase {
     }
 
     func test_uiStyleLock_flushWingGeometry() {
-        XCTAssertEqual(IslandFlushWingStyle.width, 112)
+        XCTAssertEqual(IslandFlushWingStyle.width, 100)
         XCTAssertEqual(IslandFlushWingStyle.height, 34)
         XCTAssertEqual(IslandFlushWingStyle.horizontalPadding, 10)
         XCTAssertEqual(IslandFlushWingStyle.bareContentLeading, 10)
@@ -1234,8 +1235,27 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(IslandChrome.compactTipBottom, 4)
         XCTAssertEqual(IslandChrome.shortTipBottom, 6)
         XCTAssertEqual(IslandChrome.preparedWingWidth, 98)
-        XCTAssertEqual(IslandChrome.dualFlushLeftWingWidth, 120)
+        XCTAssertEqual(IslandChrome.dualFlushLeftWingWidth, 100)
         XCTAssertEqual(IslandChrome.dualFlushCompactWingWidth, 96)
+        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 1)
+        // 中空 = 刘海宽；1pt 缝在翼内定宽+clipped，勿再抬中空（会议 fixedSize 不得吃缝）。
+        XCTAssertEqual(
+            IslandChrome.wingTipCenterClearWidth(notchWidth: 172, isCapsulePresentation: false),
+            172,
+            accuracy: 0.5
+        )
+        XCTAssertEqual(
+            IslandChrome.wingTipCenterClearWidth(notchWidth: 172, isCapsulePresentation: true),
+            0,
+            accuracy: 0.5
+        )
+        let meetingWing = IslandChrome.preparedMeetingWingWidth
+        XCTAssertEqual(
+            max(0, meetingWing - IslandChrome.wingTipNotchSideGap),
+            meetingWing - 1,
+            accuracy: 0.01,
+            "IslandNotchWingTipRow 内容定宽 = 翼宽 − 1"
+        )
     }
 
     func test_uiStyleLock_standbyControlChrome() {
@@ -1432,14 +1452,17 @@ final class RegressionCatalogTests: XCTestCase {
     /// 满岛翼 tip 内容翼宽必须 == 壳层预备翼宽。
     /// 网络 tip 曾硬编码 104、壳层按 98 预备 → 裁切/空边（2026-11-23）。
     func test_islandChromeDoublePadding_wingTipCardsMatchPreparedWingWidth() {
-        let meetingWing = IslandChrome.preparedWingWidth
+        let defaultWing = IslandChrome.preparedWingWidth
+        let meetingWing = IslandChrome.preparedMeetingWingWidth
         let networkWing = IslandChrome.preparedNetworkLinkWingWidth
-        XCTAssertEqual(meetingWing, 98)
+        XCTAssertEqual(defaultWing, 98)
+        XCTAssertEqual(meetingWing, 56)
         XCTAssertEqual(networkWing, 84)
-        XCTAssertLessThan(networkWing, meetingWing)
+        XCTAssertLessThan(meetingWing, defaultWing)
+        XCTAssertLessThan(networkWing, defaultWing)
         XCTAssertEqual(NetworkLinkNoticeCard.liveWingWidth, networkWing)
-        XCTAssertEqual(MacBatteryNoticeCard.liveWingWidth, meetingWing)
-        XCTAssertEqual(SystemFocusNoticeCard.liveWingWidth, meetingWing)
+        XCTAssertEqual(MacBatteryNoticeCard.liveWingWidth, defaultWing)
+        XCTAssertEqual(SystemFocusNoticeCard.liveWingWidth, defaultWing)
         XCTAssertEqual(MeetingIslandCardView.liveWingWidth, meetingWing)
         XCTAssertEqual(
             PeripheralBatteryNoticeCard.liveWingWidth,
@@ -1448,7 +1471,13 @@ final class RegressionCatalogTests: XCTestCase {
 
         let notchW: CGFloat = 179
         let notchH: CGFloat = 32
-        let contentW = networkWing * 2 + notchW
+        let centerClear = IslandChrome.wingTipCenterClearWidth(
+            notchWidth: notchW,
+            isCapsulePresentation: false
+        )
+        XCTAssertEqual(centerClear, max(notchW, 110), accuracy: 0.5)
+        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 1)
+        let contentW = networkWing * 2 + centerClear
         let prepared = IslandChrome.preparedWingTipPanelSize(
             notchWidth: notchW,
             notchHeight: notchH,
@@ -1458,7 +1487,7 @@ final class RegressionCatalogTests: XCTestCase {
             prepared.width,
             contentW + IslandChrome.horizontalInsetTotal,
             accuracy: 0.5,
-            "预备面板宽 = 内容(翼×2+刘海) + chrome；卡内翼宽不得另写魔数"
+            "预备面板宽 = 内容(翼×2+刘海) + chrome；刘海侧 1pt 在翼内 padding，不抬中空"
         )
 
         let net = IslandNoticePayload.networkWifiConnected(
@@ -1480,7 +1509,11 @@ final class RegressionCatalogTests: XCTestCase {
 
         let wingW = IslandChrome.preparedPeripheralWingWidth
         // 左右各占满一翼：子宽必须等于 totalWidth，禁止右翼 fixedSize 欠宽导致居中空边。
-        let contentW = wingW + max(notchW, 110) + wingW
+        let centerClear = IslandChrome.wingTipCenterClearWidth(
+            notchWidth: notchW,
+            isCapsulePresentation: false
+        )
+        let contentW = wingW + centerClear + wingW
         XCTAssertEqual(contentW, wingW * 2 + max(notchW, 110), accuracy: 0.5)
         let prepared = IslandChrome.preparedWingTipPanelSize(
             notchWidth: notchW,
@@ -1684,6 +1717,35 @@ final class RegressionCatalogTests: XCTestCase {
             url: calendarPage
         )
         XCTAssertEqual(preferKnown?.platform, .zoom)
+    }
+
+    /// capsule-idle：日历空 tick 不得清掉 lab.meeting 样张（否则 tip 槽空壳→假刘海）；显式 testLab/入会才可清。
+    @MainActor
+    func test_capsuleIdleEmptyBlack_meetingLabSamplePreservesAgainstCalendarClear() {
+        let session = MeetingLeadSession.shared
+        session.resetForTests()
+        defer { session.resetForTests() }
+
+        XCTAssertFalse(session.isLabSampleActive)
+        XCTAssertFalse(session.shouldPreserveAgainstCalendarClear(reason: "tick"))
+
+        #if DEBUG
+        session.debugPresentSample(urgency: .warning)
+        XCTAssertTrue(session.isLabSampleActive)
+        XCTAssertTrue(
+            session.snapshot?.meetingID.hasPrefix(MeetingLeadSession.labMeetingIDPrefix) == true
+        )
+        XCTAssertTrue(session.shouldPreserveAgainstCalendarClear(reason: "tick"))
+        XCTAssertTrue(session.shouldPreserveAgainstCalendarClear(reason: "meetingChanged"))
+        XCTAssertTrue(session.shouldPreserveAgainstCalendarClear(reason: "init"))
+        // 测试台自身替换 / 入会 / 保留窗结束：允许清。
+        XCTAssertFalse(session.shouldPreserveAgainstCalendarClear(reason: "testLabClearAll"))
+        XCTAssertFalse(session.shouldPreserveAgainstCalendarClear(reason: "joined"))
+        XCTAssertFalse(session.shouldPreserveAgainstCalendarClear(reason: "leadTickEnded"))
+        #else
+        // Release 无 debugPresentSample；前缀契约仍钉死。
+        XCTAssertEqual(MeetingLeadSession.labMeetingIDPrefix, "lab.meeting.")
+        #endif
     }
 
     /// meeting-join-wrong-calendar-url：会话入会须打开 detector 解析出的链，而非日程页。
@@ -2073,7 +2135,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertTrue(IslandNoticePreemption.shouldAccept(incoming: move, replacing: copy))
     }
 
-    /// RAM 高压是 C：单独左右双翼贴刘海（左用量、右 Top App）；与 B 并排居右半块；常驻 tip。
+    /// RAM 高压：窄翼 tip（左图标 / 右%）；盖住常驻；悬停双方钮。
     func test_islandNoticeDualSlots_ramPressureUsesDualFlushSolo() {
         let ram = IslandNoticePayload.ramPressure(
             .init(
@@ -2087,24 +2149,37 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertEqual(ram.displayLane, .secondary)
         XCTAssertEqual(ram.autoDismissNanoseconds, 3_000_000_000)
-        XCTAssertTrue(ram.usesDualFlushSoloChrome)
+        XCTAssertFalse(ram.usesDualFlushSoloChrome)
         XCTAssertFalse(ram.usesDualFlushTrailingOnlyChrome)
-        XCTAssertFalse(ram.usesNotchWingChrome)
+        XCTAssertTrue(ram.usesNotchWingChrome)
         XCTAssertTrue(ram.keepsExpandedWithoutHover)
         XCTAssertTrue(ram.expandsDuringSettingsSession)
         XCTAssertEqual(L10n.ResourceMonitor.tipPercent(96), "96%")
-        XCTAssertEqual(L10n.ResourceMonitor.manageTip, "管理")
-        XCTAssertEqual(L10n.ResourceMonitor.ramTipLabel, "RAM")
+        XCTAssertEqual(L10n.ResourceMonitor.manageTip, "打开进程树")
+        XCTAssertEqual(RAMPressureNoticeCard.liveWingWidth, IslandChrome.preparedRAMPressureWingWidth)
+        // 左图标框须与右百分比视觉同高（禁再缩 14/15）。
+        XCTAssertEqual(RAMPressureNoticeCard.liveIconSide, 28)
+        XCTAssertEqual(IslandChrome.preparedRAMPressureWingWidth, 40)
+        XCTAssertGreaterThanOrEqual(
+            IslandChrome.preparedRAMPressureWingWidth,
+            RAMPressureNoticeCard.liveIconSide + IslandChrome.wingTipNotchSideGap
+        )
+        XCTAssertEqual(AIUsageIslandCardView.liveWingWidth, IslandChrome.preparedAIUsageWingWidth)
+        XCTAssertEqual(MoveReminderNoticeCard.liveWingWidth, IslandChrome.preparedMoveReminderWingWidth)
+        // 久坐：翼内居中 + 刘海侧 1pt 底缝；外缘只认壳层 contentHorizontal。
+        XCTAssertEqual(IslandChrome.contentHorizontal, 7)
+        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 1)
+        XCTAssertEqual(IslandChrome.preparedMoveReminderWingWidth, 28)
 
         let solo = IslandNoticeSlotPolicy.applying(incoming: ram, to: IslandNoticeSlots())
         XCTAssertEqual(solo?.secondary?.id, ram.id)
         XCTAssertNil(solo?.primary)
         XCTAssertEqual(solo?.resolvedLayout, .fullNotice(ram))
-        XCTAssertTrue(solo?.usesDualFlushChrome == true)
+        XCTAssertFalse(solo?.usesDualFlushChrome == true)
         XCTAssertFalse(solo?.usesDualFlushTrailingOnly == true)
-        XCTAssertTrue(solo?.usesDualFlushCompactWings == true)
-        XCTAssertEqual(solo?.dualFlushWingWidth, IslandChrome.dualFlushCompactWingWidth)
-        XCTAssertFalse(solo?.anyUsesNotchWingChrome == true)
+        XCTAssertFalse(solo?.usesDualFlushCompactWings == true)
+        XCTAssertTrue(solo?.anyUsesNotchWingChrome == true)
+        XCTAssertEqual(solo?.wingTipPreparedWingWidth, IslandChrome.preparedRAMPressureWingWidth)
         XCTAssertTrue(solo?.anyKeepsExpandedWithoutHover == true)
 
         let meeting = IslandNoticePayload.meetingLead(meetingID: "m-with-ram")
@@ -2115,8 +2190,9 @@ final class RegressionCatalogTests: XCTestCase {
             "D 满岛盖会议，不并排半岛"
         )
         XCTAssertEqual(withB?.primary?.id, meeting.id)
-        XCTAssertTrue(withB?.usesDualFlushChrome == true)
-        XCTAssertTrue(withB?.usesDualFlushCompactWings == true)
+        XCTAssertFalse(withB?.usesDualFlushChrome == true)
+        XCTAssertFalse(withB?.usesDualFlushCompactWings == true)
+        XCTAssertTrue(withB?.anyUsesNotchWingChrome == true)
         XCTAssertFalse(withB?.usesDualFlushTrailingOnly == true)
     }
 
@@ -2315,32 +2391,32 @@ final class RegressionCatalogTests: XCTestCase {
         let meetingBack = IslandNoticeSlotPolicy.dismissing(id: copy.id, from: meetingCopy!)
         XCTAssertEqual(meetingBack.resolvedLayout, .fullNotice(meeting))
 
-        // B 音乐 + 专注 → 左音乐右专注
+        // B 音乐 + 专注 → 左计时右音乐
         var mediaFocus = IslandNoticeSlots(focusResident: true, mediaResident: true)
         XCTAssertEqual(
             mediaFocus.resolvedLayout,
-            IslandNoticeLayout.dual(left: .media, right: .focus)
+            IslandNoticeLayout.dual(left: .focus, right: .media)
         )
         XCTAssertTrue(mediaFocus.usesDualFlushChrome)
 
-        // 半岛上有专注时来已复制 → 右翼圆岛；撤后半岛恢复
+        // 两翼已满时来已复制 → 不挤；撤后半岛不变
         let mediaFocusCopy = IslandNoticeSlotPolicy.applying(incoming: copy, to: mediaFocus)
         XCTAssertEqual(
             mediaFocusCopy?.resolvedLayout,
-            IslandNoticeLayout.dual(left: .media, right: .notice(copy))
+            IslandNoticeLayout.dual(left: .focus, right: .media)
         )
         XCTAssertTrue(mediaFocusCopy?.focusResident == true)
         let mediaFocusBack = IslandNoticeSlotPolicy.dismissing(id: copy.id, from: mediaFocusCopy!)
         XCTAssertEqual(
             mediaFocusBack.resolvedLayout,
-            IslandNoticeLayout.dual(left: .media, right: .focus)
+            IslandNoticeLayout.dual(left: .focus, right: .media)
         )
 
-        // 会议 + 专注，来已复制 → 同理右翼盖住再恢复
+        // 会议 + 专注，来已复制 → 两翼已满不挤
         let meetingFocusCopy = IslandNoticeSlotPolicy.applying(incoming: copy, to: meetingFocus!)
         XCTAssertEqual(
             meetingFocusCopy?.resolvedLayout,
-            IslandNoticeLayout.dual(left: .notice(meeting), right: .notice(copy))
+            IslandNoticeLayout.dual(left: .notice(meeting), right: .focus)
         )
         let meetingFocusBack = IslandNoticeSlotPolicy.dismissing(id: copy.id, from: meetingFocusCopy!)
         XCTAssertEqual(
@@ -2348,11 +2424,14 @@ final class RegressionCatalogTests: XCTestCase {
             IslandNoticeLayout.dual(left: .notice(meeting), right: .focus)
         )
 
-        // 会议 + 播放 → 会议满岛（盖音乐）
+        // 会议 + 播放 → 左会议右音乐
         var meetingMedia = IslandNoticeSlots(mediaResident: true)
         meetingMedia = IslandNoticeSlotPolicy.applying(incoming: meeting, to: meetingMedia)!
         XCTAssertTrue(meetingMedia.mediaResident)
-        XCTAssertEqual(meetingMedia.resolvedLayout, .fullNotice(meeting))
+        XCTAssertEqual(
+            meetingMedia.resolvedLayout,
+            .dual(left: .notice(meeting), right: .media)
+        )
 
         // B 音乐 + 已复制 → 左音乐右圆岛；撤后音乐满岛
         var mediaSlots = IslandNoticeSlots(mediaResident: true)
@@ -2467,32 +2546,38 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertTrue(meetingCopy?.usesDualFlushChrome == true)
         XCTAssertTrue(meetingCopy?.usesDualFlushWithRightOrb == true)
 
-        // 两 B（会议+音乐）：只展示加入会议满岛 tip
+        // 两 B（会议+音乐）：左会议右音乐半岛
         var meetingOverMedia = IslandNoticeSlots(mediaResident: true)
         meetingOverMedia = IslandNoticeSlotPolicy.applying(incoming: meeting, to: meetingOverMedia)!
         meetingOverMedia.mediaResident = true
-        XCTAssertEqual(meetingOverMedia.resolvedLayout, .fullNotice(meeting))
-        XCTAssertTrue(meetingOverMedia.anyUsesNotchWingChrome)
-        XCTAssertFalse(meetingOverMedia.usesDualFlushChrome)
+        XCTAssertEqual(
+            meetingOverMedia.resolvedLayout,
+            .dual(left: .notice(meeting), right: .media)
+        )
+        XCTAssertFalse(meetingOverMedia.anyUsesNotchWingChrome)
+        XCTAssertTrue(meetingOverMedia.usesDualFlushChrome)
 
-        // 两 B + 已复制：左会议右圆岛；音乐仍挂旗标，勿出现左音乐半岛
+        // 两 B + 已复制：两翼已满仍会议+音乐；复制挂 secondary 不挤
         let meetingMediaCopy = IslandNoticeSlotPolicy.applying(
             incoming: copy,
             to: meetingOverMedia
         )
         XCTAssertEqual(
             meetingMediaCopy?.resolvedLayout,
-            .dual(left: .notice(meeting), right: .notice(copy))
+            .dual(left: .notice(meeting), right: .media)
         )
-        XCTAssertTrue(meetingMediaCopy?.usesDualFlushWithRightOrb == true)
+        XCTAssertEqual(meetingMediaCopy?.secondary?.id, copy.id)
         XCTAssertTrue(meetingMediaCopy?.usesDualFlushChrome == true)
         XCTAssertFalse(meetingMediaCopy?.anyUsesNotchWingChrome == true)
-        // D 没后仍回两 B → 只会议
+        // 复制撤后仍会议+音乐
         let meetingMediaBack = IslandNoticeSlotPolicy.dismissing(
             id: copy.id,
             from: meetingMediaCopy!
         )
-        XCTAssertEqual(meetingMediaBack.resolvedLayout, .fullNotice(meeting))
+        XCTAssertEqual(
+            meetingMediaBack.resolvedLayout,
+            .dual(left: .notice(meeting), right: .media)
+        )
         XCTAssertTrue(meetingMediaBack.mediaResident)
     }
 
@@ -3255,22 +3340,22 @@ final class RegressionCatalogTests: XCTestCase {
         // 仅下载 → 全岛
         var only = IslandNoticeSlots(downloadResident: true)
         XCTAssertEqual(only.resolvedLayout, .fullDownload)
-        // 播放 + 下载 → 左音乐 · 右下载
+        // 播放 + 下载 → 左下载 · 右音乐
         only.mediaResident = true
         XCTAssertEqual(
             only.resolvedLayout,
-            .dual(left: .media, right: .download)
+            .dual(left: .download, right: .media)
         )
-        // 播放 + 下载 + 计时 → 仍左音乐右下载；下载结束后才露计时
+        // 播放 + 下载 + 计时 → 左下载右计时；音乐等；下载结束后才露音乐
         only.focusResident = true
         XCTAssertEqual(
             only.resolvedLayout,
-            .dual(left: .media, right: .download)
+            .dual(left: .download, right: .focus)
         )
         only.downloadResident = false
         XCTAssertEqual(
             only.resolvedLayout,
-            .dual(left: .media, right: .focus)
+            .dual(left: .focus, right: .media)
         )
         only.mediaResident = false
         only.downloadResident = true
@@ -3804,19 +3889,21 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertFalse(WidgetRuntime.shared.isDemanding(LiveIslandGate.mediaID))
     }
 
-    /// media-compact-not-resident：有会议 tip 盖住时不算「正显示播放小岛」，不得开媒体大面板。
+    /// media-compact-not-resident：非复制 D 满岛覆盖时不算「正显示播放小岛」。
     @MainActor
     func test_mediaCompactNotResident_meetingTipBlocksVisibleCompact() {
         IslandNoticeCenter.shared.dismiss(id: nil)
-        // 无 tip 时：仅看 isActive 不够，isVisiblyShowingCompact 还要求 current == nil。
         XCTAssertNil(IslandNoticeCenter.shared.current)
-        IslandNoticeCenter.shared.present(.meetingLead(meetingID: "media-hover-guard"))
+        // 久坐等 D 满岛盖住常驻；layout 无 .media → 不得开媒体。
+        IslandNoticeCenter.shared.present(
+            .moveReminder(.init(id: "media-hover-guard", activeMinutes: 45, restMinutes: 5))
+        )
         XCTAssertNotNil(IslandNoticeCenter.shared.current)
         XCTAssertFalse(
             MediaCompactPresence.isVisiblyShowingCompact,
-            "会议 tip 在场时悬停不得开播放大面板"
+            "非复制 D 满岛时悬停不得开播放大面板"
         )
-        IslandNoticeCenter.shared.dismiss(id: "meeting.lead.media-hover-guard")
+        IslandNoticeCenter.shared.dismiss(id: "media-hover-guard")
         XCTAssertNil(IslandNoticeCenter.shared.current)
     }
 

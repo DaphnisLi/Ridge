@@ -162,6 +162,15 @@ enum IslandExpandedPanelPolicy {
         )
     }
 
+    /// 半岛双翼里专注所在侧（左计时·右音乐时为 leading；左下载·右计时为 trailing）。
+    static func focusWingSide(from layout: IslandNoticeLayout) -> IslandFlushWingStyle.Side? {
+        guard case .dual(let left, let right) = layout else { return nil }
+        if case .focus = left { return .leading }
+        if case .focus = right { return .trailing }
+        return nil
+    }
+
+    /// 收起双翼且专注在其中一侧（无 tip）；用于 morph 钉住与禁开媒体。
     static func isFocusTrailingDualStandby(
         mediaVisible: Bool,
         downloadActive: Bool,
@@ -169,6 +178,7 @@ enum IslandExpandedPanelPolicy {
         hasNoticePayload: Bool
     ) -> Bool {
         guard focusStandby, !hasNoticePayload else { return false }
+        // 音乐+计时 / 下载+计时：专注都在双翼里。音乐+下载时右翼是下载，计时等右翼。
         if mediaVisible {
             return !downloadActive
         }
@@ -179,15 +189,23 @@ enum IslandExpandedPanelPolicy {
         mouse: CGPoint,
         notchFrame: CGRect,
         panelFrame: CGRect,
-        focusTrailingDualVisible: Bool
+        focusTrailingDualVisible: Bool,
+        focusWingSide: IslandFlushWingStyle.Side? = .trailing
     ) -> Bool {
-        guard focusTrailingDualVisible else { return false }
+        guard focusTrailingDualVisible, let side = focusWingSide else { return false }
         let hit = collapsedInteractiveFrame(panelFrame: panelFrame, notchFrame: notchFrame)
         guard hit.contains(mouse) else { return false }
-        let trailingStart = notchFrame.maxX - IslandChrome.dualFlushNotchUnderlap
-        return mouse.x >= trailingStart
+        switch side {
+        case .trailing:
+            let trailingStart = notchFrame.maxX - IslandChrome.dualFlushNotchUnderlap
+            return mouse.x >= trailingStart
+        case .leading:
+            let leadingEnd = notchFrame.minX + IslandChrome.dualFlushNotchUnderlap
+            return mouse.x <= leadingEnd
+        }
     }
 
+    /// 音乐+计时半岛：右翼现为音乐（计时居左）；命中右翼用于开媒体，非专注 morph。
     static func isPointerOverMediaFocusTrailingWing(
         mouse: CGPoint,
         notchFrame: CGRect,

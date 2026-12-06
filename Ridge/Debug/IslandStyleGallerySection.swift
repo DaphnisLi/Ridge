@@ -44,7 +44,7 @@ struct IslandTestLabGallerySamples: View {
     // MARK: - Tips（每态整岛 + 半岛并排；半岛只画自身半翼）
 
     private var tipMeetingRows: some View {
-        // 两列：整岛 | 半岛，按紧迫度成对排布；点击均投同一紧迫度样张。
+        // 半岛五员之一：整岛 | 半岛半翼；点半岛样张投「会议+音乐」真半岛。
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
             ForEach(MeetingLeadUrgency.allCases) { urgency in
                 tipCell(
@@ -57,7 +57,7 @@ struct IslandTestLabGallerySamples: View {
                 }
                 flushCell(
                     label: pairedLabel(urgency.stageTitle, half: true),
-                    onTap: { harness.presentMeetingTip(urgency: urgency) }
+                    onTap: { harness.presentPeninsulaMeetingWithMedia(urgency: urgency) }
                 ) {
                     MeetingIslandCardView.previewSample(
                         urgency: urgency,
@@ -70,42 +70,25 @@ struct IslandTestLabGallerySamples: View {
     }
 
     private var tipPeripheralRows: some View {
+        // 外设非半岛五员：仅整岛，不画假半岛半翼。
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
             tipCell(
-                label: pairedLabel(L10n.PeripheralTip.connectBadge, half: false),
+                label: L10n.PeripheralTip.connectBadge,
                 onTap: { harness.presentPeripheralTip(style: .connect) }
             ) {
                 PeripheralBatteryNoticeCard.previewSample(style: .connect, compact: true)
             }
-            flushCell(
-                label: pairedLabel(L10n.PeripheralTip.connectBadge, half: true),
-                onTap: { harness.presentPeripheralTip(style: .connect) }
-            ) {
-                PeripheralBatteryNoticeCard.previewSample(style: .connect, flushSide: .trailing)
-            }
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryPeripheralFull, half: false),
+                label: L10n.TestLab.galleryPeripheralFull,
                 onTap: { harness.presentPeripheralTip(style: .full) }
             ) {
                 PeripheralBatteryNoticeCard.previewSample(style: .full, compact: true)
             }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryPeripheralFull, half: true),
-                onTap: { harness.presentPeripheralTip(style: .full) }
-            ) {
-                PeripheralBatteryNoticeCard.previewSample(style: .full, flushSide: .trailing)
-            }
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryPeripheralLow, half: false),
+                label: L10n.TestLab.galleryPeripheralLow,
                 onTap: { harness.presentPeripheralTip(style: .low) }
             ) {
                 PeripheralBatteryNoticeCard.previewSample(style: .low, compact: true)
-            }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryPeripheralLow, half: true),
-                onTap: { harness.presentPeripheralTip(style: .low) }
-            ) {
-                PeripheralBatteryNoticeCard.previewSample(style: .low, flushSide: .trailing)
             }
         }
     }
@@ -113,52 +96,28 @@ struct IslandTestLabGallerySamples: View {
     private var tipMacBatteryRows: some View {
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryMacBatteryCharging, half: false),
+                label: L10n.TestLab.galleryMacBatteryCharging,
                 onTap: { harness.presentMacBatteryTip(kind: .charging) }
             ) {
                 MacBatteryNoticeCard.previewSample(kind: .charging, compact: true)
             }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryMacBatteryCharging, half: true),
-                onTap: { harness.presentMacBatteryTip(kind: .charging) }
-            ) {
-                MacBatteryNoticeCard.previewSample(kind: .charging, flushSide: .trailing)
-            }
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryMacBatteryFull, half: false),
+                label: L10n.TestLab.galleryMacBatteryFull,
                 onTap: { harness.presentMacBatteryTip(kind: .full) }
             ) {
                 MacBatteryNoticeCard.previewSample(kind: .full, compact: true)
             }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryMacBatteryFull, half: true),
-                onTap: { harness.presentMacBatteryTip(kind: .full) }
-            ) {
-                MacBatteryNoticeCard.previewSample(kind: .full, flushSide: .trailing)
-            }
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryMacBatteryLow, half: false),
+                label: L10n.TestLab.galleryMacBatteryLow,
                 onTap: { harness.presentMacBatteryTip(kind: .low) }
             ) {
                 MacBatteryNoticeCard.previewSample(kind: .low, compact: true)
             }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryMacBatteryLow, half: true),
-                onTap: { harness.presentMacBatteryTip(kind: .low) }
-            ) {
-                MacBatteryNoticeCard.previewSample(kind: .low, flushSide: .trailing)
-            }
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryMacBatteryUnplug, half: false),
+                label: L10n.TestLab.galleryMacBatteryUnplug,
                 onTap: { harness.presentMacBatteryTip(kind: .unplugged) }
             ) {
                 MacBatteryNoticeCard.previewSample(kind: .unplugged, compact: true)
-            }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryMacBatteryUnplug, half: true),
-                onTap: { harness.presentMacBatteryTip(kind: .unplugged) }
-            ) {
-                MacBatteryNoticeCard.previewSample(kind: .unplugged, flushSide: .trailing)
             }
         }
     }
@@ -166,33 +125,22 @@ struct IslandTestLabGallerySamples: View {
     private var tipSystemFocusRows: some View {
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
             tipCell(
-                label: pairedLabel(L10n.TestLab.gallerySystemFocusOn, half: false),
+                label: L10n.TestLab.gallerySystemFocusOn,
                 onTap: { harness.presentSystemFocusTip(kind: .on) }
             ) {
                 SystemFocusNoticeCard.previewSample(preview: .onOpened, compact: true)
             }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.gallerySystemFocusOn, half: true),
-                onTap: { harness.presentSystemFocusTip(kind: .on) }
-            ) {
-                SystemFocusNoticeCard.previewSample(preview: .onOpened, flushSide: .trailing)
-            }
             tipCell(
-                label: pairedLabel(L10n.TestLab.gallerySystemFocusOff, half: false),
+                label: L10n.TestLab.gallerySystemFocusOff,
                 onTap: { harness.presentSystemFocusTip(kind: .off) }
             ) {
                 SystemFocusNoticeCard.previewSample(preview: .off, compact: true)
-            }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.gallerySystemFocusOff, half: true),
-                onTap: { harness.presentSystemFocusTip(kind: .off) }
-            ) {
-                SystemFocusNoticeCard.previewSample(preview: .off, flushSide: .trailing)
             }
         }
     }
 
     private var tipDownloadCompleteRows: some View {
+        // 半岛五员之一：整岛 | 半岛；点半岛投「下载+计时」。
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
             tipCell(
                 label: pairedLabel(L10n.TestLab.galleryDownloadDownloading, half: false),
@@ -205,6 +153,18 @@ struct IslandTestLabGallerySamples: View {
                     progressFraction: 0.82
                 )
             }
+            flushCell(
+                label: pairedLabel(L10n.TestLab.galleryDownloadDownloading, half: true),
+                onTap: { harness.presentPeninsulaDownloadWithFocus() }
+            ) {
+                DownloadCompactStandbyView.previewSample(
+                    fileName: "Docker.raw",
+                    phase: .downloading,
+                    speedBytesPerSecond: 41_000_000,
+                    progressFraction: 0.82,
+                    flushSide: .leading
+                )
+            }
             tipCell(
                 label: pairedLabel(L10n.TestLab.galleryDownloadComplete, half: false),
                 onTap: { harness.presentDownloadCompleteSample() }
@@ -215,25 +175,13 @@ struct IslandTestLabGallerySamples: View {
                 )
             }
             flushCell(
-                label: pairedLabel(L10n.TestLab.galleryDownloadDownloading, half: true),
-                onTap: { harness.presentDownloadDownloadingSample() }
-            ) {
-                DownloadCompactStandbyView.previewSample(
-                    fileName: "Docker.raw",
-                    phase: .downloading,
-                    speedBytesPerSecond: 41_000_000,
-                    progressFraction: 0.82,
-                    flushSide: .trailing
-                )
-            }
-            flushCell(
                 label: pairedLabel(L10n.TestLab.galleryDownloadComplete, half: true),
-                onTap: { harness.presentDownloadCompleteSample() }
+                onTap: { harness.presentPeninsulaDownloadWithFocus() }
             ) {
                 DownloadCompactStandbyView.previewSample(
                     fileName: "Docker.raw",
                     phase: .completed,
-                    flushSide: .trailing
+                    flushSide: .leading
                 )
             }
         }
@@ -243,18 +191,12 @@ struct IslandTestLabGallerySamples: View {
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
             ForEach([AIUsageStage.abundant, .warning, .critical], id: \.rawValue) { stage in
                 tipCell(
-                    label: pairedLabel(stage.label, half: false),
+                    label: stage.label,
                     onTap: { harness.presentAITip(stage: stage) }
                 ) {
                     AIUsageIslandCardView.previewSample(stage: stage, compact: true)
                         .padding(.horizontal, IslandChrome.contentHorizontal)
                         .padding(.bottom, IslandChrome.compactTipBottom)
-                }
-                flushCell(
-                    label: pairedLabel(stage.label, half: true),
-                    onTap: { harness.presentAITip(stage: stage) }
-                ) {
-                    AIUsageIslandCardView.previewSample(stage: stage, flushSide: .trailing)
                 }
             }
         }
@@ -263,48 +205,30 @@ struct IslandTestLabGallerySamples: View {
     private var tipProcessRows: some View {
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryProcessOK, half: false),
+                label: L10n.TestLab.galleryProcessOK,
                 onTap: { harness.presentProcessEndedTip(outcome: .succeeded) }
             ) {
                 ProcessEndedNoticeCard.previewSample(outcome: .succeeded)
             }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryProcessOK, half: true),
-                onTap: { harness.presentProcessEndedTip(outcome: .succeeded) }
-            ) {
-                ProcessEndedNoticeCard.previewSample(outcome: .succeeded, flushSide: .trailing)
-            }
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryProcessFail, half: false),
+                label: L10n.TestLab.galleryProcessFail,
                 onTap: { harness.presentProcessEndedTip(outcome: .failed(code: 1)) }
             ) {
                 ProcessEndedNoticeCard.previewSample(outcome: .failed(code: 1))
             }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryProcessFail, half: true),
-                onTap: { harness.presentProcessEndedTip(outcome: .failed(code: 1)) }
-            ) {
-                ProcessEndedNoticeCard.previewSample(outcome: .failed(code: 1), flushSide: .trailing)
-            }
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryProcessSignal, half: false),
+                label: L10n.TestLab.galleryProcessSignal,
                 onTap: { harness.presentProcessEndedTip(outcome: .signaled(signal: 15)) }
             ) {
                 ProcessEndedNoticeCard.previewSample(outcome: .signaled(signal: 15))
-            }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryProcessSignal, half: true),
-                onTap: { harness.presentProcessEndedTip(outcome: .signaled(signal: 15)) }
-            ) {
-                ProcessEndedNoticeCard.previewSample(outcome: .signaled(signal: 15), flushSide: .trailing)
             }
         }
     }
 
     private var tipMoveRows: some View {
-        galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
+        galleryRow(title: L10n.TestLab.sectionStates, columns: 1) {
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryMove, half: false),
+                label: L10n.TestLab.galleryMove,
                 onTap: { harness.presentMoveReminderTip() }
             ) {
                 MoveReminderNoticeCard.previewSample(
@@ -315,39 +239,22 @@ struct IslandTestLabGallerySamples: View {
                 .padding(.horizontal, IslandChrome.contentHorizontal)
                 .padding(.bottom, IslandChrome.compactTipBottom)
             }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryMove, half: true),
-                onTap: { harness.presentMoveReminderTip() }
-            ) {
-                MoveReminderNoticeCard.previewSample(
-                    activeMinutes: MoveReminderSettings.shared.activeTriggerMinutes,
-                    restMinutes: MoveReminderSettings.shared.suggestedRestMinutes,
-                    compact: true,
-                    flushSide: .trailing
-                )
-            }
         }
     }
 
     private var tipRAMRows: some View {
-        galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
+        galleryRow(title: L10n.TestLab.sectionStates, columns: 1) {
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryRAM, half: false),
+                label: L10n.TestLab.galleryRAM,
                 onTap: { harness.presentRAMTip() }
             ) {
                 RAMPressureNoticeCard.previewSample()
-            }
-            flushCell(
-                label: pairedLabel(L10n.TestLab.galleryRAM, half: true),
-                onTap: { harness.presentRAMTip() }
-            ) {
-                RAMPressureNoticeCard.previewSample(flushSide: .trailing)
             }
         }
     }
 
     private var tipCaptureRows: some View {
-        galleryRow(title: L10n.TestLab.sectionStates) {
+        galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
             tipCell(
                 label: L10n.TestLab.galleryColorPick,
                 onTap: { harness.presentColorPickTip() }
@@ -377,6 +284,20 @@ struct IslandTestLabGallerySamples: View {
                         height: IslandChrome.notchRightOrbDiameter
                     )
             }
+            // 半岛五员：右圆岛；点按投「音乐+已复制」真半岛。
+            tipCell(
+                label: L10n.TestLab.galleryCopiedPeninsula,
+                hugs: true,
+                outline: .circle,
+                stageMinHeight: 72,
+                onTap: { harness.presentPeninsulaMediaWithCopied() }
+            ) {
+                ClipboardCopiedIslandView(compact: true, animationToken: "gallery.copied.peninsula")
+                    .frame(
+                        width: IslandChrome.notchRightOrbDiameter,
+                        height: IslandChrome.notchRightOrbDiameter
+                    )
+            }
         }
     }
 
@@ -384,7 +305,7 @@ struct IslandTestLabGallerySamples: View {
 
     private var liveMediaRows: some View {
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
-            // 待命：与库卡同款 meetingMatchedCompactChrome；禁止 panelCell hugs 塌成封面+律动小黑团。
+            // 待命整岛：与库卡同款 meetingMatchedCompactChrome。
             tipCell(
                 label: L10n.TestLab.galleryMediaStandby,
                 stageMinHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
@@ -393,6 +314,20 @@ struct IslandTestLabGallerySamples: View {
                 WidgetSamplePreview.meetingMatchedCompactChrome {
                     MediaCompactStandbyView.previewSample(animatedEqualizer: false)
                 }
+            }
+            // 半岛半翼：点按投「音乐+计时」。
+            flushCell(
+                label: L10n.TestLab.galleryMediaPeninsula,
+                onTap: { harness.comboMediaPlusFocus() }
+            ) {
+                MediaCompactStandbyView(
+                    title: L10n.Media.previewSampleTitle,
+                    artwork: MediaIslandCardView.previewArtwork,
+                    elapsedText: L10n.Media.previewStandbyBadge,
+                    isPlaying: true,
+                    animatedEqualizer: false,
+                    flushSide: .leading
+                )
             }
             panelCell(
                 label: L10n.TestLab.galleryMediaExpanded,
@@ -409,11 +344,21 @@ struct IslandTestLabGallerySamples: View {
     }
 
     private var liveFocusRows: some View {
-        // 倒计时 / 正计时分开展示，避免混测。
+        // 倒计时 / 正计时分开展示；待命另附半岛半翼。
         VStack(alignment: .leading, spacing: 12) {
             galleryRow(title: L10n.TestLab.focusCountdownSection, columns: 2) {
                 ForEach(countdownPreviewTabs) { tab in
                     focusPreviewCell(tab)
+                }
+                flushCell(
+                    label: L10n.TestLab.galleryFocusPeninsula,
+                    onTap: { harness.comboMediaPlusFocus() }
+                ) {
+                    FocusTimerStandbyView(
+                        snapshot: .runningStandbyPreview,
+                        flushSide: .trailing,
+                        extendStepMinutes: 5
+                    )
                 }
             }
             galleryRow(title: L10n.TestLab.focusCountUpSection, columns: 2) {

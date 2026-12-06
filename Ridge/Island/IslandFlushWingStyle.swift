@@ -3,8 +3,8 @@ import SwiftUI
 /// 左右翼 flush 胶囊（双槽一侧 / 待命小岛）的尺寸与三态色，对照设计稿。
 /// 真岛双槽标准以音乐左翼为准：壳层黑底 + bare 内容三区（外 | 中 | 刘海侧），禁止再套黑胶囊。
 enum IslandFlushWingStyle {
-    /// 单侧胶囊约宽（稿 ~106–114）；仅设置样张/独立预览用。
-    static let width: CGFloat = 112
+    /// 单侧胶囊约宽；对齐真岛 `dualFlushLeftWingWidth`；仅设置样张/独立预览用。
+    static let width: CGFloat = 100
     /// 样张/翼内容高：对齐半岛收起壳（典型刘海 32 + `compactPeninsulaHeightExtra`；再略留）。
     static let height: CGFloat = 34
     static let horizontalPadding: CGFloat = 10
@@ -104,6 +104,67 @@ extension View {
     }
 }
 
+/// 满岛翼 tip：左翼 | 刘海中空 | 右翼。
+/// 有刘海时左右翼**贴刘海一侧各钉死** `wingTipNotchSideGap` 空位（禁止用 padding：
+/// 会议倒计时 `fixedSize` / 右名 leading 会把 padding 吃掉，看起来像没留缝）。
+struct IslandNotchWingTipRow<Left: View, Right: View>: View {
+    var wingWidth: CGFloat
+    var centerClearWidth: CGFloat
+    var height: CGFloat
+    var totalWidth: CGFloat
+    var leftAlignment: Alignment = .leading
+    var rightAlignment: Alignment = .trailing
+    @ViewBuilder var left: () -> Left
+    @ViewBuilder var right: () -> Right
+
+    private var notchSideGap: CGFloat {
+        centerClearWidth > 0.5 ? IslandChrome.wingTipNotchSideGap : 0
+    }
+
+    var body: some View {
+        // 内容区定宽 + clipped：会议倒计时 `fixedSize` 等不得画进 1pt 空位。
+        let leftContentW = max(0, wingWidth - notchSideGap)
+        let rightContentW = max(0, wingWidth - notchSideGap)
+        return HStack(spacing: 0) {
+            // 左翼：内容 | 贴刘海强制空位
+            HStack(spacing: 0) {
+                left()
+                    .frame(width: leftContentW, height: height, alignment: leftAlignment)
+                    .clipped()
+                if notchSideGap > 0 {
+                    Color.clear
+                        .frame(width: notchSideGap, height: height)
+                        .layoutPriority(1)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(width: wingWidth, height: height)
+
+            if centerClearWidth > 0.5 {
+                Color.clear
+                    .frame(width: centerClearWidth, height: height)
+                    .accessibilityHidden(true)
+            }
+
+            // 右翼：贴刘海强制空位 | 内容
+            HStack(spacing: 0) {
+                if notchSideGap > 0 {
+                    Color.clear
+                        .frame(width: notchSideGap, height: height)
+                        .layoutPriority(1)
+                        .accessibilityHidden(true)
+                }
+                right()
+                    .frame(width: rightContentW, height: height, alignment: rightAlignment)
+                    .clipped()
+            }
+            .frame(width: wingWidth, height: height)
+        }
+        .frame(width: totalWidth, height: height)
+        .clipped()
+    }
+}
+
 /// 双槽贴刘海：左翼 | 刘海空隙 | 右翼；高=刘海。左右不必等宽。
 /// **禁止**用 GeometryReader：IslandBody 包了 `.fixedSize`，GeoReader 理想宽≈0 → 只剩黑底空条。
 struct IslandDualNotchWingRow<Left: View, Right: View>: View {
@@ -161,10 +222,23 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
             if usesCapsulePresentation { return 0 }
             return IslandChrome.notchRightOrbGap
         }()
+        // 有刘海：翼内贴刘海侧钉死 1pt 空位（同 IslandNotchWingTipRow；禁 padding；内容定宽+clipped 防吃缝）。
+        let notchSideGap: CGFloat = usesCapsulePresentation ? 0 : IslandChrome.wingTipNotchSideGap
+        let leftInnerW = max(0, leftContentW - notchSideGap)
+        let rightInnerW = max(0, rightW - (rightIsOrb ? 0 : notchSideGap))
         return HStack(spacing: 0) {
-            left()
-                .frame(width: leftContentW, height: height, alignment: .center)
-                .clipped()
+            HStack(spacing: 0) {
+                left()
+                    .frame(width: leftInnerW, height: height, alignment: .center)
+                    .clipped()
+                if notchSideGap > 0 {
+                    Color.clear
+                        .frame(width: notchSideGap, height: height)
+                        .layoutPriority(1)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(width: leftContentW, height: height)
             if leftUnderlap > 0 {
                 Color.clear
                     .frame(width: leftUnderlap, height: height)
@@ -186,12 +260,22 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
             Group {
                 if rightIsOrb {
                     // 圆岛禁止 .clipped()：外框 clip 曾把 Ø32 切成异形黑块。
+                    // 圆岛与刘海已有 notchRightOrbGap，勿再叠 notchSideGap。
                     right()
                         .frame(width: rightW, height: height, alignment: .center)
                 } else {
-                    right()
-                        .frame(width: rightW, height: height, alignment: .center)
-                        .clipped()
+                    HStack(spacing: 0) {
+                        if notchSideGap > 0 {
+                            Color.clear
+                                .frame(width: notchSideGap, height: height)
+                                .layoutPriority(1)
+                                .accessibilityHidden(true)
+                        }
+                        right()
+                            .frame(width: rightInnerW, height: height, alignment: .center)
+                            .clipped()
+                    }
+                    .frame(width: rightW, height: height)
                 }
             }
         }

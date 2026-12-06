@@ -30,17 +30,11 @@ enum MeetingLeadUrgency: String, CaseIterable, Identifiable, Hashable {
 
     var settingsTint: Color { accent }
 
-    /// 满岛 tip 左翼小标：充裕日历 / 临近视频 / 紧急电波。
-    var symbolName: String {
-        switch self {
-        case .relaxed: return "calendar"
-        case .warning: return "video.fill"
-        case .critical: return "dot.radiowaves.left.and.right"
-        }
-    }
+    /// 满岛 / 半岛左标：三档一律临近态视频（PRODUCT §5.1）；颜色仍跟紧迫度。
+    var symbolName: String { "video.fill" }
 
-    /// 半岛半块：一律日程线框（稿 calendar，非视频 cam / 电波）；满岛仍走 `symbolName`。
-    var flushSymbolName: String { "calendar" }
+    /// 半岛半块与满岛同标 `video.fill`（禁再切 calendar / 电波）。
+    var flushSymbolName: String { symbolName }
 
     /// 半岛半块强调色：充裕用 info 蓝，临近/紧急跟满岛琥珀/红。
     var flushAccent: Color { flushSeverity.accent }
@@ -116,8 +110,7 @@ enum MeetingLeadUrgency: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-/// 会议岛 tip：满岛仍为左右翼贴刘海 + 常显入会钮。
-/// 仅双槽半块（`flushSide`）才走 flush 胶囊与悬停 morph；不得改满岛样式。
+/// 会议岛 tip：满岛左图标+倒计时 / 右会议名，悬停 morph 入会；半岛半块仍倒计时悬停入会。
 /// 壳层 `usesNotchWingChrome`；根视图禁止外圈 padding。
 struct MeetingIslandCardView: View {
     let title: String
@@ -152,17 +145,11 @@ struct MeetingIslandCardView: View {
         return max(envNotchHeight, 32)
     }
 
-    /// 真岛满岛翼宽；须与 `IslandChrome.preparedWingWidth` 同值（自动化锁）。
-    static let liveWingWidth: CGFloat = IslandChrome.preparedWingWidth
+    /// 真岛满岛翼宽；须与 `IslandChrome.preparedMeetingWingWidth` 同值（自动化锁）。
+    static let liveWingWidth: CGFloat = IslandChrome.preparedMeetingWingWidth
 
-    /// 左右翼等宽，决定整岛宽度；内容用 overlay 左右叠，不靠翼宽硬裁按钮。
-    private var wingWidth: CGFloat { compact ? 90 : Self.liveWingWidth }
-    /// 标题可伸进刘海；胶囊单 tip 无中空，标题只占左翼宽。
-    private var titleMaxWidth: CGFloat {
-        let iconSlot: CGFloat = compact ? 21 : 22
-        let notchBleed = usesCapsulePresentation ? 0 : notchWidth * 0.48
-        return wingWidth - iconSlot + notchBleed
-    }
+    /// 左右翼等宽，决定整岛宽度；预览略宽以便样张可读。
+    private var wingWidth: CGFloat { compact ? 78 : Self.liveWingWidth }
 
     private var totalWidth: CGFloat {
         IslandChrome.wingTipContentWidth(
@@ -172,9 +159,14 @@ struct MeetingIslandCardView: View {
         )
     }
 
-    /// 仅半块 flush：悬停（或授权）morph「入会」。满岛始终常显入会钮，不走此态。
+    /// 半块 flush：悬停（或授权）morph「入会」。
     private var showsFlushJoinMorph: Bool {
         flushSide != nil && (showAuth || (showJoin && isHovering))
+    }
+
+    /// 满岛：悬停岛面后右翼会议名 → 入会/授权（PRODUCT §5.1）。
+    private var showsFullJoinMorph: Bool {
+        flushSide == nil && (showAuth || (showJoin && isHovering))
     }
 
     var body: some View {
@@ -186,6 +178,15 @@ struct MeetingIslandCardView: View {
                     }
             } else {
                 fullWingBody
+                    .onHover { hovering in
+                        if isHovering != hovering {
+                            isHovering = hovering
+                            AppLog.debug("Meeting", "满岛会议悬停", [
+                                "hover": hovering,
+                                "morph": showsFullJoinMorph
+                            ])
+                        }
+                    }
             }
         }
         .accessibilityElement(children: .contain)
@@ -193,20 +194,27 @@ struct MeetingIslandCardView: View {
     }
 
     private var fullWingBody: some View {
-        // 满岛：左标题 · 右脉冲+倒计时+入会。胶囊单 tip 无假刘海中空，并成一颗居中。
-        let leftW = usesCapsulePresentation ? wingWidth : wingWidth + notchWidth * 0.48
-        return HStack(spacing: 0) {
+        // 满岛：左图标+倒计时 · 右会议名（悬停 morph 入会）；翼内相对刘海缘各留 1pt。
+        IslandNotchWingTipRow(
+            wingWidth: wingWidth,
+            centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                notchWidth: notchWidth,
+                isCapsulePresentation: usesCapsulePresentation
+            ),
+            height: barHeight,
+            totalWidth: totalWidth,
+            leftAlignment: .leading,
+            rightAlignment: .center
+        ) {
             leftCluster
-                .frame(width: leftW, alignment: .leading)
-            Spacer(minLength: 0)
+        } right: {
             rightCluster
-                .fixedSize(horizontal: true, vertical: false)
         }
-        .frame(width: totalWidth, height: barHeight)
-        .clipped()
+        .contentShape(Rectangle())
+        .animation(.easeOut(duration: 0.18), value: showsFullJoinMorph)
     }
 
-    /// 双槽半块专用：外图标 | 倒计时 | 点；悬停 morph「入会」。不得影响满岛。
+    /// 双槽半块专用：外图标 | 倒计时；悬停 morph「入会」。不得影响满岛。
     private func flushCapsule(side: IslandFlushWingStyle.Side) -> some View {
         let shape = IslandFlushWingStyle.capsuleShape(side: side)
         let spacer = bareWingContent
@@ -215,7 +223,7 @@ struct MeetingIslandCardView: View {
         let flushTint = urgency.flushAccent
         let idleRow = HStack(spacing: 0) {
             HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
-                // 半岛日程线框 + 充裕蓝（勿用满岛绿 / video cam）。
+                // 三档统一 video.fill；充裕半岛仍用 info 蓝。
                 Image(systemName: urgency.flushSymbolName)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(flushTint)
@@ -227,7 +235,6 @@ struct MeetingIslandCardView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: spacer)
-            MeetingLeadPulseDot(accent: flushTint, compact: true)
         }
         .opacity(showsFlushJoinMorph ? 0 : 1)
         .scaleEffect(showsFlushJoinMorph ? 0.95 : 1)
@@ -239,6 +246,7 @@ struct MeetingIslandCardView: View {
                 .font(.system(size: 12, weight: .semibold))
         }
         .foregroundStyle(Color.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .opacity(showsFlushJoinMorph ? 1 : 0)
         .scaleEffect(showsFlushJoinMorph ? 1 : 0.95)
 
@@ -289,7 +297,7 @@ struct MeetingIslandCardView: View {
         )
     }
 
-    // MARK: - Left
+    // MARK: - Left（满岛：图标 + 倒计时）
 
     private var leftCluster: some View {
         HStack(spacing: 6) {
@@ -303,52 +311,67 @@ struct MeetingIslandCardView: View {
             .frame(width: compact ? 15 : 16, height: compact ? 15 : 16)
             .layoutPriority(1)
 
-            Text(title)
-                .font(.system(size: compact ? 10.5 : 11, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.92))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: titleMaxWidth, alignment: .leading)
-        }
-    }
-
-    // MARK: - Right
-
-    private var rightCluster: some View {
-        HStack(spacing: 6) {
-            MeetingLeadPulseDot(accent: urgency.accent)
             Text(Self.countdownText(secondsToStart: secondsToStart))
                 .font(.system(size: compact ? 10.5 : 11, weight: .semibold, design: .monospaced))
                 .foregroundStyle(urgency.timerColor)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
                 .monospacedDigit()
-                .layoutPriority(1)
-
-            if showAuth {
-                actionPill(
-                    title: L10n.Common.authorize,
-                    foreground: .black,
-                    background: .white,
-                    border: nil,
-                    pulsing: false
-                ) {
-                    onRequestAuth?()
-                }
-                .layoutPriority(1)
-            } else if showJoin {
-                actionPill(
-                    title: urgency.joinTitle,
-                    foreground: urgency.joinForeground,
-                    background: urgency.joinBackground,
-                    border: urgency.joinBorder,
-                    pulsing: urgency == .critical
-                ) {
-                    onJoin?()
-                }
-                .layoutPriority(1)
-                .accessibilityLabel(L10n.Meeting.joinA11y)
-            }
+                // 勿 fixedSize：会画进刘海侧 1pt 空位（IslandNotchWingTipRow 已 clipped，仍会显得贴死）。
         }
+        .padding(.leading, 2)
+    }
+
+    // MARK: - Right（满岛：会议名滚动 ↔ 悬停入会居中）
+
+    private var rightCluster: some View {
+        // 翼宽内再扣刘海侧 1pt，避免会议名起笔贴死刘海。
+        let titleBudget = max(0, wingWidth - 4 - IslandChrome.wingTipNotchSideGap)
+        return ZStack {
+            IslandCompactTitleMarquee(
+                text: title,
+                animated: !showsFullJoinMorph,
+                visibleWidth: titleBudget,
+                fontSize: compact ? 10.5 : 11,
+                fontWeight: .medium,
+                foreground: Color.white.opacity(0.92),
+                logTag: "Meeting"
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .opacity(showsFullJoinMorph ? 0 : 1)
+            .scaleEffect(showsFullJoinMorph ? 0.95 : 1)
+            .allowsHitTesting(!showsFullJoinMorph)
+
+            Group {
+                if showAuth {
+                    actionPill(
+                        title: L10n.Common.authorize,
+                        foreground: .black,
+                        background: .white,
+                        border: nil,
+                        pulsing: false
+                    ) {
+                        onRequestAuth?()
+                    }
+                } else if showJoin {
+                    actionPill(
+                        title: urgency.joinTitle,
+                        foreground: urgency.joinForeground,
+                        background: urgency.joinBackground,
+                        border: urgency.joinBorder,
+                        pulsing: urgency == .critical
+                    ) {
+                        onJoin?()
+                    }
+                    .accessibilityLabel(L10n.Meeting.joinA11y)
+                }
+            }
+            .opacity(showsFullJoinMorph ? 1 : 0)
+            .scaleEffect(showsFullJoinMorph ? 1 : 0.95)
+            .allowsHitTesting(showsFullJoinMorph)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
     }
 
     private func actionPill(
@@ -422,45 +445,6 @@ struct MeetingIslandCardView: View {
             flushSide: flushSide,
             previewNotchWidth: compact ? 100 : 110
         )
-    }
-}
-
-// MARK: - Pulse
-
-/// 状态点持续闪：用 `.common` RunLoop 定时器驱动。
-/// 灵动岛是非 key 的 LSUIElement 面板，`TimelineView.animation` / `withAnimation` 常不跑。
-private struct MeetingLeadPulseDot: View {
-    let accent: Color
-    var compact: Bool = false
-    private let period: TimeInterval = 0.9
-    @State private var phase: CGFloat = 0
-
-    private var core: CGFloat { compact ? 6 : 6 }
-    private var box: CGFloat { compact ? 10 : 16 }
-
-    var body: some View {
-        let ringScale = 1 + 1.2 * phase
-        let ringOpacity = 0.85 * (1 - phase)
-        let coreOpacity = 0.35 + 0.65 * abs(0.5 - phase) * 2
-        ZStack {
-            Circle()
-                .fill(accent.opacity(0.55))
-                .frame(width: core, height: core)
-                .scaleEffect(ringScale)
-                .opacity(ringOpacity)
-            Circle()
-                .fill(accent)
-                .frame(width: core, height: core)
-                .opacity(coreOpacity)
-        }
-        .frame(width: box, height: box)
-        .onReceive(
-            Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()
-        ) { date in
-            let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
-            phase = CGFloat(t / period)
-        }
-        .accessibilityHidden(true)
     }
 }
 

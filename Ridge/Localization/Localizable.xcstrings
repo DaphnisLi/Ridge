@@ -4771,7 +4771,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "久坐 %dm"
+            "value": "%dm"
           }
         }
       }
@@ -4783,28 +4783,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "今天不再提醒"
-          }
-        }
-      }
-    },
-    "move_reminder.notice.snooze_short": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "+10m"
-          }
-        }
-      }
-    },
-    "move_reminder.notice.snooze_ten": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "稍后 10 分钟"
           }
         }
       }
@@ -4892,7 +4870,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无声呼吸态微动画提醒，支持快捷推迟 10 分钟"
+            "value": "无声呼吸态微动画提醒；可一键免打扰至当天"
           }
         }
       }
@@ -6970,7 +6948,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "管理"
+            "value": "打开进程树"
           }
         }
       }
@@ -11557,7 +11535,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭后恢复默认 3 秒；不影响正式逻辑源码常量。"
+            "value": "关闭后恢复默认 3 秒；下载完成态仍固定约 3 秒，不受此项影响。"
           }
         }
       }
@@ -11601,7 +11579,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "覆盖瞬时 tip 默认约 3 秒，方便看 FIFO 与盖住专注后再回来。"
+            "value": "仅覆盖瞬时 D tip 默认约 3 秒；不影响浏览器下载常驻、会议与已复制。"
           }
         }
       }
@@ -12888,7 +12866,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主流浏览器下载中估速上岛；无进度时仅图标。完成后点按打开或在 Finder 中显示"
+            "value": "主流浏览器下载中上岛显示进度；完成后点按打开或在 Finder 中显示"
           }
         }
       }
@@ -12922,6 +12900,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "下载中"
+          }
+        }
+      }
+    },
+    "download_complete.label.download": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
           }
         }
       }

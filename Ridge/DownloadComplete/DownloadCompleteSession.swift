@@ -24,6 +24,7 @@ final class DownloadCompleteSession: ObservableObject {
     private var lastCompletedBytesByBase: [String: Int64] = [:]
     private var lastCompletedBytesAny: Int64?
     /// 完成态约 3s 自动撤；悬停时不计时。
+    /// 固定走 `standardNanoseconds`，**不**读测试台 tip 时长覆盖（下载是 C 常驻，非瞬时 D）。
     private var completedDismissTask: Task<Void, Never>?
     private let completedAutoDismissNanoseconds =
         IslandNoticeAutoDismissPolicy.standardNanoseconds

@@ -145,10 +145,17 @@ private struct StockIslandCard: View {
                         .font(.system(size: compactChrome ? 12 : 13, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                    Text(displayName(for: snap))
-                        .font(.system(size: compactChrome ? 9 : 10, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.45))
-                        .lineLimit(1)
+                    GeometryReader { geo in
+                        IslandCompactTitleMarquee(
+                            text: displayName(for: snap),
+                            visibleWidth: geo.size.width,
+                            fontSize: compactChrome ? 9 : 10,
+                            fontWeight: .medium,
+                            foreground: Color.white.opacity(0.45),
+                            logTag: "Stocks"
+                        )
+                    }
+                    .frame(height: compactChrome ? 12 : 13)
                     if settings.priceFormat == .percentPriority {
                         Text(StockSession.formatPercent(snap.changePercent))
                             .font(.system(size: priceSize, weight: .semibold, design: .monospaced))

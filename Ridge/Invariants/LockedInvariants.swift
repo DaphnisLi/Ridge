@@ -15,7 +15,7 @@ import Foundation
 /// **禁止**在调用方再抄一套同义分支，否则锁会失效。
 enum LockedInvariants {
     /// 文件身份；测试钉死，防止整文件被换皮却漏测。扩分区须 bump。
-    static let lockID = "ridge.locked-invariants.v9"
+    static let lockID = "ridge.locked-invariants.v11"
 
     // MARK: - island-hover-retention / media-compact / shelf-magnetic
 
@@ -409,7 +409,7 @@ enum LockedInvariants {
             notchRightOrbEntranceNanoseconds + notchRightOrbLingerNanoseconds
         }
         /// dualFlush / 圆岛：壳层 inset 必须全 0（shelf-copied 全黑 / chrome 叠边）。
-        static let dualFlushLeftWingWidth: CGFloat = 120
+        static let dualFlushLeftWingWidth: CGFloat = 100
         static let dualFlushCompactWingWidth: CGFloat = 96
         /// 内置半岛翼伸进硬件刘海的黑底 underlap；过小会在弧度处露缝。
         static let dualFlushNotchUnderlap: CGFloat = 16
@@ -514,7 +514,7 @@ enum LockedInvariants {
 
     // MARK: - island-notice-layout-matrix
 
-    /// A > 满岛非复制 D > 半岛；半岛内会议 > 下载 > 计时 > 音乐 > 已复制（复制只居右）。
+    /// A > 满岛非复制 D > 半岛；半岛五员会议 > 下载 > 计时 > 音乐 > 已复制，按序取前两翼（高左次右）。
     /// 实现与 `IslandNoticeSlotPolicy.resolvedLayout` 必须一致。
     enum LayoutMatrix {
         /// 「已复制」参与半岛；其它 secondary D 满岛覆盖。
@@ -525,58 +525,57 @@ enum LockedInvariants {
             return false
         }
 
+        /// 半岛候选（高 → 低）。已复制仅在仍进前两名时上右翼，不挤掉更高成员。
+        static func peninsulaCandidates(_ slots: IslandNoticeSlots) -> [IslandNoticeLayoutSide] {
+            var candidates: [IslandNoticeLayoutSide] = []
+            if let primary = slots.primary, primary.displayLane != .exclusive {
+                candidates.append(.notice(primary))
+            }
+            if slots.downloadResident {
+                candidates.append(.download)
+            }
+            if slots.focusResident {
+                candidates.append(.focus)
+            }
+            if slots.mediaResident {
+                candidates.append(.media)
+            }
+            if let secondary = slots.secondary, isPeninsulaCopy(secondary) {
+                candidates.append(.notice(secondary))
+            }
+            return candidates
+        }
+
+        static func soloLayout(for side: IslandNoticeLayoutSide) -> IslandNoticeLayout {
+            switch side {
+            case .notice(let payload):
+                return .fullNotice(payload)
+            case .focus:
+                return .fullFocus
+            case .media:
+                return .fullMedia
+            case .download:
+                return .fullDownload
+            }
+        }
+
         static func resolvedLayout(_ slots: IslandNoticeSlots) -> IslandNoticeLayout {
             if let primary = slots.primary, primary.displayLane == .exclusive {
                 return .fullNotice(primary)
             }
-            if let secondary = slots.secondary {
-                if isPeninsulaCopy(secondary) {
-                    // 已复制：半岛右翼（最低），暂盖右翼下载/计时。
-                    if let primary = slots.primary {
-                        return .dual(left: .notice(primary), right: .notice(secondary))
-                    }
-                    if slots.mediaResident {
-                        return .dual(left: .media, right: .notice(secondary))
-                    }
-                    if slots.downloadResident {
-                        return .dual(left: .download, right: .notice(secondary))
-                    }
-                    if slots.focusResident {
-                        return .dual(left: .focus, right: .notice(secondary))
-                    }
-                    return .fullNotice(secondary)
-                }
+            if let secondary = slots.secondary, !isPeninsulaCopy(secondary) {
                 // 其它 D：满岛覆盖常驻。
                 return .fullNotice(secondary)
             }
-            if let primary = slots.primary {
-                if slots.downloadResident {
-                    return .dual(left: .notice(primary), right: .download)
-                }
-                if slots.focusResident {
-                    return .dual(left: .notice(primary), right: .focus)
-                }
-                return .fullNotice(primary)
+            let candidates = peninsulaCandidates(slots)
+            switch candidates.count {
+            case 0:
+                return .empty
+            case 1:
+                return soloLayout(for: candidates[0])
+            default:
+                return .dual(left: candidates[0], right: candidates[1])
             }
-            if slots.mediaResident {
-                if slots.downloadResident {
-                    return .dual(left: .media, right: .download)
-                }
-                if slots.focusResident {
-                    return .dual(left: .media, right: .focus)
-                }
-                return .fullMedia
-            }
-            if slots.downloadResident {
-                if slots.focusResident {
-                    return .dual(left: .download, right: .focus)
-                }
-                return .fullDownload
-            }
-            if slots.focusResident {
-                return .fullFocus
-            }
-            return .empty
         }
     }
 

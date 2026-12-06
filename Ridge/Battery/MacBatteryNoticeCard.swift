@@ -120,16 +120,22 @@ struct MacBatteryNoticeCard: View {
 
     private var fullWingBody: some View {
         let accent = MacBatteryTipPalette.fullIslandAccent(for: notice.kind)
-        return HStack(spacing: 0) {
+        // 禁止左翼吃进刘海宽（曾 `wing+notch*0.35` 贴死）；统一翼 tip 行 + 刘海侧 1pt。
+        return IslandNotchWingTipRow(
+            wingWidth: wingWidth,
+            centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                notchWidth: notchWidth,
+                isCapsulePresentation: usesCapsulePresentation
+            ),
+            height: barHeight,
+            totalWidth: totalWidth,
+            leftAlignment: .leading,
+            rightAlignment: .trailing
+        ) {
             fullLeftCluster(accent: accent)
-                .frame(width: usesCapsulePresentation ? wingWidth : wingWidth + notchWidth * 0.35, alignment: .leading)
-            Spacer(minLength: 0)
+        } right: {
             fullRightCluster(accent: accent)
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.trailing, compact ? 16 : 20)
         }
-        .frame(width: totalWidth, height: barHeight)
-        .clipped()
     }
 
     private func fullLeftCluster(accent: Color) -> some View {

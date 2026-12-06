@@ -76,30 +76,34 @@ struct IslandContentView: View {
     /// 本屏展开态（多屏勿读 VM 的 OR）。
     private var isExpandedHere: Bool { overlayIsExpanded }
 
-    /// 收起（或强制计时待命）且无 tip：音乐+计时左右双翼。
+    /// 收起（或强制计时待命）且无 tip：常驻半岛双翼（序见 `resolvedLayout`）。
+    private var showsResidentCompactDual: Bool {
+        guard (!isExpandedHere || forcesFocusCompactPanelSize),
+              !noticeCenter.slots.hasNoticePayload,
+              case .dual = noticeCenter.slots.resolvedLayout
+        else { return false }
+        return true
+    }
+
+    /// 兼容壳签名 / 旧调用点：音乐+计时双翼。
     private var showsMediaFocusCompactDual: Bool {
-        (!isExpandedHere || forcesFocusCompactPanelSize)
+        showsResidentCompactDual
             && showsMediaCompactStandby
             && focusTimer.showsCompactStandby
             && !showsDownloadCompactStandby
-            && !noticeCenter.slots.hasNoticePayload
     }
 
-    /// 收起且无 tip：左音乐 · 右下载半岛（可同时有计时，下载结束后再露计时）。
+    /// 兼容：含下载的双翼（左下载·右音乐或左下载·右计时）。
     private var showsMediaDownloadCompactDual: Bool {
-        !isExpandedHere
-            && showsMediaCompactStandby
-            && showsDownloadCompactStandby
-            && !noticeCenter.slots.hasNoticePayload
+        showsResidentCompactDual && showsDownloadCompactStandby && showsMediaCompactStandby
     }
 
-    /// 收起（或强制计时待命）且无 tip：左下载 · 右计时。
+    /// 兼容：左下载 · 右计时。
     private var showsDownloadFocusCompactDual: Bool {
-        (!isExpandedHere || forcesFocusCompactPanelSize)
+        showsResidentCompactDual
             && showsDownloadCompactStandby
             && focusTimer.showsCompactStandby
             && !showsMediaCompactStandby
-            && !noticeCenter.slots.hasNoticePayload
     }
 
     /// 双槽可见宽：必须按本屏胶囊/刘海 + 是否右圆岛结算，禁止共用内置屏 VM 宽。
@@ -990,27 +994,30 @@ private struct IslandBody: View {
         DownloadCompactPresence.isActive
     }
 
-    /// 收起且无 tip：左音乐右计时（无下载；有下载则右翼先给下载）。
+    /// 收起且无 tip：常驻半岛双翼（左右由 `resolvedLayout` 决定）。
+    private var showsResidentCompactDual: Bool {
+        guard !noticeCenter.slots.hasNoticePayload,
+              case .dual = noticeCenter.slots.resolvedLayout
+        else { return false }
+        return true
+    }
+
     private var showsMediaFocusCompactDual: Bool {
-        showsMediaCompactStandby
+        showsResidentCompactDual
+            && showsMediaCompactStandby
             && focusTimer.showsCompactStandby
             && !showsDownloadCompactStandby
-            && !noticeCenter.slots.hasNoticePayload
     }
 
-    /// 收起且无 tip：左音乐 · 右下载半岛。
     private var showsMediaDownloadCompactDual: Bool {
-        showsMediaCompactStandby
-            && showsDownloadCompactStandby
-            && !noticeCenter.slots.hasNoticePayload
+        showsResidentCompactDual && showsDownloadCompactStandby && showsMediaCompactStandby
     }
 
-    /// 收起且无 tip：左下载 · 右计时。
     private var showsDownloadFocusCompactDual: Bool {
-        showsDownloadCompactStandby
+        showsResidentCompactDual
+            && showsDownloadCompactStandby
             && focusTimer.showsCompactStandby
             && !showsMediaCompactStandby
-            && !noticeCenter.slots.hasNoticePayload
     }
 
     /// 收起态内容框高：略小于岛高；与黑底同栈居中后上下各留约 2pt。
@@ -1123,35 +1130,10 @@ private struct IslandBody: View {
     /// 贴刘海计时待命（含双翼）；供 `prefersFocusCompactOverExpanded` 使用，不依赖 isExpanded。
     @ViewBuilder
     private func focusCompactStandbyBody() -> some View {
-        if showsMediaFocusCompactDual, let snap = nowPlaying.snapshot {
-            IslandDualNotchWingRow(wingWidth: noticeCenter.slots.dualFlushWingWidth) {
-                MediaCompactStandbyView(
-                    title: snap.title,
-                    artwork: snap.artwork,
-                    elapsedText: MediaCompactStandbyView.formatElapsed(snap.elapsed),
-                    isPlaying: snap.isPlaying,
-                    flushSide: .leading,
-                    bareWingContent: true
-                )
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    MediaCompactPresence.openExpandedPanel(reason: "compactTap")
-                }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(L10n.Media.previewStageExpanded)
-            } right: {
-                FocusTimerStandbyView(
-                    snapshot: focusTimer.snapshot,
-                    flushSide: .trailing,
-                    bareWingContent: true,
-                    extendStepMinutes: focusTimerSettings.extendStepMinutes,
-                    onExtend: { FocusTimerSession.shared.extend() },
-                    onFinishEarly: { FocusTimerSession.shared.finishEarly() },
-                    onTogglePause: { FocusTimerSession.shared.toggleCountUpPause() }
-                )
-            }
-        } else if showsDownloadFocusCompactDual, let item = downloadSession.pending {
-            downloadCompactBody(item: item)
+        if showsResidentCompactDual,
+           case .dual(let left, let right) = noticeCenter.slots.resolvedLayout
+        {
+            residentDualNotchRow(left: left, right: right)
         } else {
             let standbyW: CGFloat = {
                 if focusTimer.snapshot.isCountUp {
@@ -1177,58 +1159,71 @@ private struct IslandBody: View {
         }
     }
 
+    /// 常驻半岛双翼：左右完全跟 `resolvedLayout`（会议>下载>计时>音乐>已复制取前二）。
     @ViewBuilder
-    private func mediaDownloadDualRow(
-        snap: NowPlayingSnapshot,
-        item: DownloadCompleteItem
+    private func residentDualNotchRow(
+        left: IslandNoticeLayoutSide,
+        right: IslandNoticeLayoutSide
     ) -> some View {
         IslandDualNotchWingRow(wingWidth: noticeCenter.slots.dualFlushWingWidth) {
-            MediaCompactStandbyView(
-                title: snap.title,
-                artwork: snap.artwork,
-                elapsedText: MediaCompactStandbyView.formatElapsed(snap.elapsed),
-                isPlaying: snap.isPlaying,
-                flushSide: .leading,
-                bareWingContent: true
-            )
-            .contentShape(Rectangle())
-            .onTapGesture {
-                MediaCompactPresence.openExpandedPanel(reason: "compactTap")
-            }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint(L10n.Media.previewStageExpanded)
+            residentDualSideView(left, flushSide: .leading)
         } right: {
-            DownloadCompactStandbyView(
-                item: item,
-                flushSide: .trailing,
-                bareWingContent: true
+            residentDualSideView(right, flushSide: .trailing)
+        }
+    }
+
+    @ViewBuilder
+    private func residentDualSideView(
+        _ side: IslandNoticeLayoutSide,
+        flushSide: IslandFlushWingStyle.Side
+    ) -> some View {
+        switch side {
+        case .notice:
+            Color.clear
+        case .focus:
+            FocusTimerStandbyView(
+                snapshot: focusTimer.snapshot,
+                flushSide: flushSide,
+                bareWingContent: true,
+                extendStepMinutes: focusTimerSettings.extendStepMinutes,
+                onExtend: { FocusTimerSession.shared.extend() },
+                onFinishEarly: { FocusTimerSession.shared.finishEarly() },
+                onTogglePause: { FocusTimerSession.shared.toggleCountUpPause() }
             )
+        case .media:
+            if let snap = nowPlaying.snapshot {
+                MediaCompactStandbyView(
+                    title: snap.title,
+                    artwork: snap.artwork,
+                    elapsedText: MediaCompactStandbyView.formatElapsed(snap.elapsed),
+                    isPlaying: snap.isPlaying,
+                    flushSide: flushSide,
+                    bareWingContent: true
+                )
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    MediaCompactPresence.openExpandedPanel(reason: "compactTap")
+                }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(L10n.Media.previewStageExpanded)
+            }
+        case .download:
+            if let item = downloadSession.pending {
+                DownloadCompactStandbyView(
+                    item: item,
+                    flushSide: flushSide,
+                    bareWingContent: true
+                )
+            }
         }
     }
 
     @ViewBuilder
     private func downloadCompactBody(item: DownloadCompleteItem) -> some View {
-        if showsMediaDownloadCompactDual, let snap = nowPlaying.snapshot {
-            mediaDownloadDualRow(snap: snap, item: item)
-        } else if showsDownloadFocusCompactDual {
-            // 左下载 · 右计时。
-            IslandDualNotchWingRow(wingWidth: noticeCenter.slots.dualFlushWingWidth) {
-                DownloadCompactStandbyView(
-                    item: item,
-                    flushSide: .leading,
-                    bareWingContent: true
-                )
-            } right: {
-                FocusTimerStandbyView(
-                    snapshot: focusTimer.snapshot,
-                    flushSide: .trailing,
-                    bareWingContent: true,
-                    extendStepMinutes: focusTimerSettings.extendStepMinutes,
-                    onExtend: { FocusTimerSession.shared.extend() },
-                    onFinishEarly: { FocusTimerSession.shared.finishEarly() },
-                    onTogglePause: { FocusTimerSession.shared.toggleCountUpPause() }
-                )
-            }
+        if showsResidentCompactDual,
+           case .dual(let left, let right) = noticeCenter.slots.resolvedLayout
+        {
+            residentDualNotchRow(left: left, right: right)
         } else {
             // 仅下载：全岛方案 04。
             DownloadCompactStandbyView(item: item)

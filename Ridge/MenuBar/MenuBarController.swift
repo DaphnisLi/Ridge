@@ -57,9 +57,10 @@ final class MenuBarController: NSObject, NSWindowDelegate {
             forName: .ridgeOpenSettings,
             object: nil,
             queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] note in
+            let activateApp = (note.userInfo?[SettingsNavigator.activateAppUserInfoKey] as? Bool) ?? true
             Task { @MainActor in
-                self?.openSettings()
+                self?.presentSettings(activateApp: activateApp)
             }
         }
 
@@ -179,8 +180,13 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     }
 
     @objc private func openSettings() {
+        presentSettings(activateApp: true)
+    }
+
+    /// - Parameter activateApp: 菜单点开为 true；调试 relaunch 为 false，窗可见但不抢键盘前台。
+    private func presentSettings(activateApp: Bool) {
         let openedAt = Date()
-        AppLog.warn("Settings", "打开设置窗")
+        AppLog.warn("Settings", "打开设置窗", ["activateApp": activateApp])
         // 先于 orderFront 标记展示 + 开会话，避免岛窗盖住标题栏时尚未穿透。
         isSettingsPresented = true
         // 设置打开期间进入 regular，才能被 ⌘Tab 切回来；关闭后再变回 accessory。
@@ -193,8 +199,13 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         // NavigationSplitView 侧栏会在首帧之后再参与布局，可能把窗往右撑开；
         // 因此先居中一次，orderFront 后再钉尺寸并二次居中。
         applyDefaultSizeAndCenter(window, on: screen)
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if activateApp {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            // 只把窗露出来，不 activate：前台键盘仍留在当前 App（如 Cursor）。
+            window.orderFrontRegardless()
+        }
 
         // 先把窗画出来，下一拍再钉岛，避免「建窗 + 展开岛」同帧抢主线程。
         DispatchQueue.main.async {
@@ -202,9 +213,10 @@ final class MenuBarController: NSObject, NSWindowDelegate {
             self.syncIslandPreviewForCurrentSection()
             let visible = screen?.visibleFrame ?? .zero
             let frame = window.frame
-            AppLog.warn("Settings", "设置窗已前置", [
+            AppLog.warn("Settings", activateApp ? "设置窗已前置" : "设置窗已展示（不抢前台）", [
                 "ms": Int(Date().timeIntervalSince(openedAt) * 1000),
                 "section": SettingsNavigator.shared.section.rawValue,
+                "activateApp": activateApp,
                 "frameW": Int(frame.width),
                 "leftGap": Int(frame.minX - visible.minX),
                 "rightGap": Int(visible.maxX - frame.maxX)

@@ -35,15 +35,21 @@ struct ColorPickTipIslandView: View {
     private var iconSize: CGFloat { compact ? 11 : 12 }
 
     var body: some View {
-        HStack(spacing: 0) {
+        IslandNotchWingTipRow(
+            wingWidth: wingWidth,
+            centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                notchWidth: notchWidth,
+                isCapsulePresentation: usesCapsulePresentation
+            ),
+            height: barHeight,
+            totalWidth: totalWidth,
+            leftAlignment: .leading,
+            rightAlignment: .trailing
+        ) {
             leftCluster
-                .frame(width: usesCapsulePresentation ? wingWidth : wingWidth + notchWidth * 0.28, alignment: .leading)
-            Spacer(minLength: 0)
+        } right: {
             rightCluster
-                .fixedSize(horizontal: true, vertical: false)
         }
-        .frame(width: totalWidth, height: barHeight)
-        .clipped()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.Shelf.colorPickFirstTip)
     }
