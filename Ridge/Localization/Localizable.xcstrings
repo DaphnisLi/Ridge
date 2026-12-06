@@ -3576,6 +3576,17 @@
         }
       }
     },
+    "media.a11y.open_source": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开播放源应用"
+          }
+        }
+      }
+    },
     "media.queue.empty": {
       "extractionState": "manual",
       "localizations": {

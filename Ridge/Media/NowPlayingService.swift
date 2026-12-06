@@ -235,7 +235,14 @@ final class NowPlayingService: ObservableObject {
     func openQueue() {
         let bundle = snapshot?.bundleIdentifier
         AppLog.info("Media", "打开播放列表（激活宿主）", ["bundle": bundle ?? "nil"])
-        activateNowPlayingApp()
+        activateNowPlayingApp(reason: "queue")
+    }
+
+    /// 展开封面点按：把当前 Now Playing 宿主 App 提到前台（PRODUCT §5.2.1）。
+    func openSourceApp() {
+        let bundle = snapshot?.bundleIdentifier
+        AppLog.info("Media", "点封面打开播放源", ["bundle": bundle ?? "nil"])
+        activateNowPlayingApp(reason: "artwork")
     }
 
     /// 播放设备：打开系统声音设置（AirPlay / 输出设备在此切换）。
@@ -253,29 +260,62 @@ final class NowPlayingService: ObservableObject {
         AppLog.warn("Media", "无法打开系统声音设置")
     }
 
-    private func activateNowPlayingApp() {
-        guard let bundle = snapshot?.bundleIdentifier,
-              !bundle.isEmpty,
-              !bundle.hasPrefix("app.daphnis.Ridge")
+    /// 优先激活已在跑的宿主；Helper bundle 剥到父级；都没有则按 bundle 启动。
+    private func activateNowPlayingApp(reason: String) {
+        guard let raw = snapshot?.bundleIdentifier,
+              !raw.isEmpty,
+              !raw.hasPrefix("app.daphnis.Ridge")
         else {
-            AppLog.debug("Media", "无可用宿主 bundle，跳过激活")
+            AppLog.debug("Media", "无可用宿主 bundle，跳过激活", ["reason": reason])
             return
         }
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
-        if let app = apps.first {
-            _ = app.activate(options: [.activateAllWindows])
-            return
+
+        var candidates = [raw]
+        for parent in SoundHostAppResolver.parentBundleIDCandidates(raw) where !candidates.contains(parent) {
+            candidates.append(parent)
         }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else {
-            AppLog.warn("Media", "找不到宿主 App", ["bundle": bundle])
-            return
-        }
-        let config = NSWorkspace.OpenConfiguration()
-        NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
-            if let error {
-                AppLog.warn("Media", "打开宿主 App 失败", ["error": error.localizedDescription])
+
+        for bundle in candidates {
+            let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
+            if let app = apps.first {
+                let ok = app.activate(options: [.activateAllWindows])
+                AppLog.info("Media", "已激活播放源 App", [
+                    "reason": reason,
+                    "bundle": bundle,
+                    "from": raw,
+                    "ok": ok
+                ])
+                return
             }
         }
+
+        for bundle in candidates {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else {
+                continue
+            }
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = true
+            AppLog.info("Media", "正在打开播放源 App", [
+                "reason": reason,
+                "bundle": bundle,
+                "from": raw
+            ])
+            NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
+                if let error {
+                    AppLog.warn("Media", "打开宿主 App 失败", [
+                        "bundle": bundle,
+                        "error": error.localizedDescription
+                    ])
+                }
+            }
+            return
+        }
+
+        AppLog.warn("Media", "找不到宿主 App", [
+            "reason": reason,
+            "bundle": raw,
+            "candidates": candidates.joined(separator: ",")
+        ])
     }
 
     // MARK: - Internals

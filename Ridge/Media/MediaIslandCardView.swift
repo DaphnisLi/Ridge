@@ -161,6 +161,8 @@ struct MediaIslandCardView: View {
     var onPrevious: (() -> Void)?
     var onNext: (() -> Void)?
     var onSeek: ((Double) -> Void)?
+    /// 点封面打开当前播放源宿主 App；设置预览不传。
+    var onOpenSource: (() -> Void)?
     /// 设置预览关动画，避免库卡/详情 TimelineView 30fps 拖垮设置窗。
     var animatedEqualizer: Bool = true
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
@@ -751,10 +753,11 @@ struct MediaIslandCardView: View {
         .contentShape(Circle())
     }
 
+    @ViewBuilder
     private func artworkView(side: CGFloat) -> some View {
-        let corner = max(6, side * 0.22)
+        let corner = max(6, side * MediaExpandedMetrics.artworkCornerRatio)
         let badge = max(11, side * 0.36)
-        return ZStack(alignment: .bottomTrailing) {
+        let content = ZStack(alignment: .bottomTrailing) {
             ZStack {
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
                     .fill(Color.white.opacity(0.10))
@@ -794,6 +797,18 @@ struct MediaIslandCardView: View {
             }
         }
         .frame(width: side, height: side)
+        .contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+
+        // 整块封面可点（含角标空白）；设置预览不传 onOpenSource。
+        if let onOpenSource {
+            Button(action: onOpenSource) {
+                content
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.Media.openSourceA11y)
+        } else {
+            content
+        }
     }
 
     /// 灰胶囊进度：时间与轨同一行；无封面色、无拇指（对照系统媒体岛）。

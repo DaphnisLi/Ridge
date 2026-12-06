@@ -52,7 +52,8 @@ final class MediaNowPlayingWidget: IslandWidget {
                 onTogglePlay: { [weak self] in self?.service.togglePlayPause() },
                 onPrevious: { [weak self] in self?.service.previousTrack() },
                 onNext: { [weak self] in self?.service.nextTrack() },
-                onSeekFraction: { [weak self] fraction in self?.seek(fraction: fraction) }
+                onSeekFraction: { [weak self] fraction in self?.seek(fraction: fraction) },
+                onOpenSource: { [weak self] in self?.service.openSourceApp() }
             )
         )
     }
@@ -295,6 +296,7 @@ private struct MediaNowPlayingLiveView: View {
     let onPrevious: () -> Void
     let onNext: () -> Void
     let onSeekFraction: (Double) -> Void
+    let onOpenSource: () -> Void
 
     var body: some View {
         MediaIslandCardView(
@@ -310,7 +312,8 @@ private struct MediaNowPlayingLiveView: View {
             onTogglePlay: onTogglePlay,
             onPrevious: onPrevious,
             onNext: onNext,
-            onSeek: onSeekFraction
+            onSeek: onSeekFraction,
+            onOpenSource: onOpenSource
         )
     }
 }

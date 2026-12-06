@@ -1256,6 +1256,7 @@ enum L10n {
         static var repeatA11y: String { tr("media.a11y.repeat", "循环播放") }
         static var queueA11y: String { tr("media.a11y.queue", "播放列表") }
         static var routeA11y: String { tr("media.a11y.route", "播放设备") }
+        static var openSourceA11y: String { tr("media.a11y.open_source", "打开播放源应用") }
         static var queueEmpty: String { tr("media.queue.empty", "暂无可读的播放列表") }
         static var queueUnsupported: String {
             tr("media.queue.unsupported", "当前播放源不支持读取列表")
