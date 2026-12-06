@@ -140,6 +140,12 @@ enum RecurringRegressionManifest {
             testNamePrefixes: [
                 "test_islandNoticeBehavior_launchQuiet"
             ]
+        ),
+        Entry(
+            id: "download-peninsula-progress-too-tall",
+            testNamePrefixes: [
+                "test_downloadPeninsulaProgress_"
+            ]
         )
     ]
 

@@ -222,23 +222,12 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
             if usesCapsulePresentation { return 0 }
             return IslandChrome.notchRightOrbGap
         }()
-        // 有刘海：翼内贴刘海侧钉死 1pt 空位（同 IslandNotchWingTipRow；禁 padding；内容定宽+clipped 防吃缝）。
-        let notchSideGap: CGFloat = usesCapsulePresentation ? 0 : IslandChrome.wingTipNotchSideGap
-        let leftInnerW = max(0, leftContentW - notchSideGap)
-        let rightInnerW = max(0, rightW - (rightIsOrb ? 0 : notchSideGap))
+        // 双槽内容占满整翼宽（下载底缘进度须铺满半岛；文案/图标靠各翼 bare padding 离刘海。
+        // 满岛翼 tip 仍用 IslandNotchWingTipRow 钉死 1pt，勿与双槽混用）。
         return HStack(spacing: 0) {
-            HStack(spacing: 0) {
-                left()
-                    .frame(width: leftInnerW, height: height, alignment: .center)
-                    .clipped()
-                if notchSideGap > 0 {
-                    Color.clear
-                        .frame(width: notchSideGap, height: height)
-                        .layoutPriority(1)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(width: leftContentW, height: height)
+            left()
+                .frame(width: leftContentW, height: height, alignment: .center)
+                .clipped()
             if leftUnderlap > 0 {
                 Color.clear
                     .frame(width: leftUnderlap, height: height)
@@ -260,22 +249,12 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
             Group {
                 if rightIsOrb {
                     // 圆岛禁止 .clipped()：外框 clip 曾把 Ø32 切成异形黑块。
-                    // 圆岛与刘海已有 notchRightOrbGap，勿再叠 notchSideGap。
                     right()
                         .frame(width: rightW, height: height, alignment: .center)
                 } else {
-                    HStack(spacing: 0) {
-                        if notchSideGap > 0 {
-                            Color.clear
-                                .frame(width: notchSideGap, height: height)
-                                .layoutPriority(1)
-                                .accessibilityHidden(true)
-                        }
-                        right()
-                            .frame(width: rightInnerW, height: height, alignment: .center)
-                            .clipped()
-                    }
-                    .frame(width: rightW, height: height)
+                    right()
+                        .frame(width: rightW, height: height, alignment: .center)
+                        .clipped()
                 }
             }
         }

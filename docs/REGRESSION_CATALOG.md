@@ -39,6 +39,7 @@
 | `capsule-idle-empty-black` | 空闲仍露出空黑岛 / 外接悬停不显 | ≥11 | 外接空黑；**有刘海空闲叠假刘海**；**会前提示无快照仍占槽→空黑刘海壳**；跨屏漏收；它屏压坏媒体；勾选乱套 | `LockedInvariants.Capsule` 空闲藏条含非胶囊；无快照撤 meeting tip；MultiDisplay；`test_lockedInvariants_*` / `test_meetingLabSample_*` |
 | `media-capsule-expanded-clipped` | 媒体展开裁切底栏 / 角钮缺失 | 5 | 底栏裁切；底空黑；开路由晃；顶距/虚高下限 | 禁无 chrome report；顶上探公式；`bottomInset` 2；进度↔钮 0；`idealContentHeight`；禁动 Locked `contentBottom`；`test_uiStyleLock_mediaExpandedPanel` |
 | `launch-quiet-tip-flood` | 冷启动刷环境 tip / 晚到接入 tip | 2 | 启动或十余秒内外设接入连弹 | 12s present 静默 + 30s 接入宽限并入已知；`test_islandNoticeBehavior_launchQuiet*` |
+| `download-peninsula-progress-too-tall` | 下载半岛进度不像边缘线 / 未铺满翼宽 | 2 | 底边粗条偏高；进度跟上行 padding 内缩 | 1.5pt 叠翼壳底 overlay 再 clip；`test_downloadPeninsulaProgress_*` |
 
 ---
 
@@ -594,6 +595,26 @@
 - **相关代码:** `IslandStyleGallerySection.liveMediaRows`、`MediaSettingsPane.stageOption`  
 - **自动化:** 不强制（occurrences=1）
 
+### download-peninsula-progress-too-tall — 下载半岛进度不像边缘线 / 未铺满翼宽
+
+- **recurring:** true  
+- **occurrences:** 2（2026-12-06：① 半岛进度仍显成悬浮条偏高；② 进度未铺满整翼、跟上行 padding 内缩）  
+- **症状:** 下载+计时等半岛进行中，底边进度像粗条浮在翼内；或左右缩进、不像整条半岛边缘  
+- **根因倾向:** ① 曾用与全岛同款胶囊高 / GeoReader 撑高；底轨灰底像「条」。② 进度 `overlay` 叠在带 `islandBareFlushWingContent` / 水平 padding 的上行上 → 宽被吃掉  
+- **防护:** `DownloadPeninsulaEdgeProgress`：约 **1.5pt**；**底轨铺满整翼宽** + 白填充按进度；叠在翼壳 `overlay(alignment: .bottom)`；双槽内容占满 `wingWidth`（禁再裁 `wing-1` 导致底缘短一截）；再 `clipShape`  
+- **相关代码:** `DownloadCompactStandbyView.peninsulaBody` / `DownloadPeninsulaEdgeProgress` / `IslandDualNotchWingRow`  
+- **自动化:** `test_downloadPeninsulaProgress_edgeLineHeightIsHairline`
+
+### download-full-island-progress-under-notch — 下载全岛进度条穿刘海被盖住
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-06：进行中全岛进度条横穿摄像头中空，内容顶对齐底下留空）  
+- **症状:** 浏览器下载仅全岛时，中段白色进度条被硬件刘海挡住；整行偏上、壳下半空黑  
+- **根因倾向:** 全岛 HStack 把进度槽铺满左簇与百分比之间（含刘海中空）；内容框短于壳高且壳 `alignment: .top`  
+- **防护:** 有刘海时左翼 \| `wingTipCenterClearWidth` \| 右翼进度+百分比（左右均分剩余宽、贴刘海 1pt；禁条穿中空）；壳宽 `max(刘海×scale, 380)`；高等于 `compactPanelHeight` 垂直居中  
+- **相关代码:** `DownloadCompactStandbyView.fullIslandDownloadingRow` / `IslandContentView.downloadCompactBody`  
+- **自动化:** 不强制（occurrences=1）
+
 ### download-complete-preview-collapse — 测试台下载「整岛」样张塌成竖条
 
 - **recurring:** false  
@@ -670,6 +691,8 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-06 | 下载半岛进度铺满整翼 + 1.5pt 边缘线；recurring `download-peninsula-progress-too-tall` |
+| 2026-12-06 | 下载全岛进度条避开刘海中空并垂直居中；catalog `download-full-island-progress-under-notch` |
 | 2026-12-06 | 测试台会议样张抗日历 tick 清除；空快照撤 tip 槽防假刘海；恢复测试台工具钮 |
 | 2026-12-06 | 测试台会议样张抗日历 tick 清除；空快照撤 tip 槽防假刘海；恢复测试台工具钮 |
 | 2026-12-06 | 收起后宽轴弹簧收尾禁 snap/morph，去掉收缩态先跳一下；水平扩缩保留 |

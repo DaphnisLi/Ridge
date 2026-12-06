@@ -1225,12 +1225,16 @@ private struct IslandBody: View {
         {
             residentDualNotchRow(left: left, right: right)
         } else {
-            // 仅下载：全岛方案 04。
+            // 仅下载：全岛；宽与壳 compactSize 一致，高=收起壳高，行垂直居中（禁顶对齐进盲区）。
+            let width = max(
+                notchWidth * NotchGeometry.compactScale,
+                NotchGeometry.downloadCompactWidth
+            )
             DownloadCompactStandbyView(item: item)
-                .padding(.horizontal, 10)
                 .frame(
-                    width: NotchGeometry.downloadCompactWidth,
-                    height: compactContentHeight
+                    width: width,
+                    height: NotchGeometry.compactPanelHeight(notchHeight: notchHeight),
+                    alignment: .center
                 )
         }
     }

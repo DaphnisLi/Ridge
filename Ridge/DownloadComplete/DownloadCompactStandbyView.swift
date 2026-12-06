@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// 下载常驻（产品 **C**，同档内高于计时；非瞬时 D tip）：
-/// - **进行中全岛**：图标 + `Download` + 中段 80% 进度条 + 右百分比
-/// - **进行中半岛**：上行图标 + `Download` + 百分比；同款进度条贴底
+/// - **进行中全岛**：有刘海 = 左图标+`Download` | 中空 | 右 80% 进度+百分比；胶囊连续排布
+/// - **进行中半岛**：上行图标 + `Download` + 百分比；底缘约 1.5pt 白边进度贴齐半岛边
 /// - **完成**：全岛勾 + `Download` /「打开」；半岛 `Download` + 绿勾，悬停 morph「打开」
 /// 根视图不加外圈 padding。测试台 tip 时长覆盖不影响本常驻。
 struct DownloadCompactStandbyView: View {
@@ -18,22 +18,33 @@ struct DownloadCompactStandbyView: View {
 
     @ObservedObject private var downloadSettings = DownloadCompleteSettings.shared
     @Environment(\.islandNotchWidth) private var envNotchWidth
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
     @State private var localHover = false
 
     private let checkGreen = Color(red: 0.325, green: 0.882, blue: 0.435)
     private let speedGreen = IslandFlushWingStyle.accentSuccess
     private let iconSide: CGFloat = 14
     private let leftClusterSpacing: CGFloat = IslandFlushWingStyle.iconLabelSpacing
-    /// 进度条基准高；绘制时 × `progressBarScale`（PRODUCT §5.16）。
+    /// 全岛进度条基准高；绘制时 × `progressBarScale`（PRODUCT §5.16）。
     private static let progressBarHeight: CGFloat = 6
-    /// 全岛中段 / 半岛底边：同款进度条相对可用宽与高的比例。
+    /// 全岛右簇：进度条相对可用宽与高的比例。
     private static let progressBarScale: CGFloat = 0.8
     private static var scaledProgressBarHeight: CGFloat {
         progressBarHeight * progressBarScale
     }
+    /// 半岛底边缘线高：贴齐翼底缘，禁再套全岛胶囊高（PRODUCT §5.16）。
+    static let peninsulaEdgeProgressHeight: CGFloat = DownloadPeninsulaProgressMetrics.edgeLineHeight
 
     private var notchWidth: CGFloat {
         envNotchWidth > 40 ? envNotchWidth : previewNotchWidth
+    }
+
+    /// 有刘海时全岛中空宽度；胶囊态为 0（连续排布）。
+    private var centerClearWidth: CGFloat {
+        IslandChrome.wingTipCenterClearWidth(
+            notchWidth: notchWidth,
+            isCapsulePresentation: usesCapsulePresentation
+        )
     }
 
     /// 0…100 整数；无可信总长时为 0。
@@ -102,6 +113,7 @@ struct DownloadCompactStandbyView: View {
     private var peninsulaBody: some View {
         let side = flushSide ?? .trailing
         let shape = IslandFlushWingStyle.capsuleShape(side: side)
+        // 内容 ZStack；底边缘线叠在整翼壳上（clip 前），才是半岛轮廓边而非内容区悬浮条。
         let stack = ZStack {
             peninsulaIdleLayer
                 .opacity(showsPeninsulaOpenMorph ? 0 : 1)
@@ -111,6 +123,14 @@ struct DownloadCompactStandbyView: View {
                 .opacity(showsPeninsulaOpenMorph ? 1 : 0)
                 .scaleEffect(showsPeninsulaOpenMorph ? 1 : 0.95)
                 .allowsHitTesting(showsPeninsulaOpenMorph)
+        }
+        .overlay(alignment: .bottom) {
+            if phase == .downloading {
+                DownloadPeninsulaEdgeProgress(fraction: progressFraction)
+                    .opacity(showsPeninsulaOpenMorph ? 0 : 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
 
         if bareWingContent {
@@ -139,14 +159,8 @@ struct DownloadCompactStandbyView: View {
         Group {
             switch phase {
             case .downloading:
-                // 上行有内边；底边进度条铺满半岛宽、中性色（PRODUCT §5.16）。
-                ZStack(alignment: .bottom) {
-                    peninsulaDownloadingHeader
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                    DownloadPeninsulaProgressBar(fraction: progressFraction)
-                        .frame(height: Self.scaledProgressBarHeight)
-                        .frame(maxWidth: .infinity)
-                }
+                peninsulaDownloadingHeader
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             case .completed:
                 peninsulaCompletedRow
             }
@@ -200,42 +214,69 @@ struct DownloadCompactStandbyView: View {
         return AnyView(row.padding(.horizontal, IslandFlushWingStyle.horizontalPadding))
     }
 
-    /// 全岛进行中行：图标 · Download · 中段 80% 进度条（靠右）· 百分比。
+    /// 全岛进行中：有刘海 = 左翼 | 中空 | 右进度；左右翼均分剩余宽（跟父级宽，预览 290 / 真岛 380+ 皆可）。
     private var fullIslandDownloadingRow: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: leftClusterSpacing) {
-                leadIcon
-                    .frame(width: iconSide)
-                Text(L10n.DownloadComplete.downloadingLabel)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.95))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(1)
-            }
-            .layoutPriority(1)
+        let clear = centerClearWidth
+        let notchGap = clear > 0.5 ? IslandChrome.wingTipNotchSideGap : 0
+        return HStack(spacing: 0) {
+            fullIslandLeadCluster
+                .padding(.leading, 10)
+                .padding(.trailing, notchGap)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
 
+            if clear > 0.5 {
+                Color.clear
+                    .frame(width: clear)
+                    .layoutPriority(1)
+                    .accessibilityHidden(true)
+            }
+
+            fullIslandTrailingProgressCluster
+                .padding(.leading, notchGap)
+                .padding(.trailing, 10)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .clipped()
+        }
+    }
+
+    private var fullIslandLeadCluster: some View {
+        HStack(spacing: leftClusterSpacing) {
+            leadIcon
+                .frame(width: iconSide)
+            Text(L10n.DownloadComplete.downloadingLabel)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.95))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .layoutPriority(1)
+        }
+    }
+
+    /// 右簇：进度条宽/高 × scale 靠右 + 百分比（禁穿刘海中空）。
+    private var fullIslandTrailingProgressCluster: some View {
+        HStack(spacing: 8) {
             fullIslandProgressBarSlot
                 .layoutPriority(0)
-
             Text(progressPercentText)
                 .font(.system(size: 13, weight: .semibold).monospacedDigit())
                 .foregroundStyle(Color.white.opacity(0.95))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
         }
     }
 
-    /// 全岛中段槽：条宽/高 × scale，**靠右**对齐，离开刘海中空。
+    /// 右簇进度槽：条宽/高 × scale，**靠右**对齐。GeoReader 仅嵌在已定宽翼内，勿作全岛根。
     private var fullIslandProgressBarSlot: some View {
         Color.clear
-            .frame(minWidth: max(notchWidth * 0.35, 48), maxWidth: .infinity)
+            .frame(minWidth: 36, maxWidth: .infinity)
             .frame(height: Self.progressBarHeight)
             .overlay {
                 GeometryReader { geo in
                     DownloadPeninsulaProgressBar(fraction: progressFraction)
                         .frame(
-                            width: geo.size.width * Self.progressBarScale,
+                            width: max(24, geo.size.width * Self.progressBarScale),
                             height: Self.scaledProgressBarHeight
                         )
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .trailing)
@@ -291,13 +332,17 @@ struct DownloadCompactStandbyView: View {
                 "label": L10n.DownloadComplete.downloadingLabel,
                 "progressPct": progressPercentText,
                 "speedBps": Int(speedBytesPerSecond ?? -1),
-                "notch": Int(notchWidth)
+                "notch": Int(notchWidth),
+                "centerClear": Int(centerClearWidth),
+                "capsule": usesCapsulePresentation
             ])
         }
     }
 
     private var fullIslandCompletedBody: some View {
-        HStack(spacing: 0) {
+        let clear = centerClearWidth
+        let notchGap = clear > 0.5 ? IslandChrome.wingTipNotchSideGap : 0
+        return HStack(spacing: 0) {
             HStack(spacing: leftClusterSpacing) {
                 leadIcon
                     .frame(width: iconSide)
@@ -305,19 +350,36 @@ struct DownloadCompactStandbyView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.white.opacity(0.95))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .layoutPriority(1)
             }
-            .layoutPriority(1)
+            .padding(.leading, 10)
+            .padding(.trailing, notchGap)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .clipped()
             .contentShape(Rectangle())
             .onTapGesture(perform: performTap)
             .accessibilityAddTraits(.isButton)
 
-            Spacer(minLength: max(notchWidth * 0.35, 24))
-                .contentShape(Rectangle())
-                .onTapGesture(perform: performTap)
-                .accessibilityHidden(true)
+            if clear > 0.5 {
+                Color.clear
+                    .frame(width: clear)
+                    .layoutPriority(1)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: performTap)
+                    .accessibilityHidden(true)
+            } else {
+                Spacer(minLength: 24)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: performTap)
+                    .accessibilityHidden(true)
+            }
 
             openBadge
+                .padding(.leading, notchGap)
+                .padding(.trailing, 10)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .clipped()
         }
     }
 
@@ -428,7 +490,64 @@ extension DownloadCompactStandbyView {
     }
 }
 
-// MARK: - Peninsula progress
+// MARK: - Peninsula edge progress（贴底边缘线）
+
+/// 半岛底缘进度令牌（测试可钉）。
+enum DownloadPeninsulaProgressMetrics {
+    /// 贴底边缘线高；禁抬成悬浮条。
+    static let edgeLineHeight: CGFloat = 1.5
+}
+
+/// 半岛底缘进度：约 1.5pt；**底轨铺满整翼宽**，白填充按进度覆盖（PRODUCT §5.16）。
+private struct DownloadPeninsulaEdgeProgress: View {
+    var fraction: Double?
+
+    @State private var indeterminatePhase: CGFloat = 0
+
+    private var lineHeight: CGFloat { DownloadPeninsulaProgressMetrics.edgeLineHeight }
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = max(geo.size.width, 1)
+            let h = max(geo.size.height, 1)
+            ZStack(alignment: .leading) {
+                // 底轨：始终铺满整翼，进度条「充满半岛」的视觉域。
+                Rectangle()
+                    .fill(Color.white.opacity(0.18))
+                    .frame(width: w, height: h)
+                if let fraction, fraction >= 0 {
+                    let fill = min(1, max(0.04, fraction))
+                    Rectangle()
+                        .fill(Color.white)
+                        .frame(width: w * fill, height: h)
+                } else {
+                    Rectangle()
+                        .fill(Color.white.opacity(0.55))
+                        .frame(width: w * 0.28, height: h)
+                        .offset(x: (w - w * 0.28) * indeterminatePhase)
+                }
+            }
+            .frame(width: w, height: h, alignment: .bottomLeading)
+        }
+        .frame(height: lineHeight)
+        .frame(maxWidth: .infinity)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityHidden(true)
+        .onAppear {
+            AppLog.debug("Download", "半岛底边缘线上岛", [
+                "height": lineHeight,
+                "hasFraction": fraction != nil,
+                "fullWidthTrack": true
+            ])
+            guard fraction == nil else { return }
+            withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: true)) {
+                indeterminatePhase = 1
+            }
+        }
+    }
+}
+
+// MARK: - Full-island capsule progress
 
 private struct DownloadPeninsulaProgressBar: View {
     var fraction: Double?
@@ -468,7 +587,9 @@ private struct DownloadPeninsulaProgressBar: View {
             withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: true)) {
                 indeterminatePhase = 1
             }
-            AppLog.debug("Download", "进度条不确定态扫动", ["white": true])
+            AppLog.debug("Download", "全岛进度条不确定态扫动", [
+                "white": true
+            ])
         }
     }
 }

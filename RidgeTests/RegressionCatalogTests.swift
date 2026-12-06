@@ -3335,6 +3335,22 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.copiedNotice"))
     }
 
+    func test_downloadPeninsulaProgress_edgeLineHeightIsHairline() {
+        // catalog: download-peninsula-progress-too-tall — 半岛底缘须是细边缘线，禁抬成悬浮条。
+        XCTAssertEqual(DownloadPeninsulaProgressMetrics.edgeLineHeight, 1.5, accuracy: 0.01)
+        XCTAssertEqual(
+            DownloadCompactStandbyView.peninsulaEdgeProgressHeight,
+            DownloadPeninsulaProgressMetrics.edgeLineHeight,
+            accuracy: 0.01
+        )
+        // 底轨须能铺满整翼：双槽翼宽令牌 > 0，边缘线高远小于翼高。
+        XCTAssertEqual(IslandChrome.dualFlushLeftWingWidth, 100, accuracy: 0.01)
+        XCTAssertLessThan(
+            DownloadPeninsulaProgressMetrics.edgeLineHeight * 4,
+            IslandFlushWingStyle.height
+        )
+    }
+
     @MainActor
     func test_downloadComplete_layoutBetweenMediaAndFocus() {
         // 仅下载 → 全岛
