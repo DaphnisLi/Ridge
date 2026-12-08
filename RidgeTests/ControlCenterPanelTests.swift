@@ -82,6 +82,17 @@ final class ControlCenterPanelTests: XCTestCase {
             ControlCenterChrome.tileGlassTintBottomOpacity,
             ControlCenterChrome.tileGlassTintTopOpacity
         )
+        // 玻璃反射：顶部亮带必须强于中段，底部内阴影轻微（禁死黑）。
+        XCTAssertGreaterThan(ControlCenterChrome.tileSheenTopOpacity, 0.15)
+        XCTAssertLessThan(ControlCenterChrome.tileSheenTopOpacity, 0.45)
+        XCTAssertGreaterThan(ControlCenterChrome.tileSheenTopOpacity, ControlCenterChrome.tileSheenMidOpacity)
+        XCTAssertGreaterThan(ControlCenterChrome.tileInnerBottomShade, 0.02)
+        XCTAssertLessThan(ControlCenterChrome.tileInnerBottomShade, 0.15)
+        // 内缘柔光反射：明显可见的白晕（苹果控制中心同款强反光）。
+        XCTAssertGreaterThan(ControlCenterChrome.tileReflectionGlowOpacity, 0.2)
+        XCTAssertLessThan(ControlCenterChrome.tileReflectionGlowOpacity, 0.8)
+        XCTAssertGreaterThan(ControlCenterChrome.tileReflectionGlowWidth, 2)
+        XCTAssertGreaterThan(ControlCenterChrome.tileReflectionGlowBlur, 2)
         // 面板：若隐若现的雾（无底罩、无形状、无玻璃感）；磁贴：音乐展开同款玻璃 + 淡淡黑。
         XCTAssertGreaterThan(ControlCenterChrome.panelCorner, 20)
         // 上下透明高光缘线：弧段渐隐到半圆中线；左右不加线。

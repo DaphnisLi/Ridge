@@ -49,6 +49,19 @@ enum ControlCenterChrome {
     static let tileGlassTintTopOpacity: CGFloat = 0.32
     static let tileGlassTintBottomOpacity: CGFloat = 0.24
 
+    // MARK: - 玻璃反射（对齐苹果控制中心按钮的强玻璃感）
+
+    /// 上方反射亮带：顶部最亮，向下快速衰减（玻璃弧面反光）。
+    static let tileSheenTopOpacity: CGFloat = 0.28
+    static let tileSheenMidOpacity: CGFloat = 0.08
+    /// 内缘柔光反射：顶部白晕沿弧线晕开（强玻璃感的主要来源）。
+    static let tileReflectionGlowOpacity: CGFloat = 0.55
+    static let tileReflectionGlowWidth: CGFloat = 4
+    static let tileReflectionGlowBlur: CGFloat = 4
+    static let tileReflectionGlowFade: CGFloat = 0.3
+    /// 底部内侧压暗：拉出玻璃厚度，让底部缘线更跳。
+    static let tileInnerBottomShade: CGFloat = 0.07
+
     // MARK: - 缘线（上下透明高光；弧段渐隐到半圆中线）
 
     /// 磁贴上下缘线：半透明白（玻璃高光），禁粉笔实白。
@@ -226,6 +239,33 @@ struct ControlCenterClearGlassBackground: View {
                 }
                 Capsule()
                     .fill(tileSmokeGradient)
+                    .allowsHitTesting(false)
+                // 上方反射亮带：玻璃弧面高光（苹果控制中心按钮同款观感）。
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white.opacity(ControlCenterChrome.tileSheenTopOpacity), location: 0),
+                                .init(color: .white.opacity(ControlCenterChrome.tileSheenMidOpacity), location: 0.3),
+                                .init(color: .clear, location: 0.58)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .allowsHitTesting(false)
+                // 底部内侧压暗：做出玻璃厚度。
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.62),
+                                .init(color: .black.opacity(ControlCenterChrome.tileInnerBottomShade), location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
                     .allowsHitTesting(false)
             }
             .clipShape(Capsule())
@@ -502,24 +542,46 @@ struct ControlCenterTileEdgeHairlinesOverlay: View {
         if !ControlCenterChrome.tileEdgeHairlineColorless,
            ControlCenterChrome.tileEdgeHairlineOpacityVertical > 0.001
         {
-            Capsule()
-                .strokeBorder(
-                    Color.white.opacity(ControlCenterChrome.tileEdgeHairlineOpacityVertical),
-                    lineWidth: ControlCenterChrome.tileEdgeHairlineWidth
-                )
-                // 上下满强度，向竖直中线渐隐：弧段按高度比例衰减，到半圆中线收尽；左右不出竖线。
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .white, location: 0),
-                            .init(color: .clear, location: 0.5),
-                            .init(color: .white, location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
+            ZStack {
+                // 内缘柔光反射：顶部（和底部）白晕沿弧线晕开，做出强玻璃反光。
+                Capsule()
+                    .strokeBorder(
+                        Color.white.opacity(ControlCenterChrome.tileReflectionGlowOpacity),
+                        lineWidth: ControlCenterChrome.tileReflectionGlowWidth
                     )
-                }
-                .allowsHitTesting(false)
+                    .blur(radius: ControlCenterChrome.tileReflectionGlowBlur)
+                    .mask {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white, location: 0),
+                                .init(color: .clear, location: ControlCenterChrome.tileReflectionGlowFade),
+                                .init(color: .white, location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    .allowsHitTesting(false)
+                Capsule()
+                    .strokeBorder(
+                        Color.white.opacity(ControlCenterChrome.tileEdgeHairlineOpacityVertical),
+                        lineWidth: ControlCenterChrome.tileEdgeHairlineWidth
+                    )
+                    // 上下满强度，向竖直中线渐隐：弧段按高度比例衰减，到半圆中线收尽；左右不出竖线。
+                    .mask {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white, location: 0),
+                                .init(color: .clear, location: 0.5),
+                                .init(color: .white, location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    .allowsHitTesting(false)
+            }
+            .allowsHitTesting(false)
         }
     }
 }
