@@ -29,16 +29,12 @@ enum ControlCenterChrome {
     static let panelFogUsesHardShape = false
     /// 窗外缘透明羽化余量，避免模糊被窗框裁成硬边。
     static let panelFogBleed: CGFloat = 40
-    /// 整板极淡底罩（几乎看不见；兼作吞点击，禁全透明穿透）。
-    static let panelFogBaseOpacity: CGFloat = 0.04
-    /// 雾扩散模糊。
-    static let panelFogBlur: CGFloat = 48
-    /// 径向雾中心（叠在底罩上，仍极淡）。
-    static let panelFogCenterOpacity: CGFloat = 0.06
-    static let panelFogMidOpacity: CGFloat = 0.025
-    static let panelFogOuterOpacity: CGFloat = 0.0
-    /// 雾半径相对短边倍率（须在窗缘前收尽）。
-    static let panelFogRadiusFactor: CGFloat = 0.7
+    /// 雾：淡淡的黑、朦胧但要能看出来（很淡）。
+    static let panelFogOpacity: CGFloat = 0.10
+    /// 雾边羽化模糊（须 < 窗缘余量，禁在窗缘被裁出直边）。
+    static let panelFogBlur: CGFloat = 32
+    /// 雾形相对内容区内缩（配合模糊，保证在窗内收尽）。
+    static let panelFogMaskInset: CGFloat = 24
     /// 面板范围内吞点击（含缝隙），禁止穿透下层 App。
     static let panelAbsorbsClicksInBounds = true
     /// 遗留：旧整板玻璃 tint（雾蒙底不再用硬玻璃块）。
@@ -47,16 +43,9 @@ enum ControlCenterChrome {
 
     // MARK: - 磁贴熏黑（相对音乐底缘 veil，比面板更深）
 
-    static var tileSmokeAmount: Double {
-        MediaExpandedMetrics.smokedGlassBottomAmount
-    }
-
-    /// 相对音乐底缘 veil：约 0.22，磁贴偏淡（未命中态）。
-    static let tileSmokeOpacityScale: Double = 0.22
-
-    static var tileSmokeOpacity: Double {
-        MediaExpandedMetrics.smokedGlassVeilOpacity(from: tileSmokeAmount) * tileSmokeOpacityScale
-    }
+    /// 磁贴淡黑罩：压在 clear 玻璃上，上略深、下略淡（淡淡的黑，禁发白 / 禁成灰塑料）。
+    static let tileGlassTintTopOpacity: CGFloat = 0.42
+    static let tileGlassTintBottomOpacity: CGFloat = 0.34
 
     // MARK: - 缘线（透明无色；对齐音乐展开底缘）
 
@@ -161,41 +150,22 @@ final class ControlCenterHitAbsorbingView: NSView {
     }
 }
 
-/// 面板背后：极淡朦胧黑（几乎看不见）+ 可命中底罩（禁穿透）。
+/// 面板背后：淡淡的雾蒙黑（很淡，但看得出来；只有雾化羽化，禁任何形状/边界）。
 struct ControlCenterPanelWashBackground: View {
     var body: some View {
         GeometryReader { geo in
-            let radius = min(geo.size.width, geo.size.height)
-                * 0.5
-                * ControlCenterChrome.panelFogRadiusFactor
+            let inset = ControlCenterChrome.panelFogBleed + ControlCenterChrome.panelFogMaskInset
             ZStack {
-                // 整板极淡底：既朦胧，又让 AppKit 不把缝隙当全透明穿透。
-                Color.black.opacity(ControlCenterChrome.panelFogBaseOpacity)
-                RadialGradient(
-                    colors: [
-                        Color.black.opacity(ControlCenterChrome.panelFogCenterOpacity),
-                        Color.black.opacity(ControlCenterChrome.panelFogMidOpacity),
-                        Color.black.opacity(ControlCenterChrome.panelFogOuterOpacity)
-                    ],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: radius
-                )
-                .blur(radius: ControlCenterChrome.panelFogBlur)
-                .allowsHitTesting(false)
-                RadialGradient(
-                    colors: [
-                        Color.black.opacity(ControlCenterChrome.panelFogCenterOpacity * 0.5),
-                        Color.clear
-                    ],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: radius * 1.15
-                )
-                .blur(radius: ControlCenterChrome.panelFogBlur * 1.35)
-                .allowsHitTesting(false)
+                // 雾形 = 内缩椭圆 + 大半径羽化：整片没有直边，也不会碰到窗缘被裁切。
+                Color.black
+                    .opacity(ControlCenterChrome.panelFogOpacity)
+                    .mask {
+                        Ellipse()
+                            .padding(inset)
+                            .blur(radius: ControlCenterChrome.panelFogBlur)
+                    }
+                    .allowsHitTesting(false)
             }
-            // 故意不 clipShape：外形必须看不出来；底罩可命中。
             .contentShape(Rectangle())
         }
     }
@@ -213,17 +183,23 @@ struct ControlCenterQuietButtonStyle: ButtonStyle {
     }
 }
 
-/// 控制中心磁贴 / 按钮：胶囊椭圆（两端半圆）+ 桌面玻璃 + multiply 熏黑 + 玻璃质缘线。
+/// 控制中心磁贴 / 按钮：胶囊椭圆（两端半圆）+ 音乐展开同款 clear 玻璃 + multiply 熏黑。
 struct ControlCenterClearGlassBackground: View {
     var body: some View {
         GeometryReader { geo in
             let radius = min(geo.size.width, geo.size.height) * 0.5
             ZStack {
-                ControlCenterDesktopGlassView(cornerRadius: radius)
-                    .allowsHitTesting(false)
+                // 与音乐展开态同款：clear 玻璃打底，熏黑曲线压在玻璃上。
+                if #available(macOS 26.0, *) {
+                    Color.clear
+                        .glassEffect(.clear, in: Capsule())
+                        .allowsHitTesting(false)
+                } else {
+                    ControlCenterDesktopGlassView(cornerRadius: radius)
+                        .allowsHitTesting(false)
+                }
                 Capsule()
-                    .fill(Color.black.opacity(ControlCenterChrome.tileSmokeOpacity))
-                    .blendMode(.multiply)
+                    .fill(tileSmokeGradient)
                     .allowsHitTesting(false)
                 // 缘线透明无色：不叠白/有色描边（对齐音乐展开）。
                 if !ControlCenterChrome.tileEdgeHairlineColorless,
@@ -235,6 +211,18 @@ struct ControlCenterClearGlassBackground: View {
             .clipShape(Capsule())
             .allowsHitTesting(false)
         }
+    }
+
+    /// 淡淡的黑：上略深、下略淡。
+    private var tileSmokeGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.black.opacity(ControlCenterChrome.tileGlassTintTopOpacity),
+                Color.black.opacity(ControlCenterChrome.tileGlassTintBottomOpacity)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 }
 
@@ -592,7 +580,7 @@ struct ControlCenterDesktopGlassView: NSViewRepresentable {
         let effect = ControlCenterStaticTileFrostView(cornerRadius: cornerRadius)
         AppLog.debug("ControlCenter", "磁贴静态磨砂", [
             "corner": Int(cornerRadius),
-            "smoke": String(format: "%.3f", ControlCenterChrome.tileSmokeOpacity),
+            "tint": String(format: "%.2f", ControlCenterChrome.tileGlassTintTopOpacity),
             "liveGlass": ControlCenterChrome.tileUsesLiveLiquidGlass ? 1 : 0
         ])
         return effect

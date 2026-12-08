@@ -45,16 +45,17 @@ final class ControlCenterPanelTests: XCTestCase {
     }
 
     func test_controlCenter_panelWash_andTileSmoke_andHairlines() {
-        // 面板底：极淡朦胧黑；缝隙吞点击；磁贴熏黑×0.22；缘线透明无色。
+        // 面板底：极淡朦胧黑（无边界）；缝隙吞点击；磁贴=clear 玻璃+淡黑罩；缘线透明无色。
         XCTAssertFalse(ControlCenterChrome.panelFogUsesHardShape)
         XCTAssertTrue(ControlCenterChrome.panelAbsorbsClicksInBounds)
         XCTAssertGreaterThan(ControlCenterChrome.panelFogBleed, 20)
-        XCTAssertEqual(ControlCenterChrome.panelFogBaseOpacity, 0.04, accuracy: 0.005)
-        XCTAssertLessThan(ControlCenterChrome.panelFogBaseOpacity, 0.1)
         XCTAssertGreaterThan(ControlCenterChrome.panelFogBlur, 20)
-        XCTAssertEqual(ControlCenterChrome.panelFogCenterOpacity, 0.06, accuracy: 0.01)
-        XCTAssertLessThan(ControlCenterChrome.panelFogCenterOpacity, 0.12)
-        XCTAssertEqual(ControlCenterChrome.panelFogOuterOpacity, 0, accuracy: 0.01)
+        XCTAssertEqual(ControlCenterChrome.panelFogOpacity, 0.10, accuracy: 0.02)
+        // 只有雾化羽化、没有底罩/形状：内缩+模糊须在窗缘内收尽，禁露出直边长方形。
+        XCTAssertGreaterThan(ControlCenterChrome.panelFogMaskInset, 0)
+        XCTAssertLessThan(ControlCenterChrome.panelFogBlur, ControlCenterChrome.panelFogBleed)
+        XCTAssertLessThan(ControlCenterChrome.panelFogMaskInset, ControlCenterChrome.panelFogBleed)
+        XCTAssertLessThan(ControlCenterChrome.panelFogOpacity, 0.2)
         XCTAssertEqual(ControlCenterChrome.panelGlassTintAlpha, 0, accuracy: 0.001)
         XCTAssertLessThan(
             ControlCenterChrome.estimatedPanelHeight,
@@ -67,14 +68,16 @@ final class ControlCenterPanelTests: XCTestCase {
             "快捷行定高，面板随行数收束"
         )
         XCTAssertEqual(ControlCenterChrome.onTileSecondaryOpacity, 0.92, accuracy: 0.01)
-        XCTAssertEqual(ControlCenterChrome.tileSmokeOpacityScale, 0.22, accuracy: 0.001)
-        XCTAssertEqual(
-            ControlCenterChrome.tileSmokeOpacity,
-            MediaExpandedMetrics.smokedGlassVeilOpacity(
-                from: MediaExpandedMetrics.smokedGlassBottomAmount
-            ) * 0.22,
-            accuracy: 0.0001
+        // 磁贴淡黑罩：淡淡黑玻璃（上略深下略淡，禁发白 / 禁过黑）。
+        XCTAssertGreaterThan(ControlCenterChrome.tileGlassTintTopOpacity, 0.2)
+        XCTAssertLessThan(ControlCenterChrome.tileGlassTintTopOpacity, 0.55)
+        XCTAssertGreaterThan(ControlCenterChrome.tileGlassTintBottomOpacity, 0.15)
+        XCTAssertLessThan(
+            ControlCenterChrome.tileGlassTintBottomOpacity,
+            ControlCenterChrome.tileGlassTintTopOpacity
         )
+        // 面板：若隐若现的雾（无底罩、无形状、无玻璃感）；磁贴：音乐展开同款玻璃 + 淡淡黑。
+        XCTAssertGreaterThan(ControlCenterChrome.panelCorner, 20)
         XCTAssertTrue(ControlCenterChrome.tileEdgeHairlineColorless)
         XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineOpacityVertical, 0, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineOpacityHorizontal, 0, accuracy: 0.001)
