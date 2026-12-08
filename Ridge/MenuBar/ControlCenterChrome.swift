@@ -46,14 +46,14 @@ enum ControlCenterChrome {
     // MARK: - 磁贴熏黑（相对音乐底缘 veil，比面板更深）
 
     /// 磁贴淡黑罩：压在 clear 玻璃上，上略深、下略淡（淡淡的黑，禁发白 / 禁成灰塑料）。
-    static let tileGlassTintTopOpacity: CGFloat = 0.42
-    static let tileGlassTintBottomOpacity: CGFloat = 0.34
+    static let tileGlassTintTopOpacity: CGFloat = 0.32
+    static let tileGlassTintBottomOpacity: CGFloat = 0.24
 
     // MARK: - 缘线（上下透明高光；弧段渐隐到半圆中线）
 
     /// 磁贴上下缘线：半透明白（玻璃高光），禁粉笔实白。
     static let tileEdgeHairlineColorless = false
-    static let tileEdgeHairlineWidth: CGFloat = 1.1
+    static let tileEdgeHairlineWidth: CGFloat = 0.9
     /// 弧段覆盖到半圆中线（1.0 = 到最宽处收尽）。
     static let tileEdgeHairlineCornerCoverage: CGFloat = 1.0
     static let tileEdgeHairlineTapersOnlyOnArc = true
@@ -62,7 +62,7 @@ enum ControlCenterChrome {
     static let tileEdgeHairlineGlowOpacityScale: CGFloat = 0.32
     static let tileEdgeHairlineGlowBlur: CGFloat = 1.1
     /// 只做上下两条；左右不加线。
-    static let tileEdgeHairlineOpacityVertical: CGFloat = 0.5
+    static let tileEdgeHairlineOpacityVertical: CGFloat = 0.9
     static let tileEdgeHairlineOpacityHorizontal: CGFloat = 0
 
     /// 主文案：近纯白。

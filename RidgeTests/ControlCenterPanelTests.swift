@@ -86,10 +86,10 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertGreaterThan(ControlCenterChrome.panelCorner, 20)
         // 上下透明高光缘线：弧段渐隐到半圆中线；左右不加线。
         XCTAssertFalse(ControlCenterChrome.tileEdgeHairlineColorless)
-        XCTAssertGreaterThan(ControlCenterChrome.tileEdgeHairlineOpacityVertical, 0.25)
-        XCTAssertLessThan(ControlCenterChrome.tileEdgeHairlineOpacityVertical, 0.8)
+        XCTAssertGreaterThan(ControlCenterChrome.tileEdgeHairlineOpacityVertical, 0.6)
+        XCTAssertLessThan(ControlCenterChrome.tileEdgeHairlineOpacityVertical, 0.98)
         XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineCornerCoverage, 1, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineWidth, 1.1, accuracy: 0.01)
+        XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineWidth, 0.9, accuracy: 0.01)
         XCTAssertTrue(ControlCenterChrome.tileEdgeHairlineTapersOnlyOnArc)
         XCTAssertTrue(ControlCenterChrome.tileEdgeHairlineGlassLike)
         let bottom = RoundedRectArcHairline.samples(
