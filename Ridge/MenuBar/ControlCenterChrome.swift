@@ -29,10 +29,12 @@ enum ControlCenterChrome {
     static let panelFogUsesHardShape = false
     /// 窗外缘透明羽化余量，避免模糊被窗框裁成硬边。
     static let panelFogBleed: CGFloat = 40
-    /// 雾：淡淡的黑、朦胧但要能看出来（很淡）。
+    /// 雾：淡黑底罩（只负责一点点压暗，朦胧靠模糊层）。
     static let panelFogOpacity: CGFloat = 0.10
+    /// 桌面模糊层强度：要朦胧但背后的文字仍可辨（过高会糊到全看不见）。
+    static let panelFogBackdropAlpha: CGFloat = 0.65
     /// 雾边羽化模糊（须 < 窗缘余量，禁在窗缘被裁出直边）。
-    static let panelFogBlur: CGFloat = 32
+    static let panelFogBlur: CGFloat = 40
     /// 雾形相对内容区内缩（配合模糊，保证在窗内收尽）。
     static let panelFogMaskInset: CGFloat = 24
     /// 面板范围内吞点击（含缝隙），禁止穿透下层 App。
@@ -47,20 +49,20 @@ enum ControlCenterChrome {
     static let tileGlassTintTopOpacity: CGFloat = 0.42
     static let tileGlassTintBottomOpacity: CGFloat = 0.34
 
-    // MARK: - 缘线（透明无色；对齐音乐展开底缘）
+    // MARK: - 缘线（上下透明高光；弧段渐隐到半圆中线）
 
-    /// 磁贴缘线透明无色（禁白色/有色描边）。
-    static let tileEdgeHairlineColorless = true
-    static let tileEdgeHairlineWidth: CGFloat = 0.7
+    /// 磁贴上下缘线：半透明白（玻璃高光），禁粉笔实白。
+    static let tileEdgeHairlineColorless = false
+    static let tileEdgeHairlineWidth: CGFloat = 1.1
+    /// 弧段覆盖到半圆中线（1.0 = 到最宽处收尽）。
     static let tileEdgeHairlineCornerCoverage: CGFloat = 1.0
     static let tileEdgeHairlineTapersOnlyOnArc = true
-    /// 遗留：有色高光已关。
-    static let tileEdgeHairlineGlassLike = false
+    static let tileEdgeHairlineGlassLike = true
     static let tileEdgeHairlineGlowWidthScale: CGFloat = 2.4
     static let tileEdgeHairlineGlowOpacityScale: CGFloat = 0.32
     static let tileEdgeHairlineGlowBlur: CGFloat = 1.1
-    /// 有色描边已关闭；钉 0 防回退成白线。
-    static let tileEdgeHairlineOpacityVertical: CGFloat = 0
+    /// 只做上下两条；左右不加线。
+    static let tileEdgeHairlineOpacityVertical: CGFloat = 0.5
     static let tileEdgeHairlineOpacityHorizontal: CGFloat = 0
 
     /// 主文案：近纯白。
@@ -156,18 +158,42 @@ struct ControlCenterPanelWashBackground: View {
         GeometryReader { geo in
             let inset = ControlCenterChrome.panelFogBleed + ControlCenterChrome.panelFogMaskInset
             ZStack {
-                // 雾形 = 内缩椭圆 + 大半径羽化：整片没有直边，也不会碰到窗缘被裁切。
-                Color.black
-                    .opacity(ControlCenterChrome.panelFogOpacity)
-                    .mask {
-                        Ellipse()
-                            .padding(inset)
-                            .blur(radius: ControlCenterChrome.panelFogBlur)
-                    }
+                // 雾 = 桌面模糊（朦胧）+ 淡黑罩，整体套内缩椭圆羽化：
+                // 没有直边、也不会碰到窗缘被裁切。
+                ControlCenterPanelFogBackdropView()
                     .allowsHitTesting(false)
+                Color.black.opacity(ControlCenterChrome.panelFogOpacity)
+                    .allowsHitTesting(false)
+            }
+            .mask {
+                Ellipse()
+                    .padding(inset)
+                    .blur(radius: ControlCenterChrome.panelFogBlur)
             }
             .contentShape(Rectangle())
         }
+    }
+}
+
+/// 雾里的桌面模糊层：只取一层很淡的朦胧，不抢命中。
+struct ControlCenterPanelFogBackdropView: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let effect = NSVisualEffectView()
+        // 用浅色 popover 材质：强背景模糊 + 很轻的底色，朦胧而不是发黑。
+        effect.material = .popover
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.appearance = NSAppearance(named: .aqua)
+        effect.isEmphasized = false
+        effect.alphaValue = ControlCenterChrome.panelFogBackdropAlpha
+        return effect
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        guard let effect = nsView as? NSVisualEffectView else { return }
+        effect.alphaValue = ControlCenterChrome.panelFogBackdropAlpha
+        effect.state = .active
+        effect.appearance = NSAppearance(named: .aqua)
     }
 }
 
@@ -201,12 +227,6 @@ struct ControlCenterClearGlassBackground: View {
                 Capsule()
                     .fill(tileSmokeGradient)
                     .allowsHitTesting(false)
-                // 缘线透明无色：不叠白/有色描边（对齐音乐展开）。
-                if !ControlCenterChrome.tileEdgeHairlineColorless,
-                   ControlCenterChrome.tileEdgeHairlineOpacityVertical > 0.001
-                {
-                    ControlCenterTileEdgeHairlines(cornerRadius: radius)
-                }
             }
             .clipShape(Capsule())
             .allowsHitTesting(false)
@@ -475,44 +495,32 @@ struct FadingArcHairlineStroke: View {
     }
 }
 
-/// 四边沿弧白细线（直线等宽，仅弧段渐隐）。
-private struct ControlCenterTileEdgeHairlines: View {
-    var cornerRadius: CGFloat
-
+/// 磁贴上下的半透明高光缘线（画在玻璃之上；左右不加线）。
+/// 直线段满强度，进入左右半圆弧后渐细渐隐，到半圆最宽的中线收尽。
+struct ControlCenterTileEdgeHairlinesOverlay: View {
     var body: some View {
-        let coverage = ControlCenterChrome.tileEdgeHairlineCornerCoverage
-        let line = ControlCenterChrome.tileEdgeHairlineWidth
-        ZStack {
-            FadingArcHairlineStroke(
-                edge: .top,
-                cornerRadius: cornerRadius,
-                coverage: coverage,
-                lineWidth: line,
-                opacity: ControlCenterChrome.tileEdgeHairlineOpacityVertical
-            )
-            FadingArcHairlineStroke(
-                edge: .bottom,
-                cornerRadius: cornerRadius,
-                coverage: coverage,
-                lineWidth: line,
-                opacity: ControlCenterChrome.tileEdgeHairlineOpacityVertical
-            )
-            FadingArcHairlineStroke(
-                edge: .leading,
-                cornerRadius: cornerRadius,
-                coverage: coverage,
-                lineWidth: line,
-                opacity: ControlCenterChrome.tileEdgeHairlineOpacityHorizontal
-            )
-            FadingArcHairlineStroke(
-                edge: .trailing,
-                cornerRadius: cornerRadius,
-                coverage: coverage,
-                lineWidth: line,
-                opacity: ControlCenterChrome.tileEdgeHairlineOpacityHorizontal
-            )
+        if !ControlCenterChrome.tileEdgeHairlineColorless,
+           ControlCenterChrome.tileEdgeHairlineOpacityVertical > 0.001
+        {
+            Capsule()
+                .strokeBorder(
+                    Color.white.opacity(ControlCenterChrome.tileEdgeHairlineOpacityVertical),
+                    lineWidth: ControlCenterChrome.tileEdgeHairlineWidth
+                )
+                // 上下满强度，向竖直中线渐隐：弧段按高度比例衰减，到半圆中线收尽；左右不出竖线。
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white, location: 0),
+                            .init(color: .clear, location: 0.5),
+                            .init(color: .white, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .allowsHitTesting(false)
         }
-        .allowsHitTesting(false)
     }
 }
 

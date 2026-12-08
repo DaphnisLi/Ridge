@@ -51,9 +51,15 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertGreaterThan(ControlCenterChrome.panelFogBleed, 20)
         XCTAssertGreaterThan(ControlCenterChrome.panelFogBlur, 20)
         XCTAssertEqual(ControlCenterChrome.panelFogOpacity, 0.10, accuracy: 0.02)
+        // 模糊层要朦胧但不能糊死：满强度会完全看不见背后的文字。
+        XCTAssertGreaterThan(ControlCenterChrome.panelFogBackdropAlpha, 0.4)
+        XCTAssertLessThan(ControlCenterChrome.panelFogBackdropAlpha, 0.85)
         // 只有雾化羽化、没有底罩/形状：内缩+模糊须在窗缘内收尽，禁露出直边长方形。
         XCTAssertGreaterThan(ControlCenterChrome.panelFogMaskInset, 0)
-        XCTAssertLessThan(ControlCenterChrome.panelFogBlur, ControlCenterChrome.panelFogBleed)
+        XCTAssertLessThan(
+            ControlCenterChrome.panelFogBlur,
+            ControlCenterChrome.panelFogBleed + ControlCenterChrome.panelFogMaskInset
+        )
         XCTAssertLessThan(ControlCenterChrome.panelFogMaskInset, ControlCenterChrome.panelFogBleed)
         XCTAssertLessThan(ControlCenterChrome.panelFogOpacity, 0.2)
         XCTAssertEqual(ControlCenterChrome.panelGlassTintAlpha, 0, accuracy: 0.001)
@@ -78,13 +84,14 @@ final class ControlCenterPanelTests: XCTestCase {
         )
         // 面板：若隐若现的雾（无底罩、无形状、无玻璃感）；磁贴：音乐展开同款玻璃 + 淡淡黑。
         XCTAssertGreaterThan(ControlCenterChrome.panelCorner, 20)
-        XCTAssertTrue(ControlCenterChrome.tileEdgeHairlineColorless)
-        XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineOpacityVertical, 0, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineOpacityHorizontal, 0, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineWidth, 0.7, accuracy: 0.01)
-        XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineCornerCoverage, 1.0, accuracy: 0.01)
+        // 上下透明高光缘线：弧段渐隐到半圆中线；左右不加线。
+        XCTAssertFalse(ControlCenterChrome.tileEdgeHairlineColorless)
+        XCTAssertGreaterThan(ControlCenterChrome.tileEdgeHairlineOpacityVertical, 0.25)
+        XCTAssertLessThan(ControlCenterChrome.tileEdgeHairlineOpacityVertical, 0.8)
+        XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineCornerCoverage, 1, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.tileEdgeHairlineWidth, 1.1, accuracy: 0.01)
         XCTAssertTrue(ControlCenterChrome.tileEdgeHairlineTapersOnlyOnArc)
-        XCTAssertFalse(ControlCenterChrome.tileEdgeHairlineGlassLike)
+        XCTAssertTrue(ControlCenterChrome.tileEdgeHairlineGlassLike)
         let bottom = RoundedRectArcHairline.samples(
             edge: .bottom,
             in: CGRect(x: 0, y: 0, width: 200, height: 80),

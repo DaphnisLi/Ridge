@@ -130,6 +130,7 @@ struct ControlCenterRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.vertical, 6)
         .background { ControlCenterClearGlassBackground() }
+        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
         .contentShape(Capsule())
     }
 
@@ -178,6 +179,7 @@ struct ControlCenterRootView: View {
         .padding(.vertical, 10)
         .padding(.horizontal, 6)
         .background { ControlCenterClearGlassBackground() }
+        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
         .contentShape(Capsule())
     }
 
@@ -211,6 +213,7 @@ struct ControlCenterRootView: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { ControlCenterClearGlassBackground() }
+        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
     }
 
     private func handleTap(_ id: MenuControlCenterTileID) {

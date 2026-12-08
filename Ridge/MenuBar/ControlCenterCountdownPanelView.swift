@@ -69,6 +69,7 @@ struct ControlCenterCountdownPanelView: View {
         .frame(minHeight: ControlCenterChrome.tileMinHeight)
         .padding(.vertical, 8)
         .background { ControlCenterClearGlassBackground() }
+        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
         .contentShape(Capsule())
     }
 }
