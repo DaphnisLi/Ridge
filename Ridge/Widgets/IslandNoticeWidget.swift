@@ -455,6 +455,10 @@ private struct IslandNoticeCardView: View {
             ColorPickTipIslandView()
         case .ocrSelectTip:
             OCRSelectTipIslandView()
+        case .screenCaptureTip:
+            ScreenCaptureTipIslandView(kind: .screenshot, compact: compact)
+        case .screenRecordTip:
+            ScreenCaptureTipIslandView(kind: .screenRecord, compact: compact)
         case .aiUsageAlert(_, let providerName, let remainingPercent, let stage, let resetsAt):
             AIUsageIslandCardView(
                 providerName: providerName,

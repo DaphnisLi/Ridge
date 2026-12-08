@@ -294,7 +294,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         func expect(for payload: IslandNoticePayload) -> Expect {
             // 与生产契约对齐的穷尽表；改 tip 规则时改这里。
             switch payload {
-            case .colorPickTip, .ocrSelectTip:
+            case .colorPickTip, .ocrSelectTip, .screenCaptureTip, .screenRecordTip:
                 return Expect(
                     lane: .exclusive,
                     autoDismiss: false,

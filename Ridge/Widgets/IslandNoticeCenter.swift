@@ -22,6 +22,8 @@ enum IslandNoticePayload: Identifiable, Hashable {
     case clipboardCaptureHint(id: String, text: String, symbol: String)
     case colorPickTip
     case ocrSelectTip
+    case screenCaptureTip
+    case screenRecordTip
     case aiUsageAlert(
         id: String,
         providerName: String,
@@ -34,6 +36,8 @@ enum IslandNoticePayload: Identifiable, Hashable {
 
     static let colorPickTipID = "shelf.capture.colorPickTip"
     static let ocrSelectTipID = "shelf.capture.ocrSelectTip"
+    static let screenCaptureTipID = "capture.screenshotTip"
+    static let screenRecordTipID = "capture.screenRecordTip"
 
     var id: String {
         switch self {
@@ -60,6 +64,8 @@ enum IslandNoticePayload: Identifiable, Hashable {
             return "shelf.capture.\(id)"
         case .colorPickTip: return Self.colorPickTipID
         case .ocrSelectTip: return Self.ocrSelectTipID
+        case .screenCaptureTip: return Self.screenCaptureTipID
+        case .screenRecordTip: return Self.screenRecordTipID
         case .aiUsageAlert(let id, _, _, _, _): return id
         case .moveReminder(let notice): return notice.id
         case .meetingLead(let meetingID): return "meeting.lead.\(meetingID)"
@@ -85,6 +91,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
         case .systemFocusOn: return "systemFocus.on"
         case .systemFocusOff: return "systemFocus.off"
         case .clipboardCaptureHint, .colorPickTip, .ocrSelectTip: return "shelf.capture"
+        case .screenCaptureTip, .screenRecordTip: return "capture"
         case .aiUsageAlert: return "aiUsage"
         case .moveReminder: return "moveReminder"
         case .meetingLead: return "meeting"
@@ -95,7 +102,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
     /// DEBUG 测试台可覆盖停留时长（`IslandTestLabSettings`）。
     var autoDismissNanoseconds: UInt64? {
         switch self {
-        case .colorPickTip, .ocrSelectTip, .meetingLead:
+        case .colorPickTip, .ocrSelectTip, .screenCaptureTip, .screenRecordTip, .meetingLead:
             return nil
         case .clipboardCaptureHint(let id, _, _):
             // 「已复制」固定跟圆岛入场+定格，不受测试台 tip 时长覆盖（否则会闪没或拖太久）。
@@ -126,7 +133,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
 
     var holdsWhileHovering: Bool {
         switch self {
-        case .colorPickTip, .ocrSelectTip:
+        case .colorPickTip, .ocrSelectTip, .screenCaptureTip, .screenRecordTip:
             return false
         case .clipboardCaptureHint(let id, _, _):
             // 「已复制」动效走完即收，悬停不续命。
@@ -147,6 +154,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
     var usesNotchWingChrome: Bool {
         switch self {
         case .meetingLead, .aiUsageAlert, .moveReminder, .ramPressure, .colorPickTip, .ocrSelectTip,
+             .screenCaptureTip, .screenRecordTip,
              .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected,
              .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged,
              .networkWifiConnected, .networkWiredConnected, .networkVPNConnected,
@@ -209,6 +217,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
     var keepsExpandedWithoutHover: Bool {
         switch self {
         case .meetingLead, .moveReminder, .ramPressure, .processEnded, .colorPickTip, .ocrSelectTip,
+             .screenCaptureTip, .screenRecordTip,
              .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected,
              .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged,
              .networkWifiConnected, .networkWiredConnected, .networkVPNConnected,
@@ -267,7 +276,7 @@ enum IslandNoticeLaunchQuiet {
 
     static func bypasses(_ payload: IslandNoticePayload) -> Bool {
         switch payload {
-        case .colorPickTip, .ocrSelectTip:
+        case .colorPickTip, .ocrSelectTip, .screenCaptureTip, .screenRecordTip:
             return true
         case .clipboardCaptureHint(let id, _, _):
             return LockedInvariants.CopiedNotice.isCopiedTipID(id)

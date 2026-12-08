@@ -71,10 +71,17 @@ final class WorldClockSession: ObservableObject {
                 isPrimary: city.id == settings.primaryCityID
             )
         }
-        let shouldShow = widgetEnabled && !settings.cities.isEmpty
+        // PRODUCT §5.4 / §6.1：世界时钟主入口为控制中心底栏摘要，不再占岛内容页。
+        let shouldShow = false
         if shouldShow != wantsIslandDisplay {
             wantsIslandDisplay = shouldShow
-            AppLog.warn("WorldClock", shouldShow ? "申请上岛" : "撤回上岛", [
+            AppLog.warn("WorldClock", "撤回上岛（改走控制中心）", [
+                "reason": reason,
+                "cities": settings.cities.count,
+                "enabled": widgetEnabled
+            ])
+        } else if reason == "init" || reason == "settings" || reason == "tick" {
+            AppLog.debug("WorldClock", "不上岛内容页", [
                 "reason": reason,
                 "cities": settings.cities.count,
                 "enabled": widgetEnabled

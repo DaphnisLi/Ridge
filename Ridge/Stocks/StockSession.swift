@@ -299,12 +299,20 @@ final class StockSession: ObservableObject {
     }
 
     private func updateDemand(reason: String) {
-        let shouldShow = widgetEnabled && !settings.pins.isEmpty
+        // PRODUCT §5.4 / §6.1：股票主入口为控制中心底栏弹层，不再占岛内容页。
+        let shouldShow = false
         if shouldShow != wantsIslandDisplay {
             wantsIslandDisplay = shouldShow
-            AppLog.warn("Stocks", shouldShow ? "申请上岛" : "撤回上岛", [
+            AppLog.warn("Stocks", "撤回上岛（改走控制中心）", [
                 "reason": reason,
-                "pins": settings.pins.count
+                "pins": settings.pins.count,
+                "widgetEnabled": widgetEnabled
+            ])
+        } else if reason == "init" || reason == "settings" {
+            AppLog.debug("Stocks", "不上岛内容页", [
+                "reason": reason,
+                "pins": settings.pins.count,
+                "widgetEnabled": widgetEnabled
             ])
         }
     }

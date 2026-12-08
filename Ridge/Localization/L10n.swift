@@ -14,6 +14,7 @@ enum L10n {
         static var preview: String { tr("common.preview", "预览") }
         static var settings: String { tr("common.settings", "设置") }
         static var quitApp: String { tr("common.quit_app", "退出") }
+        static var close: String { tr("common.close", "关闭") }
         static var openSystemSettings: String { tr("common.open_system_settings", "打开系统设置") }
         static var requesting: String { tr("common.requesting", "请求中…") }
         static var comingSoon: String { tr("common.coming_soon", "即将推出") }
@@ -216,6 +217,10 @@ enum L10n {
             )
         }
         static var supportSection: String { tr("about.support_section", "诊断报告与开发者支持") }
+        static var quitSection: String { tr("about.quit_section", "退出应用") }
+        static var quitSubtitle: String {
+            tr("about.quit_subtitle", "结束 Ridge 进程；菜单栏图标与岛一并关闭")
+        }
         static var sendSuggestion: String { tr("about.send_suggestion", "提交功能建议") }
         static var sendSuggestionSubtitle: String {
             tr("about.send_suggestion_subtitle", "分享你的功能想法与改进灵感")
@@ -3987,6 +3992,34 @@ enum L10n {
         static var galleryDeckVolume: String { tr("test_lab.gallery.deck_volume", "音量") }
         static var galleryDeckProjects: String { tr("test_lab.gallery.deck_projects", "项目") }
         static var galleryDeckShelf: String { tr("test_lab.gallery.deck_shelf", "货架") }
+    }
+
+    // MARK: - Menu control center
+
+    enum ControlCenter {
+        static var panelAccessibility: String { tr("control_center.panel_a11y", "Ridge 控制中心") }
+        static var ocrSelect: String { tr("control_center.ocr_select", "框选文字") }
+        static var colorPick: String { tr("control_center.color_pick", "取色") }
+        static var screenshot: String { tr("control_center.screenshot", "截屏") }
+        static var screenRecord: String { tr("control_center.screen_record", "录屏") }
+        static var countUp: String { tr("control_center.count_up", "正计时") }
+        static var countdown: String { tr("control_center.countdown", "倒计时") }
+        static var shelf: String { tr("control_center.shelf", "货架与粘贴板") }
+        static var stocks: String { tr("control_center.stocks", "股票行情") }
+        static var volume: String { tr("control_center.volume", "输出音量") }
+        static var projects: String { tr("control_center.projects", "项目释放") }
+        static var worldClockSection: String { tr("control_center.world_clock_section", "世界时钟") }
+        static var macBattery: String { tr("control_center.mac_battery", "本机") }
+        static var noPeripherals: String { tr("control_center.no_peripherals", "暂无外设") }
+        static var noWorldClocks: String { tr("control_center.no_world_clocks", "未添加城市") }
+        static var countdownPick: String { tr("control_center.countdown_pick", "选择时长") }
+        static var screenshotTipLeft: String { tr("control_center.screenshot_tip_left", "框选截屏") }
+        static var screenshotTipCancel: String { tr("control_center.screenshot_tip_cancel", "取消") }
+        static var screenRecordTipLeft: String { tr("control_center.screen_record_tip_left", "录屏") }
+        static var screenRecordTipStop: String { tr("control_center.screen_record_tip_stop", "结束") }
+        static func minutesLabel(_ minutes: Int) -> String {
+            String(format: tr("control_center.minutes_format", "%d 分钟"), minutes)
+        }
     }
 
     // MARK: - Helpers

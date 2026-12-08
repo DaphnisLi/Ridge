@@ -1,0 +1,67 @@
+import AppKit
+import Foundation
+
+/// 控制中心磁贴动作（关面板 → 启动能力 / 开底栏弹层）。
+@MainActor
+enum ControlCenterActions {
+    enum BottomSheet: String, Identifiable {
+        case shelf
+        case stocks
+        case volume
+        case projects
+
+        var id: String { rawValue }
+    }
+
+    static func beginColorPick() {
+        AppLog.info("ControlCenter", "启动取色")
+        ControlCenterPanelController.shared.dismiss(reason: "colorPick")
+        ShelfCaptureTools.shared.beginColorPick()
+    }
+
+    static func beginOCR() {
+        AppLog.info("ControlCenter", "启动框选 OCR")
+        ControlCenterPanelController.shared.dismiss(reason: "ocr")
+        ShelfCaptureTools.shared.beginOCR()
+    }
+
+    static func beginScreenshot() {
+        AppLog.info("ControlCenter", "启动截屏")
+        ControlCenterPanelController.shared.dismiss(reason: "screenshot")
+        ScreenCaptureSession.shared.beginScreenshot()
+    }
+
+    static func beginScreenRecord() {
+        AppLog.info("ControlCenter", "启动录屏")
+        ControlCenterPanelController.shared.dismiss(reason: "screenRecord")
+        ScreenCaptureSession.shared.beginRecording()
+    }
+
+    static func startCountUp() {
+        AppLog.info("ControlCenter", "开始正计时")
+        ControlCenterPanelController.shared.dismiss(reason: "countUp")
+        FocusTimerSession.shared.startCountUpTimer()
+    }
+
+    static func startCountdown(minutes: Int, title: String?) {
+        AppLog.info("ControlCenter", "开始倒计时", ["minutes": minutes])
+        ControlCenterPanelController.shared.dismiss(reason: "countdown")
+        FocusTimerSession.shared.startTimer(
+            minutes: minutes,
+            title: title,
+            kind: .preset
+        )
+    }
+
+    /// 关控制中心 → 打开倒计时二级同款弹窗。
+    static func presentCountdownPicker() {
+        AppLog.info("ControlCenter", "打开倒计时二级面板")
+        ControlCenterPanelController.shared.presentCountdownPicker()
+    }
+
+    static func presentBottomSheet(_ sheet: BottomSheet) {
+        AppLog.info("ControlCenter", "打开底栏弹层", ["sheet": sheet.rawValue])
+        ControlCenterPanelController.shared.dismiss(reason: "sheet:\(sheet.rawValue)")
+        ControlCenterPanelController.shared.presentBottomSheet(sheet)
+    }
+}

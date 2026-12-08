@@ -672,9 +672,10 @@ final class IslandNoticeBehaviorTests: XCTestCase {
         XCTAssertFalse(focus.showsCompactStandby)
 
         focus.setWidgetEnabled(true)
-        // 选时态：不上待命翼
+        // 选时态：不上待命翼，也不争夺岛（起钟走控制中心）
         XCTAssertEqual(focus.phase, .picking)
         XCTAssertFalse(focus.showsCompactStandby)
+        XCTAssertFalse(focus.wantsIslandDisplay, "空闲选时不得上岛")
 
         #if DEBUG
         focus.debugEnterRunning(minutes: 10)
@@ -698,16 +699,20 @@ final class IslandNoticeBehaviorTests: XCTestCase {
         focus.finishEarly()
         XCTAssertEqual(focus.phase, .completed)
         XCTAssertFalse(focus.showsCompactStandby)
+        XCTAssertTrue(focus.wantsIslandDisplay, "终局须仍争夺上岛")
         // 半岛/待命结束：终局须保全岛展开，不因指针离开秒收。
         XCTAssertTrue(
             focus.keepsIslandExpandedWithoutHover,
             "终局须 keepsIslandExpandedWithoutHover，全岛完成态不被 hoverEnd 收掉"
         )
         focus.dismissCompletion()
+        XCTAssertEqual(focus.phase, .picking)
         XCTAssertFalse(focus.keepsIslandExpandedWithoutHover)
+        XCTAssertFalse(focus.wantsIslandDisplay, "回到选时须撤回上岛")
         #endif
 
         focus.setWidgetEnabled(false)
         XCTAssertFalse(focus.showsCompactStandby)
+        XCTAssertFalse(focus.wantsIslandDisplay)
     }
 }

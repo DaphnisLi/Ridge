@@ -960,6 +960,10 @@ final class RegressionCatalogTests: XCTestCase {
             pow(0.80, 2.4),
             accuracy: 0.001
         )
+        // 展开底缘半透明白细线（勿加粗）。
+        XCTAssertTrue(MediaExpandedMetrics.expandedBottomHairlineColorless)
+        XCTAssertEqual(MediaExpandedMetrics.expandedBottomHairlineOpacity, 0, accuracy: 0.001)
+        XCTAssertTrue(MediaExpandedMetrics.expandedBottomHairlineTapersOnlyOnArc)
         XCTAssertEqual(
             MediaExpandedMetrics.smokedGlassVeilOpacity(from: 1),
             1,

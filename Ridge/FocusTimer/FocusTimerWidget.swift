@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import SwiftUI
 
-/// 番茄倒计时：开启后常驻选时态；计时 / 加时为待命胶囊（可 +Nm / 停止，不悬停展开）；终局展开命名。
+/// 番茄倒计时：起钟走控制中心；计时 / 加时待命胶囊；终局展开命名；空闲选时不上岛。
 @MainActor
 final class FocusTimerWidget: IslandWidget {
     static let manifest = WidgetManifest(

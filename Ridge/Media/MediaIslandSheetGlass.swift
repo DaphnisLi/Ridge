@@ -97,6 +97,10 @@ struct MediaIslandPanelGlassFill: View {
             )
             .frame(width: panelWidth, height: panelHeight)
             IslandTopEdgeSeal(fill: fill, width: panelWidth, height: panelHeight)
+            // 15.2 媒体展开也走实心黑；底缘透明无色，不画白描边。
+            if usesMediaExpandedChrome {
+                bottomHairline
+            }
         }
     }
 
@@ -119,6 +123,7 @@ struct MediaIslandPanelGlassFill: View {
                     width: panelWidth,
                     height: panelHeight
                 )
+                bottomHairline
             }
             .onAppear {
                 AppLog.warn("Island", "媒体展开 smoked glass（黑曲线锁定）", [
@@ -132,6 +137,24 @@ struct MediaIslandPanelGlassFill: View {
             }
         } else {
             solidFill
+        }
+    }
+
+    /// 底缘透明无色：不画白/有色描边（靠玻璃本身）。
+    @ViewBuilder
+    private var bottomHairline: some View {
+        if !MediaExpandedMetrics.expandedBottomHairlineColorless,
+           MediaExpandedMetrics.expandedBottomHairlineOpacity > 0.001
+        {
+            FadingArcHairlineStroke(
+                edge: .bottom,
+                cornerRadius: bottomRadius,
+                coverage: MediaExpandedMetrics.expandedBottomHairlineCornerCoverage,
+                lineWidth: MediaExpandedMetrics.expandedBottomHairlineWidth,
+                opacity: MediaExpandedMetrics.expandedBottomHairlineOpacity
+            )
+            .frame(width: panelWidth, height: panelHeight)
+            .allowsHitTesting(false)
         }
     }
 

@@ -45,12 +45,15 @@ final class MenuBarController: NSObject, NSWindowDelegate {
             button.image = icon
             button.imagePosition = .imageOnly
             button.toolTip = "Ridge"
+            button.target = self
+            button.action = #selector(statusItemActivated(_:))
+            // 左键开控制中心；右键出设置 / 退出（PRODUCT §6.1）。
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             AppLog.info("Overlay", "菜单栏图标已设置", [
                 "asset": fromAsset != nil ? "MenuBarIcon" : "sf.symbol.fallback",
                 "pointSize": 22
             ])
         }
-        item.menu = buildMenu()
         statusItem = item
 
         openSettingsObserver = NotificationCenter.default.addObserver(
@@ -113,6 +116,8 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     func stop() {
         prewarmWorkItem?.cancel()
         prewarmWorkItem = nil
+        ControlCenterPanelController.shared.dismiss(reason: "menuBarStop")
+        ControlCenterPanelController.shared.dismissBottomSheet(reason: "menuBarStop")
         if let openSettingsObserver {
             NotificationCenter.default.removeObserver(openSettingsObserver)
             self.openSettingsObserver = nil
@@ -131,55 +136,56 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func buildMenu() -> NSMenu {
-        let menu = NSMenu()
+    @objc private func statusItemActivated(_ sender: Any?) {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp {
+            presentStatusContextMenu()
+            return
+        }
+        ControlCenterPanelController.shared.toggle(from: statusItem?.button)
+    }
 
+    /// 右键：设置 + 退出（不挂 `statusItem.menu`，以免左键也被菜单吃掉）。
+    private func presentStatusContextMenu() {
+        ControlCenterPanelController.shared.dismiss(reason: "statusContextMenu")
+        guard let button = statusItem?.button else { return }
+
+        let menu = NSMenu()
         let settings = NSMenuItem(
             title: L10n.Common.settings,
-            action: #selector(openSettings),
+            action: #selector(openSettingsFromStatusMenu),
             keyEquivalent: ""
         )
         settings.target = self
         menu.addItem(settings)
-
         menu.addItem(.separator())
-
-        let updates = NSMenuItem(
-            title: L10n.Common.checkForUpdates,
-            action: #selector(checkForUpdates),
-            keyEquivalent: ""
-        )
-        updates.target = self
-        menu.addItem(updates)
-
-        let feedback = NSMenuItem(
-            title: L10n.Common.sendFeedback,
-            action: #selector(sendFeedback),
-            keyEquivalent: ""
-        )
-        feedback.target = self
-        menu.addItem(feedback)
-
         let quit = NSMenuItem(
             title: L10n.Common.quitApp,
-            action: #selector(quit),
+            action: #selector(quitFromStatusMenu),
             keyEquivalent: ""
         )
         quit.target = self
         menu.addItem(quit)
 
-        return menu
+        AppLog.info("ControlCenter", "菜单栏右键菜单", ["items": "settings,quit"])
+        let point = NSPoint(x: button.bounds.midX, y: button.bounds.maxY + 2)
+        menu.popUp(positioning: nil, at: point, in: button)
     }
 
-    @objc private func checkForUpdates() {
-        UpdateService.shared.checkForUpdates(userInitiated: true)
+    @objc private func openSettingsFromStatusMenu() {
+        AppLog.info("ControlCenter", "右键菜单打开设置")
+        presentSettingsFromControlCenter()
     }
 
-    @objc private func sendFeedback() {
-        _ = FeedbackService.openMail(includeDiagnostics: true)
+    @objc private func quitFromStatusMenu() {
+        AppLog.info("Overlay", "右键菜单退出应用")
+        NSApp.terminate(nil)
     }
 
-    @objc private func openSettings() {
+    /// 控制中心「设置」磁贴：关面板后打开设置大窗。
+    func presentSettingsFromControlCenter() {
+        ControlCenterPanelController.shared.dismiss(reason: "openSettings")
+        ControlCenterPanelController.shared.dismissBottomSheet(reason: "openSettings")
         presentSettings(activateApp: true)
     }
 
@@ -299,11 +305,6 @@ final class MenuBarController: NSObject, NSWindowDelegate {
             NSApp.setActivationPolicy(.accessory)
             AppLog.warn("Settings", "设置窗已关，activationPolicy → accessory")
         }
-    }
-
-    @objc private func quit() {
-        AppLog.info("Overlay", "退出应用")
-        NSApp.terminate(nil)
     }
 
     private func ensureSettingsWindow() -> NSWindow {

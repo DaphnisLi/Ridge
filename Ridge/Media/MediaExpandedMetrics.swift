@@ -143,6 +143,14 @@ enum MediaExpandedMetrics {
         return pow(a, smokedGlassVeilPower)
     }
 
+    /// 展开态底缘：透明无色（禁白色/有色描边；PRODUCT §5.2.1）。
+    static let expandedBottomHairlineColorless = true
+    /// 有色描边已关闭；钉 0 防回退成白线。
+    static let expandedBottomHairlineOpacity: CGFloat = 0
+    static let expandedBottomHairlineWidth: CGFloat = 0.75
+    static let expandedBottomHairlineCornerCoverage: CGFloat = 1.0
+    static let expandedBottomHairlineTapersOnlyOnArc = true
+
     /// 遗留令牌（已不用渐变 tint / idle 纱；钉 0 防回退洗灰）。
     static let expandedFrostedGradientTopAlpha: CGFloat = 0
     static let expandedFrostedGradientBottomAlpha: CGFloat = 0

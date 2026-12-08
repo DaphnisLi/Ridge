@@ -13,7 +13,7 @@ final class FocusTimerSession: ObservableObject {
     @Published var customMinutes: Int = 25
     @Published var selectedPresetID: String? = nil
 
-    /// 小组件是否启用（由 Widget 同步）。启用且空闲时保持选时态上岛。
+    /// 小组件是否启用（由 Widget 同步）。空闲选时不上岛（起钟走控制中心）。
     @Published private(set) var isWidgetEnabled = false
 
     /// 收起岛左右待命：倒计时 / 加时 / 正计时。
@@ -26,9 +26,15 @@ final class FocusTimerSession: ObservableObject {
         LockedInvariants.FocusTimer.keepsExpandedWithoutHover(phaseIsCompleted: phase == .completed)
     }
 
-    /// 需要争夺岛展示。
+    /// 需要争夺岛展示：仅进行中 / 加时 / 正计时 / 终局；**选时不上岛**（PRODUCT §5.3）。
     var wantsIslandDisplay: Bool {
-        isWidgetEnabled
+        guard isWidgetEnabled else { return false }
+        switch phase {
+        case .running, .overtime, .countUp, .completed:
+            return true
+        case .picking:
+            return false
+        }
     }
 
     private let settings = FocusTimerSettings.shared

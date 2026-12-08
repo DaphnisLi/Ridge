@@ -333,7 +333,7 @@ enum IslandNoticeSlotPolicy {
 extension IslandNoticePayload {
     var displayLane: IslandNoticeDisplayLane {
         switch self {
-        case .colorPickTip, .ocrSelectTip:
+        case .colorPickTip, .ocrSelectTip, .screenCaptureTip, .screenRecordTip:
             return .exclusive
         case .meetingLead:
             return .primary
