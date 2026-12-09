@@ -581,6 +581,8 @@ struct ControlCenterTileEdgeHairlinesOverlay: View {
                     }
                     .allowsHitTesting(false)
             }
+            // 柔光只留在胶囊内，禁模糊向按钮矩形边界外溢出。
+            .clipShape(Capsule())
             .allowsHitTesting(false)
         }
     }
