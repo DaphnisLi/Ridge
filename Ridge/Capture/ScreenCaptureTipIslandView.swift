@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 截屏 / 录屏进行中引导（产品 **A** 满岛独占）。
-/// 截屏：左「截屏」| 右「长截屏」（默认截屏）；提示 Tab 切换；**不展示取消**（Esc / 右键撤）。
+/// 截屏：当前模式一侧出名，**对侧放 Tab 钮**（切到另一模式）；**不展示取消**（Esc / 右键撤）。
 /// 录屏：左文案 | 右结束。根视图禁止外圈 padding。
 struct ScreenCaptureTipIslandView: View {
     enum Kind {
@@ -28,7 +28,7 @@ struct ScreenCaptureTipIslandView: View {
         return max(envNotchHeight, 32)
     }
 
-    private var wingWidth: CGFloat { compact ? 96 : 108 }
+    private var wingWidth: CGFloat { compact ? 92 : 100 }
 
     private var totalWidth: CGFloat {
         IslandChrome.wingTipContentWidth(
@@ -36,6 +36,11 @@ struct ScreenCaptureTipIslandView: View {
             notchWidth: notchWidth,
             isCapsulePresentation: usesCapsulePresentation
         )
+    }
+
+    /// 预览样张：当作「截屏」模式，右侧出 Tab。
+    private var effectiveMode: ScreenshotMode {
+        compact ? .short : session.mode
     }
 
     var body: some View {
@@ -52,21 +57,15 @@ struct ScreenCaptureTipIslandView: View {
         ) {
             switch kind {
             case .screenshot:
-                HStack(spacing: 4) {
+                if effectiveMode == .short {
                     modeChip(
                         title: L10n.ControlCenter.screenshotModeShort,
-                        selected: session.mode == .short || compact
+                        selected: true
                     ) {
                         session.setScreenshotMode(.short)
                     }
-                    if !compact {
-                        Text(L10n.ControlCenter.screenshotModeToggleHint)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.55))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .fixedSize(horizontal: true, vertical: false)
-                    }
+                } else {
+                    tabSwitchChip(target: .short)
                 }
             case .screenRecord:
                 HStack(spacing: 6) {
@@ -84,11 +83,15 @@ struct ScreenCaptureTipIslandView: View {
         } right: {
             switch kind {
             case .screenshot:
-                modeChip(
-                    title: L10n.ControlCenter.screenshotModeLong,
-                    selected: session.mode == .long && !compact
-                ) {
-                    session.setScreenshotMode(.long)
+                if effectiveMode == .long {
+                    modeChip(
+                        title: L10n.ControlCenter.screenshotModeLong,
+                        selected: true
+                    ) {
+                        session.setScreenshotMode(.long)
+                    }
+                } else {
+                    tabSwitchChip(target: .long)
                 }
             case .screenRecord:
                 Button {
@@ -116,12 +119,40 @@ struct ScreenCaptureTipIslandView: View {
     private var accessibilityTitle: String {
         switch kind {
         case .screenshot:
-            return session.mode == .long
+            return effectiveMode == .long
                 ? L10n.ControlCenter.screenshotModeLong
                 : L10n.ControlCenter.screenshotModeShort
         case .screenRecord:
             return L10n.ControlCenter.screenRecordTipLeft
         }
+    }
+
+    /// 对侧 Tab 钮：当前模式在一侧，另一侧只放 Tab，表明可按 / 点切换。
+    private func tabSwitchChip(target: ScreenshotMode) -> some View {
+        Button {
+            session.setScreenshotMode(target)
+        } label: {
+            Text(L10n.ControlCenter.screenshotModeToggleHint)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.white.opacity(0.92))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(Color.white.opacity(0.16), in: Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(0.32), lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        .contentShape(Rectangle())
+        .accessibilityLabel(L10n.ControlCenter.screenshotModeToggleHint)
+        .accessibilityHint(
+            target == .long
+                ? L10n.ControlCenter.screenshotModeLong
+                : L10n.ControlCenter.screenshotModeShort
+        )
+        .allowsHitTesting(!compact)
     }
 
     private func modeChip(

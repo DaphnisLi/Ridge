@@ -50,6 +50,13 @@ final class ScreenshotSelectionController {
         cancel(emitting: true)
     }
 
+    /// 会话侧主动收尾：只拆层，不再回调，避免与 `finishScreenshot` 双收。
+    func abortSilently() {
+        completion = nil
+        cancel(emitting: false)
+        isActive = false
+    }
+
     @discardableResult
     private func handleKeyDown(_ event: NSEvent, source: String) -> NSEvent? {
         guard isActive else { return event }
@@ -67,13 +74,22 @@ final class ScreenshotSelectionController {
     }
 
     private func cancel(emitting: Bool) {
-        guard isActive || !windows.isEmpty else { return }
+        guard isActive || !windows.isEmpty else {
+            if !emitting {
+                isActive = false
+                completion = nil
+            }
+            return
+        }
         teardownUI()
         if emitting {
             let cb = completion
             completion = nil
             isActive = false
             cb?(.cancelled)
+        } else {
+            isActive = false
+            completion = nil
         }
     }
 

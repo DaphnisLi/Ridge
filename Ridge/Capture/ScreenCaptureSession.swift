@@ -15,6 +15,8 @@ final class ScreenCaptureSession: ObservableObject {
 
     private var isBusy = false
     private var captureGeneration = 0
+    private var sessionKeyLocalMonitor: Any?
+    private var sessionKeyGlobalMonitor: Any?
 
     private init() {}
 
@@ -35,6 +37,7 @@ final class ScreenCaptureSession: ObservableObject {
         mode = .default
         captureGeneration += 1
         let generation = captureGeneration
+        installSessionKeyMonitors()
 
         IslandController.shared?.beginExternalPointerTool(reason: "screenshot")
         IslandNoticeCenter.shared.present(.screenCaptureTip)
@@ -75,16 +78,28 @@ final class ScreenCaptureSession: ObservableObject {
     }
 
     func cancelScreenshot(reason: String) {
-        guard isBusy, isCapturing else { return }
-        ScreenshotSelectionController.shared.cancel()
-        finishScreenshot(reason: reason, image: nil)
+        AppLog.warn("ScreenCapture", "取消截屏", ["reason": reason, "busy": isBusy, "capturing": isCapturing])
+        // 静默拆选区，禁止再走 completion 双收；统一 finish 撤 tip。
+        ScreenshotSelectionController.shared.abortSilently()
+        if isBusy || isCapturing {
+            finishScreenshot(reason: reason, image: nil)
+            return
+        }
+        clearScreenshotIsland(reason: "forceCancel:\(reason)")
     }
 
     private func handleSelection(
         _ outcome: ScreenshotSelectionController.Outcome,
         generation: Int
     ) {
-        guard isBusy, captureGeneration == generation else { return }
+        guard isBusy, captureGeneration == generation else {
+            AppLog.debug("ScreenCapture", "选区结果忽略：代数不匹配", [
+                "busy": isBusy,
+                "gen": generation,
+                "now": captureGeneration
+            ])
+            return
+        }
 
         switch outcome {
         case .cancelled:
@@ -142,27 +157,111 @@ final class ScreenCaptureSession: ObservableObject {
     }
 
     private func finishScreenshot(reason: String, image: CGImage?) {
+        guard isBusy || isCapturing else {
+            clearScreenshotIsland(reason: "idempotent:\(reason)")
+            return
+        }
         captureGeneration += 1
         isBusy = false
         isCapturing = false
         mode = .default
-        IslandNoticeCenter.shared.dismiss(id: IslandNoticePayload.screenCaptureTipID)
-        IslandController.shared?.endExternalPointerTool(reason: "screenshot:\(reason)")
+        removeSessionKeyMonitors()
+        ScreenshotSelectionController.shared.abortSilently()
+
+        // A 独占 tip 会挡住「已复制」D；必须先撤引导再投复制 / 收岛。
+        forceDismissScreenshotGuide(reason: reason)
 
         if let image {
             copyImageToPasteboard(image)
-            presentCopiedTip()
             AppLog.warn("ScreenCapture", "截屏完成并写入剪贴板", [
                 "reason": reason,
                 "w": image.width,
                 "h": image.height
             ])
-        } else {
-            if IslandController.shared?.isHoveringIsland != true {
-                IslandController.shared?.collapse(reason: "screenshot:\(reason)")
+            // 对齐 OCR：先 end 穿透，再投 copy tip（此时独占槽已空）。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+                guard let self else { return }
+                self.forceDismissScreenshotGuide(reason: "preCopy:\(reason)")
+                IslandController.shared?.endExternalPointerTool(reason: "screenshotDone:\(reason)")
+                self.presentCopiedTip()
             }
-            AppLog.warn("ScreenCapture", "截屏结束", ["reason": reason])
+        } else {
+            IslandController.shared?.endExternalPointerTool(reason: "screenshotCancel:\(reason)")
+            // 取消：无论指针是否在岛上，都收掉截屏引导岛，禁止残留翼 tip。
+            IslandController.shared?.collapse(reason: "screenshot:\(reason)")
+            AppLog.warn("ScreenCapture", "截屏取消/失败，已撤引导并收岛", ["reason": reason])
         }
+    }
+
+    /// 强制撤截屏引导 tip（可重复调用）。
+    private func forceDismissScreenshotGuide(reason: String) {
+        let tipID = IslandNoticePayload.screenCaptureTipID
+        IslandNoticeCenter.shared.dismiss(id: tipID)
+        if IslandNoticeCenter.shared.slots.contains(id: tipID)
+            || IslandNoticeCenter.shared.current?.id == tipID
+        {
+            AppLog.warn("ScreenCapture", "截屏 tip 仍在，再次 dismiss", ["reason": reason])
+            IslandNoticeCenter.shared.dismiss(id: tipID)
+        }
+        AppLog.warn("ScreenCapture", "截屏引导 dismiss", [
+            "reason": reason,
+            "tipGone": !IslandNoticeCenter.shared.slots.contains(id: tipID),
+            "primary": IslandNoticeCenter.shared.slots.primary?.id ?? "",
+            "current": IslandNoticeCenter.shared.current?.id ?? ""
+        ])
+    }
+
+    /// 强制清截屏 tip + 收岛（忙碌态异常时兜底）。
+    private func clearScreenshotIsland(reason: String) {
+        removeSessionKeyMonitors()
+        ScreenshotSelectionController.shared.abortSilently()
+        forceDismissScreenshotGuide(reason: "clear:\(reason)")
+        IslandController.shared?.endExternalPointerTool(reason: "screenshotClear:\(reason)")
+        IslandController.shared?.collapse(reason: "screenshotClear:\(reason)")
+        AppLog.warn("ScreenCapture", "强制清除截屏岛", [
+            "reason": reason,
+            "tipGone": !IslandNoticeCenter.shared.slots.contains(
+                id: IslandNoticePayload.screenCaptureTipID
+            )
+        ])
+    }
+
+    private func installSessionKeyMonitors() {
+        removeSessionKeyMonitors()
+        sessionKeyLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            self?.handleSessionKey(event, source: "sessionLocal") ?? event
+        }
+        sessionKeyGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            Task { @MainActor in
+                _ = self?.handleSessionKey(event, source: "sessionGlobal")
+            }
+        }
+    }
+
+    private func removeSessionKeyMonitors() {
+        if let sessionKeyLocalMonitor {
+            NSEvent.removeMonitor(sessionKeyLocalMonitor)
+            self.sessionKeyLocalMonitor = nil
+        }
+        if let sessionKeyGlobalMonitor {
+            NSEvent.removeMonitor(sessionKeyGlobalMonitor)
+            self.sessionKeyGlobalMonitor = nil
+        }
+    }
+
+    @discardableResult
+    private func handleSessionKey(_ event: NSEvent, source: String) -> NSEvent? {
+        guard isBusy, isCapturing else { return event }
+        if event.keyCode == 53 {
+            AppLog.info("ScreenCapture", "会话 Esc 取消", ["source": source])
+            cancelScreenshot(reason: "esc:\(source)")
+            return source.hasPrefix("sessionLocal") ? nil : event
+        }
+        if event.keyCode == ScreenshotMode.toggleKeyCode {
+            toggleScreenshotMode(reason: "tab:\(source)")
+            return source.hasPrefix("sessionLocal") ? nil : event
+        }
+        return event
     }
 
     private func copyImageToPasteboard(_ image: CGImage) {
@@ -174,16 +273,35 @@ final class ScreenCaptureSession: ObservableObject {
         } else {
             board.writeObjects([nsImage])
         }
+        // 压制剪贴板监听再冒一条「已复制」，只保留本会话投递的圆岛。
+        ClipboardHistoryStore.shared.suppressHistory(
+            forChangeCount: board.changeCount,
+            reason: "screenshotCapture"
+        )
     }
 
     private func presentCopiedTip() {
+        let guideID = IslandNoticePayload.screenCaptureTipID
+        // 独占未清干净时 D 会被挡住 → 再撤一次。
+        if IslandNoticeCenter.shared.slots.contains(id: guideID) {
+            AppLog.warn("ScreenCapture", "投递已复制前仍有截屏引导，先撤")
+            IslandNoticeCenter.shared.dismiss(id: guideID)
+        }
+        // id 须 `copy.` 前缀，才能走「已复制」圆岛动效与时长。
+        let tipID = "copy.screenshot.\(UUID().uuidString)"
         IslandNoticeCenter.shared.present(
             .clipboardCaptureHint(
-                id: "screenshot.copied",
+                id: tipID,
                 text: L10n.ControlCenter.screenshotCopied,
                 symbol: "camera.viewfinder"
             )
         )
+        AppLog.warn("ScreenCapture", "已投递截图复制提示", [
+            "tip": tipID,
+            "guideGone": !IslandNoticeCenter.shared.slots.contains(id: guideID),
+            "primary": IslandNoticeCenter.shared.slots.primary?.id ?? "",
+            "secondary": IslandNoticeCenter.shared.slots.secondary?.id ?? ""
+        ])
     }
 
     private func ensureScreenCapturePermission(reason: String) -> Bool {

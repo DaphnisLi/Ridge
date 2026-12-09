@@ -4034,9 +4034,9 @@ enum L10n {
         static var screenshotTipCancel: String { tr("control_center.screenshot_tip_cancel", "取消") }
         static var screenshotModeShort: String { tr("control_center.screenshot_mode_short", "截屏") }
         static var screenshotModeLong: String { tr("control_center.screenshot_mode_long", "长截屏") }
-        /// 岛上提示：按 Tab 在截屏 / 长截屏间切换。
+        /// 岛上对侧 Tab 钮：按 / 点即可切到另一模式。
         static var screenshotModeToggleHint: String {
-            tr("control_center.screenshot_mode_toggle_hint", "Tab 切换")
+            tr("control_center.screenshot_mode_toggle_hint", "Tab")
         }
         static var screenshotCopied: String { tr("control_center.screenshot_copied", "已复制截图") }
         static var screenshotNeedScreenCapture: String {
