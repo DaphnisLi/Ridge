@@ -1,0 +1,365 @@
+import AppKit
+import Foundation
+
+/// 全屏截屏选区：悬停吸附窗口；窗外=当前屏全屏；单击截选区；拖拽自由框选；Tab 切换长短。
+@MainActor
+final class ScreenshotSelectionController {
+    enum Outcome {
+        case cancelled
+        /// AppKit 全局矩形（左下原点）。
+        case region(CGRect)
+        case window(ScreenshotWindowTarget)
+    }
+
+    static let shared = ScreenshotSelectionController()
+
+    private var windows: [ScreenshotSelectionWindow] = []
+    private var keyLocalMonitor: Any?
+    private var keyGlobalMonitor: Any?
+    private var completion: ((Outcome) -> Void)?
+    private var isActive = false
+
+    private init() {}
+
+    func begin(completion: @escaping (Outcome) -> Void) {
+        cancel(emitting: false)
+        self.completion = completion
+        isActive = true
+
+        for screen in NSScreen.screens {
+            let window = ScreenshotSelectionWindow(screen: screen) { [weak self] outcome in
+                self?.finish(outcome)
+            }
+            windows.append(window)
+            window.start()
+        }
+
+        keyLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            self?.handleKeyDown(event, source: "local") ?? event
+        }
+        keyGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            Task { @MainActor in
+                _ = self?.handleKeyDown(event, source: "global")
+            }
+        }
+
+        AppLog.info("ScreenCapture", "截屏选区层已显示", ["screens": windows.count])
+    }
+
+    func cancel() {
+        cancel(emitting: true)
+    }
+
+    @discardableResult
+    private func handleKeyDown(_ event: NSEvent, source: String) -> NSEvent? {
+        guard isActive else { return event }
+        if event.keyCode == 53 {
+            AppLog.info("ScreenCapture", "截屏 Esc", ["source": source])
+            finish(.cancelled)
+            return source == "local" ? nil : event
+        }
+        if event.keyCode == ScreenshotMode.toggleKeyCode {
+            AppLog.info("ScreenCapture", "截屏 Tab 切换模式", ["source": source])
+            ScreenCaptureSession.shared.toggleScreenshotMode(reason: "tab:\(source)")
+            return source == "local" ? nil : event
+        }
+        return event
+    }
+
+    private func cancel(emitting: Bool) {
+        guard isActive || !windows.isEmpty else { return }
+        teardownUI()
+        if emitting {
+            let cb = completion
+            completion = nil
+            isActive = false
+            cb?(.cancelled)
+        }
+    }
+
+    private func finish(_ outcome: Outcome) {
+        guard isActive else { return }
+        teardownUI()
+        let cb = completion
+        completion = nil
+        isActive = false
+        cb?(outcome)
+    }
+
+    private func teardownUI() {
+        if let keyLocalMonitor {
+            NSEvent.removeMonitor(keyLocalMonitor)
+            self.keyLocalMonitor = nil
+        }
+        if let keyGlobalMonitor {
+            NSEvent.removeMonitor(keyGlobalMonitor)
+            self.keyGlobalMonitor = nil
+        }
+        for window in windows {
+            window.orderOut(nil)
+            window.close()
+        }
+        windows.removeAll()
+    }
+}
+
+// MARK: - Overlay window
+
+@MainActor
+private final class ScreenshotSelectionWindow: NSPanel {
+    private let onComplete: (ScreenshotSelectionController.Outcome) -> Void
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    init(screen: NSScreen, onComplete: @escaping (ScreenshotSelectionController.Outcome) -> Void) {
+        self.onComplete = onComplete
+        let frame = screen.frame
+        super.init(
+            contentRect: frame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        setFrame(frame, display: false)
+        isFloatingPanel = true
+        level = .screenSaver
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        ignoresMouseEvents = false
+        acceptsMouseMovedEvents = true
+        isReleasedWhenClosed = false
+
+        let view = ScreenshotSelectionView(frame: CGRect(origin: .zero, size: frame.size))
+        view.onCommit = { [weak self] outcome in
+            self?.onComplete(outcome)
+        }
+        contentView = view
+    }
+
+    func start() {
+        orderFrontRegardless()
+        makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+@MainActor
+private final class ScreenshotSelectionView: NSView {
+    var onCommit: ((ScreenshotSelectionController.Outcome) -> Void)?
+
+    private var hoveredWindow: ScreenshotWindowTarget?
+    private var dragStartLocal: CGPoint?
+    private var dragCurrentLocal: CGPoint?
+    private var isFreeDragging = false
+    /// 指针是否在本屏遮罩上（多屏时只有当前屏画全屏选区）。
+    private var isPointerInside = false
+    private let dragThreshold: CGFloat = 4
+
+    override var isFlipped: Bool { false }
+    override var acceptsFirstResponder: Bool { true }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.makeFirstResponder(self)
+        window?.acceptsMouseMovedEvents = true
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(
+            NSTrackingArea(
+                rect: bounds,
+                options: [
+                    .activeAlways,
+                    .mouseMoved,
+                    .mouseEnteredAndExited,
+                    .inVisibleRect,
+                    .cursorUpdate
+                ],
+                owner: self,
+                userInfo: nil
+            )
+        )
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isPointerInside = true
+        refreshHover(at: event)
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isPointerInside = false
+        hoveredWindow = nil
+        needsDisplay = true
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.crosshair.set()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let highlight: CGRect?
+        if isFreeDragging, let dragStartLocal, let dragCurrentLocal {
+            highlight = CGRect(
+                x: min(dragStartLocal.x, dragCurrentLocal.x),
+                y: min(dragStartLocal.y, dragCurrentLocal.y),
+                width: abs(dragCurrentLocal.x - dragStartLocal.x),
+                height: abs(dragCurrentLocal.y - dragStartLocal.y)
+            )
+        } else if let hoveredWindow {
+            highlight = localRect(forAppKit: ScreenshotWindowHitTest.appKitRect(fromCG: hoveredWindow.boundsCG))
+        } else if isPointerInside {
+            // 窗外（无窗口命中）：当前屏全屏选区。
+            highlight = bounds
+        } else {
+            highlight = nil
+        }
+
+        guard let hole = highlight, hole.width >= 1, hole.height >= 1 else {
+            NSColor.black.withAlphaComponent(0.42).setFill()
+            bounds.fill()
+            return
+        }
+
+        let path = NSBezierPath(rect: bounds)
+        path.appendRect(hole)
+        path.windingRule = .evenOdd
+        NSColor.black.withAlphaComponent(0.42).setFill()
+        path.fill()
+
+        NSColor.white.withAlphaComponent(0.95).setStroke()
+        let border = NSBezierPath(rect: hole.insetBy(dx: 0.5, dy: 0.5))
+        border.lineWidth = 1.5
+        border.stroke()
+
+        let label = "\(Int(hole.width)) × \(Int(hole.height))"
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .medium),
+            .foregroundColor: NSColor.white
+        ]
+        let size = label.size(withAttributes: attrs)
+        let labelOrigin = CGPoint(
+            x: hole.midX - size.width / 2,
+            y: min(hole.maxY + 8, bounds.maxY - size.height - 4)
+        )
+        NSColor.black.withAlphaComponent(0.55).setFill()
+        CGRect(
+            x: labelOrigin.x - 6,
+            y: labelOrigin.y - 3,
+            width: size.width + 12,
+            height: size.height + 6
+        ).fill()
+        label.draw(at: labelOrigin, withAttributes: attrs)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        guard !isFreeDragging else { return }
+        isPointerInside = true
+        refreshHover(at: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        dragStartLocal = local
+        dragCurrentLocal = local
+        isFreeDragging = false
+        isPointerInside = true
+        refreshHover(at: event)
+        needsDisplay = true
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        dragCurrentLocal = local
+        if let dragStartLocal {
+            let dx = abs(local.x - dragStartLocal.x)
+            let dy = abs(local.y - dragStartLocal.y)
+            if dx >= dragThreshold || dy >= dragThreshold {
+                isFreeDragging = true
+                hoveredWindow = nil
+            }
+        }
+        needsDisplay = true
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        dragCurrentLocal = local
+        defer {
+            dragStartLocal = nil
+            dragCurrentLocal = nil
+            isFreeDragging = false
+            needsDisplay = true
+        }
+
+        if isFreeDragging, let dragStartLocal {
+            let rect = CGRect(
+                x: min(dragStartLocal.x, local.x),
+                y: min(dragStartLocal.y, local.y),
+                width: abs(local.x - dragStartLocal.x),
+                height: abs(local.y - dragStartLocal.y)
+            )
+            guard rect.width >= 4, rect.height >= 4 else {
+                onCommit?(.cancelled)
+                return
+            }
+            onCommit?(.region(screenRect(fromLocal: rect)))
+            return
+        }
+
+        if let hoveredWindow {
+            onCommit?(.window(hoveredWindow))
+            return
+        }
+
+        // 窗外：截当前屏全屏。
+        AppLog.info("ScreenCapture", "窗外单击 → 当前屏全屏")
+        onCommit?(.region(screenRect(fromLocal: bounds)))
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        onCommit?(.cancelled)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 {
+            onCommit?(.cancelled)
+        } else if event.keyCode == ScreenshotMode.toggleKeyCode {
+            ScreenCaptureSession.shared.toggleScreenshotMode(reason: "tab:overlay")
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+
+    private func refreshHover(at event: NSEvent) {
+        guard let window else { return }
+        let screenPoint = window.convertPoint(toScreen: event.locationInWindow)
+        let next = ScreenshotWindowHitTest.window(atAppKitPoint: screenPoint)
+        if next != hoveredWindow {
+            hoveredWindow = next
+            needsDisplay = true
+            if let next {
+                AppLog.debug("ScreenCapture", "悬停吸附窗口", [
+                    "owner": next.ownerName,
+                    "id": Int(next.windowID)
+                ])
+            } else {
+                AppLog.debug("ScreenCapture", "悬停窗外 → 当前屏全屏选区")
+            }
+        } else {
+            needsDisplay = true
+        }
+    }
+
+    private func localRect(forAppKit rect: CGRect) -> CGRect? {
+        guard let window else { return nil }
+        let winRect = window.convertFromScreen(rect)
+        return convert(winRect, from: nil)
+    }
+
+    private func screenRect(fromLocal local: CGRect) -> CGRect {
+        let windowRect = convert(local, to: nil)
+        return window?.convertToScreen(windowRect) ?? local
+    }
+}

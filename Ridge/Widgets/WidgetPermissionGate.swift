@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CoreBluetooth
 import CoreGraphics
 import Foundation
@@ -16,6 +17,8 @@ enum WidgetPermissionGate {
         case location
         /// 系统 Focus 模式名 / 图标 / 结束时间。
         case fullDiskAccess
+        /// 长截屏自动滚动。
+        case accessibility
     }
 
     /// 单次申请结果：引导第 3 步据此决定是否进入「等待重开」。
@@ -42,6 +45,8 @@ enum WidgetPermissionGate {
             return NetworkLinkLocationAccess.shared.isAuthorized
         case .fullDiskAccess:
             return SystemFocusStoreReader.canReadStore()
+        case .accessibility:
+            return AXIsProcessTrusted()
         }
     }
 
@@ -59,7 +64,8 @@ enum WidgetPermissionGate {
             "bluetooth": CBManager.authorization == .allowedAlways,
             "input": ResourceKeystrokeMonitor.shared.hasInputMonitoringAccess,
             "location": NetworkLinkLocationAccess.shared.isAuthorized,
-            "fullDisk": SystemFocusStoreReader.canReadStore()
+            "fullDisk": SystemFocusStoreReader.canReadStore(),
+            "accessibility": AXIsProcessTrusted()
         ])
     }
 
@@ -72,6 +78,7 @@ enum WidgetPermissionGate {
         case .inputMonitoring: return L10n.PrivacyHub.inputMonitoringTitle
         case .location: return L10n.PrivacyHub.locationTitle
         case .fullDiskAccess: return L10n.PrivacyHub.fullDiskTitle
+        case .accessibility: return L10n.PrivacyHub.accessibilityTitle
         }
     }
 
@@ -84,6 +91,7 @@ enum WidgetPermissionGate {
         case .inputMonitoring: return L10n.PrivacyHub.inputMonitoringSubtitle
         case .location: return L10n.PrivacyHub.locationSubtitle
         case .fullDiskAccess: return L10n.PrivacyHub.fullDiskSubtitle
+        case .accessibility: return L10n.PrivacyHub.accessibilitySubtitle
         }
     }
 
@@ -179,6 +187,8 @@ enum WidgetPermissionGate {
                 NetworkLinkSession.shared.refresh(reason: "locationAlreadyAuthorized:\(reason)")
             case .fullDiskAccess:
                 SystemFocusSession.shared.recheckAccess(reason: "fullDiskAlreadyAuthorized:\(reason)")
+            case .accessibility:
+                break
             }
             return .satisfied
         }
@@ -195,6 +205,8 @@ enum WidgetPermissionGate {
             return await ensureLocation(reason: reason)
         case .fullDiskAccess:
             return ensureFullDiskAccess(reason: reason)
+        case .accessibility:
+            return ensureAccessibility(reason: reason)
         }
     }
 
@@ -341,6 +353,33 @@ enum WidgetPermissionGate {
         AppLog.warn("PrivacyHub", "打开完全磁盘访问（系统 Focus tip）", ["reason": reason])
         SystemPrivacyOpener.open(anchor: "Privacy_AllFiles")
         // 授权后 TCC 对已运行进程常需重开；与录屏同口径。
+        return .awaitingSystemSettingsRelaunch
+    }
+
+    @MainActor
+    private static var didPromptAccessibilityThisSession = false
+
+    @MainActor
+    private static func ensureAccessibility(reason: String) -> EnsureOutcome {
+        if AXIsProcessTrusted() {
+            AppLog.info("PrivacyHub", "辅助功能已授权", ["reason": reason])
+            return .satisfied
+        }
+        if !didPromptAccessibilityThisSession {
+            didPromptAccessibilityThisSession = true
+            AppLog.warn("PrivacyHub", "申请辅助功能：系统提示登记 App", ["reason": reason])
+            let trusted = AXIsProcessTrustedWithOptions(
+                [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+            )
+            if trusted || AXIsProcessTrusted() {
+                AppLog.info("PrivacyHub", "辅助功能权限结果", ["reason": reason, "granted": true])
+                return .satisfied
+            }
+            AppLog.warn("PrivacyHub", "辅助功能待用户在系统对话框中打开设置", ["reason": reason])
+            return .awaitingSystemSettingsRelaunch
+        }
+        AppLog.warn("PrivacyHub", "辅助功能仍缺，打开系统设置", ["reason": reason])
+        SystemPrivacyOpener.open(anchor: "Privacy_Accessibility")
         return .awaitingSystemSettingsRelaunch
     }
 

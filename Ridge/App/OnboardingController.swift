@@ -922,6 +922,7 @@ private struct OnboardingPermissionRow: View {
         case .inputMonitoring: return "keyboard"
         case .location: return "location.fill"
         case .fullDiskAccess: return "internaldrive"
+        case .accessibility: return "hand.raised.fill"
         }
     }
 
@@ -933,13 +934,14 @@ private struct OnboardingPermissionRow: View {
         case .inputMonitoring: return SettingsChrome.surfaceContainerHighest
         case .location: return SettingsChrome.primary.opacity(0.10)
         case .fullDiskAccess: return SettingsChrome.surfaceContainer
+        case .accessibility: return SettingsChrome.primary.opacity(0.10)
         }
     }
 
     private var iconForeground: Color {
         switch need {
         case .calendar: return .white
-        case .screenCapture, .location: return SettingsChrome.primary
+        case .screenCapture, .location, .accessibility: return SettingsChrome.primary
         case .bluetooth, .inputMonitoring, .fullDiskAccess: return SettingsChrome.onSurfaceVariant
         }
     }

@@ -48,6 +48,18 @@ final class ControlCenterPanelTests: XCTestCase {
         // 面板底：极淡朦胧黑（无边界）；缝隙吞点击；磁贴=clear 玻璃+淡黑罩；缘线透明无色。
         XCTAssertFalse(ControlCenterChrome.panelFogUsesHardShape)
         XCTAssertTrue(ControlCenterChrome.panelAbsorbsClicksInBounds)
+        XCTAssertEqual(
+            ControlCenterChrome.panelHitContentInset,
+            ControlCenterChrome.panelFogBleed,
+            accuracy: 0.01,
+            "命中内缩须等于羽化余量，羽化区点穿"
+        )
+        let windowBounds = NSRect(x: 0, y: 0, width: 400, height: 500)
+        let hit = ControlCenterChrome.contentHitRect(inWindowBounds: windowBounds)
+        XCTAssertEqual(hit.minX, ControlCenterChrome.panelFogBleed, accuracy: 0.01)
+        XCTAssertEqual(hit.maxX, windowBounds.width - ControlCenterChrome.panelFogBleed, accuracy: 0.01)
+        XCTAssertEqual(hit.minY, ControlCenterChrome.panelFogBleed, accuracy: 0.01)
+        XCTAssertEqual(hit.maxY, windowBounds.height - ControlCenterChrome.panelFogBleed, accuracy: 0.01)
         XCTAssertGreaterThan(ControlCenterChrome.panelFogBleed, 20)
         XCTAssertGreaterThan(ControlCenterChrome.panelFogBlur, 20)
         XCTAssertEqual(ControlCenterChrome.panelFogOpacity, 0.10, accuracy: 0.02)
@@ -131,6 +143,11 @@ final class ControlCenterPanelTests: XCTestCase {
             ControlCenterChrome.estimatedCountdownPanelHeight,
             ControlCenterChrome.estimatedPanelHeight
         )
+        // 二级弹窗：无「选择时长」标题文案；自定义单位为「分钟」；不预填默认分钟。
+        XCTAssertNotEqual(L10n.ControlCenter.countdownPick, "选择时长")
+        XCTAssertEqual(L10n.ControlCenter.minutesUnit, "分钟")
+        XCTAssertFalse(L10n.ControlCenter.customCountdownStart.isEmpty)
+        XCTAssertEqual(L10n.ControlCenter.customMinutesPlaceholder, "自定义")
     }
 
     func test_controlCenter_countUpCountdown_sameSpec() {

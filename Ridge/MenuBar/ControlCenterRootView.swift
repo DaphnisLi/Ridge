@@ -16,7 +16,7 @@ struct ControlCenterScrollHost<Content: View>: View {
         .background {
             ControlCenterPanelWashBackground()
         }
-        .contentShape(Rectangle())
+        // 命中由 HitAbsorbingView 按内容框裁；勿把羽化区 contentShape 成整块可点。
     }
 }
 
@@ -55,7 +55,7 @@ struct ControlCenterRootView: View {
                 ControlCenterPanelWashBackground()
             }
         }
-        .contentShape(Rectangle())
+        // 命中由 HitAbsorbingView 按内容框裁；勿把羽化区扩成可点矩形。
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.ControlCenter.panelAccessibility)
         .onAppear {

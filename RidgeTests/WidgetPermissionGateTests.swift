@@ -65,7 +65,7 @@ final class WidgetPermissionGateTests: XCTestCase {
         XCTAssertFalse(ids.contains("builtin.airDropReceive"))
         XCTAssertEqual(
             OnboardingProgress.baselinePermissionNeeds,
-            [.inputMonitoring]
+            [.inputMonitoring, .accessibility]
         )
     }
 
@@ -89,6 +89,7 @@ final class WidgetPermissionGateTests: XCTestCase {
                 WidgetPermissionGate.Need.location.rawValue,
                 WidgetPermissionGate.Need.fullDiskAccess.rawValue,
                 WidgetPermissionGate.Need.inputMonitoring.rawValue,
+                WidgetPermissionGate.Need.accessibility.rawValue,
             ]
         )
     }
@@ -105,6 +106,7 @@ final class WidgetPermissionGateTests: XCTestCase {
             WidgetPermissionGate.Need.location.rawValue,
             WidgetPermissionGate.Need.fullDiskAccess.rawValue,
             WidgetPermissionGate.Need.inputMonitoring.rawValue,
+            WidgetPermissionGate.Need.accessibility.rawValue,
         ] {
             XCTAssertTrue(needs.contains(raw), raw)
         }

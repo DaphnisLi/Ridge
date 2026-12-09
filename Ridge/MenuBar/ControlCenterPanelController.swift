@@ -208,6 +208,7 @@ final class ControlCenterPanelController {
         panel.setContentSize(size)
         AppLog.debug("ControlCenter", "面板命中层已装", [
             "absorb": ControlCenterChrome.panelAbsorbsClicksInBounds ? 1 : 0,
+            "hitInset": Int(ControlCenterChrome.panelHitContentInset),
             "w": Int(size.width),
             "h": Int(size.height)
         ])
@@ -321,8 +322,9 @@ final class ControlCenterPanelController {
         let handler: (NSEvent) -> NSEvent? = { [weak self] event in
             guard let self, let panel = self.panel, panel.isVisible else { return event }
             let point = NSEvent.mouseLocation
-            if panel.frame.contains(point) { return event }
-            if let detail = self.detailPanel, detail.isVisible, detail.frame.contains(point) {
+            // 仅内容框算「面板内」；羽化区点穿并关面板（含点到菜单栏）。
+            if Self.hitsContent(of: panel, point: point) { return event }
+            if let detail = self.detailPanel, detail.isVisible, Self.hitsContent(of: detail, point: point) {
                 return event
             }
             if let sheet = self.sheetPanel, sheet.isVisible, sheet.frame.contains(point) {
@@ -335,11 +337,15 @@ final class ControlCenterPanelController {
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             guard let self, let panel = self.panel, panel.isVisible else { return }
             let point = NSEvent.mouseLocation
-            if panel.frame.contains(point) { return }
-            if let detail = self.detailPanel, detail.isVisible, detail.frame.contains(point) { return }
+            if Self.hitsContent(of: panel, point: point) { return }
+            if let detail = self.detailPanel, detail.isVisible, Self.hitsContent(of: detail, point: point) { return }
             if let sheet = self.sheetPanel, sheet.isVisible, sheet.frame.contains(point) { return }
             self.dismiss(reason: "clickOutsideGlobal")
         }
+    }
+
+    private static func hitsContent(of panel: NSPanel, point: NSPoint) -> Bool {
+        ControlCenterChrome.contentHitFrame(forPanelFrame: panel.frame).contains(point)
     }
 
     private func removeClickOutsideMonitors() {
@@ -357,7 +363,7 @@ final class ControlCenterPanelController {
         removeDetailClickOutsideMonitors()
         let handler: (NSEvent) -> NSEvent? = { [weak self] event in
             guard let self, let detail = self.detailPanel, detail.isVisible else { return event }
-            if detail.frame.contains(NSEvent.mouseLocation) { return event }
+            if Self.hitsContent(of: detail, point: NSEvent.mouseLocation) { return event }
             self.dismissDetail(reason: "clickOutside")
             return event
         }
@@ -369,7 +375,7 @@ final class ControlCenterPanelController {
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] _ in
             guard let self, let detail = self.detailPanel, detail.isVisible else { return }
-            if detail.frame.contains(NSEvent.mouseLocation) { return }
+            if Self.hitsContent(of: detail, point: NSEvent.mouseLocation) { return }
             self.dismissDetail(reason: "clickOutsideGlobal")
         }
     }

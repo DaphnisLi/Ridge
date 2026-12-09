@@ -273,7 +273,17 @@ enum L10n {
         static var screenCapture: String { tr("privacy_hub.screen_capture", "屏幕录制（按 App 音量）") }
         static var screenCaptureTitle: String { tr("privacy_hub.screen_capture_title", "屏幕录制与音频") }
         static var screenCaptureSubtitle: String {
-            tr("privacy_hub.screen_capture_subtitle", "用于应用音量调节与全局屏幕取色")
+            tr(
+                "privacy_hub.screen_capture_subtitle",
+                "用于应用音量调节、屏幕取色 / 框选文字与截屏"
+            )
+        }
+        static var accessibilityTitle: String { tr("privacy_hub.accessibility_title", "辅助功能") }
+        static var accessibilitySubtitle: String {
+            tr(
+                "privacy_hub.accessibility_subtitle",
+                "用于长截屏自动滚动拼接；短截屏不需要"
+            )
         }
         static var inputMonitoring: String { tr("privacy_hub.input_monitoring", "输入监控（击键统计）") }
         static var inputMonitoringTitle: String { tr("privacy_hub.input_monitoring_title", "输入监控") }
@@ -4012,9 +4022,35 @@ enum L10n {
         static var macBattery: String { tr("control_center.mac_battery", "本机") }
         static var noPeripherals: String { tr("control_center.no_peripherals", "暂无外设") }
         static var noWorldClocks: String { tr("control_center.no_world_clocks", "未添加城市") }
-        static var countdownPick: String { tr("control_center.countdown_pick", "选择时长") }
+        static var countdownPick: String { tr("control_center.countdown_pick", "倒计时") }
+        static var minutesUnit: String { tr("control_center.minutes_unit", "分钟") }
+        static var customMinutesPlaceholder: String {
+            tr("control_center.custom_minutes_placeholder", "自定义")
+        }
+        static var customCountdownStart: String {
+            tr("control_center.custom_countdown_start", "开始")
+        }
         static var screenshotTipLeft: String { tr("control_center.screenshot_tip_left", "框选截屏") }
         static var screenshotTipCancel: String { tr("control_center.screenshot_tip_cancel", "取消") }
+        static var screenshotModeShort: String { tr("control_center.screenshot_mode_short", "截屏") }
+        static var screenshotModeLong: String { tr("control_center.screenshot_mode_long", "长截屏") }
+        /// 岛上提示：按 Tab 在截屏 / 长截屏间切换。
+        static var screenshotModeToggleHint: String {
+            tr("control_center.screenshot_mode_toggle_hint", "Tab 切换")
+        }
+        static var screenshotCopied: String { tr("control_center.screenshot_copied", "已复制截图") }
+        static var screenshotNeedScreenCapture: String {
+            tr(
+                "control_center.screenshot_need_screen_capture",
+                "截屏需要「屏幕录制」权限，请在系统设置中允许 Ridge"
+            )
+        }
+        static var screenshotNeedAccessibility: String {
+            tr(
+                "control_center.screenshot_need_accessibility",
+                "长截屏需要「辅助功能」权限，请在系统设置中允许 Ridge"
+            )
+        }
         static var screenRecordTipLeft: String { tr("control_center.screen_record_tip_left", "录屏") }
         static var screenRecordTipStop: String { tr("control_center.screen_record_tip_stop", "结束") }
         static func minutesLabel(_ minutes: Int) -> String {

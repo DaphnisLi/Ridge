@@ -53,6 +53,15 @@ enum ControlCenterActions {
         )
     }
 
+    /// 自定义分钟倒计时（单位：分钟，1–180）。
+    static func startCustomCountdown(minutes: Int) {
+        let clamped = min(max(minutes, 1), 180)
+        AppLog.info("ControlCenter", "开始自定义倒计时", ["minutes": clamped])
+        ControlCenterPanelController.shared.dismiss(reason: "countdownCustom")
+        FocusTimerSession.shared.setCustomMinutes(clamped)
+        FocusTimerSession.shared.startCustomTimer()
+    }
+
     /// 关控制中心 → 打开倒计时二级同款弹窗。
     static func presentCountdownPicker() {
         AppLog.info("ControlCenter", "打开倒计时二级面板")

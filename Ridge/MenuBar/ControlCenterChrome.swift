@@ -37,11 +37,24 @@ enum ControlCenterChrome {
     static let panelFogBlur: CGFloat = 40
     /// 雾形相对内容区内缩（配合模糊，保证在窗内收尽）。
     static let panelFogMaskInset: CGFloat = 24
-    /// 面板范围内吞点击（含缝隙），禁止穿透下层 App。
+    /// 内容框内吞点击（含磁贴缝隙）；羽化余量必须点穿（勿挡菜单栏）。
     static let panelAbsorbsClicksInBounds = true
+    /// 命中区相对整窗内缩羽化余量（与 `panelFogBleed` 一致）。
+    static var panelHitContentInset: CGFloat { panelFogBleed }
     /// 遗留：旧整板玻璃 tint（雾蒙底不再用硬玻璃块）。
     static let panelGlassTintAlpha: CGFloat = 0.0
     static let panelHazeOpacity: CGFloat = 0.0
+
+    /// 窗坐标系下可吞点击的内容框（去掉四周羽化）。
+    static func contentHitRect(inWindowBounds bounds: NSRect) -> NSRect {
+        let inset = panelHitContentInset
+        return bounds.insetBy(dx: inset, dy: inset)
+    }
+
+    /// 屏幕坐标系下面板内容命中框。
+    static func contentHitFrame(forPanelFrame frame: NSRect) -> NSRect {
+        contentHitRect(inWindowBounds: frame)
+    }
 
     // MARK: - 磁贴熏黑（相对音乐底缘 veil，比面板更深）
 
@@ -92,8 +105,8 @@ enum ControlCenterChrome {
 
     /// 主面板估算高度（仅兜底；实际按内容收束，禁当定高）。
     static var estimatedPanelHeight: CGFloat { 480 }
-    /// 倒计时二级面板估算高度（仅兜底）。
-    static var estimatedCountdownPanelHeight: CGFloat { 240 }
+    /// 倒计时二级面板估算高度（仅兜底；含自定义分钟行）。
+    static var estimatedCountdownPanelHeight: CGFloat { 300 }
     /// 测高时若仍接近满屏提案高，视为异常。
     static let panelMeasureInflateThreshold: CGFloat = 900
     /// 面板与屏底 / 菜单栏的最小空隙。
@@ -143,22 +156,24 @@ final class ControlCenterGlassPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// 面板根视图：空白缝隙也吞点击，禁止穿透到下层 App。
+/// 面板根视图：内容框内缝隙吞点击；羽化余量返回 nil，点穿到菜单栏 / 桌面。
 final class ControlCenterHitAbsorbingView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard ControlCenterChrome.panelAbsorbsClicksInBounds else {
             return super.hitTest(point)
         }
-        guard bounds.contains(point) else { return nil }
-        // 优先子视图；缝隙无命中时由本视图吞掉。
+        let content = ControlCenterChrome.contentHitRect(inWindowBounds: bounds)
+        // 羽化区（含上溢进菜单栏的部分）必须点穿。
+        guard content.contains(point) else { return nil }
+        // 优先子视图；内容框内缝隙无命中时由本视图吞掉。
         return super.hitTest(point) ?? self
     }
 
     override var acceptsFirstResponder: Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        // 缝隙点击：吞掉，不转发到浏览器等下层窗口。
-        AppLog.debug("ControlCenter", "面板缝隙吞点击", [
+        // 内容框缝隙点击：吞掉，不转发到浏览器等下层窗口。
+        AppLog.debug("ControlCenter", "面板内容缝隙吞点击", [
             "x": Int(event.locationInWindow.x),
             "y": Int(event.locationInWindow.y)
         ])
@@ -183,7 +198,7 @@ struct ControlCenterPanelWashBackground: View {
                     .padding(inset)
                     .blur(radius: ControlCenterChrome.panelFogBlur)
             }
-            .contentShape(Rectangle())
+            .allowsHitTesting(false)
         }
     }
 }

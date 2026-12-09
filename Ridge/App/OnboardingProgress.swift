@@ -39,9 +39,9 @@ struct OnboardingProgress: Codable, Equatable {
         ]
     }
 
-    /// 无对应库小组件、但引导仍要申请的权限（击键洞察 → 输入监控）。
+    /// 无对应库小组件、但引导仍要申请的权限（击键洞察 → 输入监控；长截屏 → 辅助功能）。
     static var baselinePermissionNeeds: [WidgetPermissionGate.Need] {
-        [.inputMonitoring]
+        [.inputMonitoring, .accessibility]
     }
 
     static func fresh() -> OnboardingProgress {
