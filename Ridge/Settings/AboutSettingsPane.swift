@@ -12,6 +12,7 @@ struct AboutSettingsPane: View {
                 heroCard
                 legalSection
                 supportSection
+                quitSection
                 if let statusHint, !statusHint.isEmpty {
                     Text(statusHint)
                         .font(SettingsChrome.Font.caption)
@@ -177,6 +178,44 @@ struct AboutSettingsPane: View {
                     }
                 }
                 .padding(SettingsChrome.Spacing.cardPadding)
+            }
+        }
+    }
+
+    // MARK: - Quit
+
+    private var quitSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionLabel(symbol: "power", title: L10n.About.quitSection)
+            SettingsCard {
+                Button {
+                    AppLog.info("Settings", "关于页退出应用")
+                    NSApp.terminate(nil)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "power")
+                            .font(SettingsChrome.Font.iconTile)
+                            .foregroundStyle(SettingsChrome.error)
+                            .frame(width: 32, height: 32)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(SettingsChrome.surfaceContainer)
+                            )
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.Common.quitApp)
+                                .font(SettingsChrome.Font.sectionTitle)
+                                .foregroundStyle(SettingsChrome.onSurface)
+                            Text(L10n.About.quitSubtitle)
+                                .font(SettingsChrome.Font.caption)
+                                .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
     }
