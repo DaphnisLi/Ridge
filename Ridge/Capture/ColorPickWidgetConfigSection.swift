@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 取色设置：样张预览 + 快捷键 / 自动复制十六进制。
+/// 取色设置：样张预览 + 自动复制十六进制（快捷键见侧栏「快捷键」）。
 struct ColorPickWidgetConfigSection: View {
     @ObservedObject private var settings = ColorPickSettings.shared
 
@@ -25,9 +25,7 @@ struct ColorPickWidgetConfigSection: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(SettingsChrome.pageBackground)
         .onAppear {
-            CaptureHotKeyCoordinator.shared.start()
             AppLog.warn("ColorPick", "配置页已显示", [
-                "chord": settings.hotKey.displayString,
                 "saveToHistory": settings.saveToHistory
             ])
         }
@@ -45,14 +43,13 @@ struct ColorPickWidgetConfigSection: View {
                     tint: SettingsChrome.primary,
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
                     hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .panel,
+                    outlineStyle: .capsule,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 )
             ],
             selection: .constant("guide")
         ) { _ in
-            // 与久坐 tip 同款：预览壳无 IslandChrome，舞台只补左右/底。
             ColorPickTipIslandView(compact: true)
                 .padding(.horizontal, IslandChrome.contentHorizontal)
                 .padding(.bottom, IslandChrome.compactTipBottom)
@@ -62,24 +59,11 @@ struct ColorPickWidgetConfigSection: View {
 
     private var optionsCard: some View {
         SettingsCard {
-            SettingsFormRows {
-                SettingsHotKeyRecorder(
-                    chord: $settings.hotKey,
-                    owner: .colorPick,
-                    title: L10n.ColorPick.hotKeyTitle,
-                    subtitle: L10n.ColorPick.hotKeySubtitle
-                )
-                .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
-                .padding(.vertical, 8)
-
-                SettingsHairline()
-
-                SettingsSwitchRow(
-                    title: L10n.ColorPick.saveToHistoryTitle,
-                    subtitle: L10n.ColorPick.saveToHistorySubtitle,
-                    isOn: $settings.saveToHistory
-                )
-            }
+            SettingsSwitchRow(
+                title: L10n.ColorPick.saveToHistoryTitle,
+                subtitle: L10n.ColorPick.saveToHistorySubtitle,
+                isOn: $settings.saveToHistory
+            )
         }
     }
 }

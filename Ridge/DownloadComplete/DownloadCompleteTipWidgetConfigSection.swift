@@ -30,8 +30,6 @@ struct DownloadCompleteTipWidgetConfigSection: View {
             DownloadCompleteSession.shared.start()
             AppLog.info("Download", "配置页已显示", [
                 "action": settings.clickAction.rawValue,
-                "shortcut": settings.keyboardShortcutEnabled,
-                "chord": settings.hotKey.displayString,
                 "pending": session.pending?.fileName ?? ""
             ])
         }
@@ -80,34 +78,6 @@ struct DownloadCompleteTipWidgetConfigSection: View {
                 .frame(maxWidth: 320)
             }
 
-            SettingsHairline.flush
-
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.DownloadComplete.shortcutTitle)
-                        .font(SettingsChrome.Font.rowTitle)
-                        .foregroundStyle(SettingsChrome.onSurface)
-                    Text(L10n.DownloadComplete.shortcutSubtitle)
-                        .font(SettingsChrome.Font.caption)
-                        .foregroundStyle(SettingsChrome.onSurfaceVariant)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Toggle("", isOn: $settings.keyboardShortcutEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .accessibilityLabel(L10n.DownloadComplete.shortcutTitle)
-            }
-
-            SettingsHotKeyRecorder(
-                chord: $settings.hotKey,
-                owner: .downloadComplete,
-                title: L10n.DownloadComplete.shortcutChordTitle,
-                subtitle: L10n.DownloadComplete.shortcutChordSubtitle
-            )
-            .disabled(!settings.keyboardShortcutEnabled)
-            .opacity(settings.keyboardShortcutEnabled ? 1 : 0.45)
         }
     }
 

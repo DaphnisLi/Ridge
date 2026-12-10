@@ -62,11 +62,10 @@ final class DownloadCompleteSettings: ObservableObject {
     }
 
     func restoreDefaults() {
+        // 快捷键开关与组合在侧栏「快捷键」页恢复；本页只复位点按动作。
         clickAction = .openWithDefaultApp
-        keyboardShortcutEnabled = true
-        hotKey = .downloadCompleteDefault
         AppLog.info("Download", "已恢复下载完成默认设置", [
-            "chord": hotKey.displayString
+            "action": clickAction.rawValue
         ])
     }
 

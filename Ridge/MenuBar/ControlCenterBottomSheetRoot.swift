@@ -1,16 +1,27 @@
 import SwiftUI
 
-/// 屏底弹层：宽=屏宽，高约 200（PRODUCT §6.1）。
+/// 屏底弹层：宽=屏宽，高约 200（PRODUCT §6.1）；右上角设置钮深链配置页。
 struct ControlCenterBottomSheetRoot: View {
     let sheet: ControlCenterActions.BottomSheet
     var onClose: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 10) {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
-                Spacer()
+                Spacer(minLength: 0)
+                Button(action: openSettings) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.Common.settings)
+                .help(L10n.Common.settings)
+
                 Button(action: onClose) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 18))
@@ -38,6 +49,11 @@ struct ControlCenterBottomSheetRoot: View {
                     SoundMixerDeckView()
                 case .projects:
                     ProjectReleaseDeckView()
+                case .worldClock:
+                    WorldClockIslandView(
+                        session: WorldClockSession.shared,
+                        settings: WorldClockSettings.shared
+                    )
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -62,6 +78,8 @@ struct ControlCenterBottomSheetRoot: View {
                 SoundSession.shared.start()
             case .projects:
                 ProjectReleaseSession.shared.start()
+            case .worldClock:
+                WorldClockSession.shared.start()
             }
         }
     }
@@ -72,6 +90,28 @@ struct ControlCenterBottomSheetRoot: View {
         case .stocks: return L10n.ControlCenter.stocks
         case .volume: return L10n.ControlCenter.volume
         case .projects: return L10n.ControlCenter.projects
+        case .worldClock: return L10n.ControlCenter.worldClockSection
         }
+    }
+
+    private var settingsWidgetID: WidgetID {
+        switch sheet {
+        case .shelf:
+            return ControlDeckSettings.pageIDPrefix + ".shelf"
+        case .stocks:
+            return "builtin.stocks"
+        case .volume:
+            return ControlDeckSettings.pageIDPrefix + ".volume"
+        case .projects:
+            return ControlDeckSettings.pageIDPrefix + ".projects"
+        case .worldClock:
+            return "builtin.worldClock"
+        }
+    }
+
+    private func openSettings() {
+        AppLog.info("ControlCenter", "底栏打开设置", ["sheet": sheet.rawValue, "id": settingsWidgetID])
+        onClose()
+        SettingsNavigator.shared.openWidgetPreview(settingsWidgetID)
     }
 }

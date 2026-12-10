@@ -69,6 +69,8 @@ final class WidgetRegistry {
         register(TypedWidgetModule<StockWidget>())
         register(TypedWidgetModule<ColorPickWidget>())
         register(TypedWidgetModule<OCRSelectWidget>())
+        register(TypedWidgetModule<ScreenshotWidget>())
+        register(TypedWidgetModule<ScreenRecordWidget>())
         register(TypedWidgetModule<PeripheralTipWidget>())
         register(TypedWidgetModule<MacBatteryTipWidget>())
         register(TypedWidgetModule<NetworkLinkTipWidget>())

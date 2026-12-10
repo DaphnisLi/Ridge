@@ -1725,7 +1725,8 @@ final class IslandController: NSObject {
             handleShelfFileDragMouseUp(mouse: mouse, geometry: geometry)
         }
         wasFileDragInProgress = fileDrag
-        let shelfEnabled = ControlDeckSettings.shared.isModuleEnabled("shelf")
+        // 货架日常走控制中心底栏，不再依赖已隐藏的库卡开关；磁吸拖放仍可临时上岛。
+        let shelfEnabled = true
         // 拖文件接近区与「磁吸拖放」开关无关：开/关都是刘海宽 × ≥3 刘海高。
         // 开关只控制磁吸暂存面；关闭时仍用同一接近区展开，但只走普通货架投放。
         let magnetic = ShelfSettings.shared.magneticDropCaptureEnabled
@@ -1781,6 +1782,7 @@ final class IslandController: NSObject {
                     "fileDrag": fileDrag
                 ])
             } else {
+                ControlDeckSettings.shared.clearShelfForcedForIslandDrop(reason: "unpin")
                 AppLog.warn("Island", "货架拖入：解除钉住", [
                     "interactive": overInteractive,
                     "retention": overRetention,
@@ -2143,6 +2145,7 @@ final class IslandController: NSObject {
             islandExpandedForShelfFileDrag = false
         }
         setShelfDragWindowElevation(false)
+        ControlDeckSettings.shared.clearShelfForcedForIslandDrop(reason: reason)
         AppLog.warn("Island", "货架投放结束，清除钉住", [
             "reason": reason,
             "wasTargeted": wasTargeted,

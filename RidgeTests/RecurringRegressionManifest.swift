@@ -54,7 +54,8 @@ enum RecurringRegressionManifest {
             id: "tip-outline-panel",
             testNamePrefixes: [
                 "test_islandOutline_panel",
-                "test_tipOutlinePanel_"
+                "test_tipOutlinePanel_",
+                "test_settingsPreview_usesCapsuleOutline"
             ]
         ),
         Entry(

@@ -70,7 +70,7 @@ struct SystemFocusTipWidgetConfigSection: View {
                             : Color(nsColor: .systemMint)),
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
                     hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .panel,
+                    outlineStyle: .capsule,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 )

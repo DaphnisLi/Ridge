@@ -364,7 +364,7 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         case .resourceMonitor, .focusInsights:
             ResourceMonitorSession.shared.setSettingsVisible(true)
             IslandController.shared?.beginSettingsSessionCollapsed(designSticky: false)
-        case .island, .general, .about:
+        case .island, .hotkeys, .general, .about:
             ResourceMonitorSession.shared.setSettingsVisible(false)
             IslandController.shared?.beginSettingsSessionCollapsed(designSticky: false)
         #if DEBUG

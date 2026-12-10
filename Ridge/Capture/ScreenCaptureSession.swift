@@ -53,6 +53,8 @@ final class ScreenCaptureSession: ObservableObject {
 
         IslandController.shared?.beginExternalPointerTool(reason: "screenshot")
         IslandNoticeCenter.shared.present(.screenCaptureTip)
+        // 选区层抢 key 前先钉住控制中心，避免 .transient 被系统收起。
+        ControlCenterPanelController.shared.beginRetainVisibleForCapture(reason: "screenshotBegin")
         AppLog.warn("ScreenCapture", "开始交互截屏", [
             "mode": mode.rawValue,
             "via": initialMode == .default ? "default" : initialMode.rawValue
@@ -172,6 +174,7 @@ final class ScreenCaptureSession: ObservableObject {
     }
 
     private func finishScreenshot(reason: String, image: CGImage?) {
+        ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "screenshot:\(reason)")
         guard isBusy || isCapturing else {
             clearScreenshotIsland(reason: "idempotent:\(reason)")
             return
@@ -228,6 +231,7 @@ final class ScreenCaptureSession: ObservableObject {
 
     /// 强制清截屏 tip + 收岛（忙碌态异常时兜底）。
     private func clearScreenshotIsland(reason: String) {
+        ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "clear:\(reason)")
         removeSessionKeyMonitors()
         ScreenshotSelectionController.shared.abortSilently()
         forceDismissScreenshotGuide(reason: "clear:\(reason)")
@@ -373,6 +377,7 @@ final class ScreenCaptureSession: ObservableObject {
 
         IslandController.shared?.beginExternalPointerTool(reason: "screenRecord")
         IslandNoticeCenter.shared.present(.screenRecordTip)
+        ControlCenterPanelController.shared.beginRetainVisibleForCapture(reason: "recordBegin")
         AppLog.warn("ScreenCapture", "开始交互录屏选区")
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
@@ -487,6 +492,7 @@ final class ScreenCaptureSession: ObservableObject {
     }
 
     private func finishRecordingSession(reason: String, savedURL: URL?) {
+        ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "record:\(reason)")
         removeRecordKeyMonitors()
         recordGeneration += 1
         isBusy = false

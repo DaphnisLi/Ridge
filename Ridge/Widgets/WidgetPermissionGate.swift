@@ -105,8 +105,10 @@ enum WidgetPermissionGate {
         switch id {
         case "builtin.meeting":
             return [.calendar]
-        case "builtin.colorPick", "builtin.ocrSelect":
+        case "builtin.colorPick", "builtin.ocrSelect", "builtin.screenRecord":
             return [.screenCapture]
+        case "builtin.screenshot":
+            return [.screenCapture, .accessibility]
         case "builtin.peripheralTip":
             return [.bluetooth]
         case "builtin.networkLinkTip":

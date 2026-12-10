@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 世界时钟设置：岛样张 + 搜索添加 + 固钉管理 + 胶囊呈现偏好。
+/// 世界时钟设置：搜索添加 + 固钉管理 + 呈现偏好（无岛预览；入口在控制中心底栏）。
 struct WorldClockWidgetConfigSection: View {
     @ObservedObject private var settings = WorldClockSettings.shared
     @ObservedObject private var session = WorldClockSession.shared
@@ -13,7 +13,6 @@ struct WorldClockWidgetConfigSection: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    SettingsIslandPreviewCard(widgetID: "builtin.worldClock")
                     searchCard
                     pinnedListCard
                     preferencesCard

@@ -33,7 +33,8 @@ struct BatteryDeckIslandPreview: View {
             isNotchRightOrb: false,
             isControlDeckPage: true,
             panelWidth: panelW,
-            panelHeight: panelH
+            panelHeight: panelH,
+            isCapsulePresentation: true
         )
     }
 
@@ -57,7 +58,7 @@ struct BatteryDeckIslandPreview: View {
     }
 
     var body: some View {
-        let shape = IslandOutlineShape(style: .panel, bottomRadius: bottomRadius)
+        let shape = IslandOutlineShape(style: .capsule, bottomRadius: bottomRadius)
         let top = visibleTopInset
         let panelW = canvasWidth + IslandChrome.horizontalInsetTotal
         let panelH = canvasHeight + top + IslandChrome.contentBottom

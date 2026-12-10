@@ -80,6 +80,9 @@ final class ControlDeckSettings: ObservableObject {
         }
     }
 
+    /// 磁吸拖放临时强制货架上岛（日常货架只走控制中心底栏）。
+    @Published private(set) var shelfForcedForIslandDrop = false
+
     /// 设置页展示的功能模块。
     var plannedModules: [ControlDeckPlannedModule] {
         [
@@ -255,15 +258,18 @@ final class ControlDeckSettings: ObservableObject {
         setEnabled(anyOn)
 
         if enabled, let pane = Pane(rawValue: id) {
-            // 实况（电量）：开启后先发邀请提示，点进才上岛；面板类仍直接切页。
+            // 实况（电量）：开启后先发邀请提示，点进才上岛；底栏专属不上岛分页。
             if WidgetLibraryFamily.family(for: pane.pageID) == .live {
                 WidgetRuntime.shared.recompute(reason: "controlDeckLiveInvite")
                 AppLog.info("ControlDeck", "实况模块已开，等待点进提示", ["pane": pane.rawValue])
+            } else if WidgetLibraryLayout.isBottomPresentationOnly(pane.pageID) {
+                WidgetRuntime.shared.recompute(reason: "controlDeckBottomOnly")
+                AppLog.info("ControlDeck", "底栏专属模块已开，不上岛", ["pane": pane.rawValue])
             } else {
                 activePane = pane
                 WidgetRuntime.shared.focusControlDeck(pane: pane)
             }
-        } else if !anyOn {
+        } else if !anyOn, !shelfForcedForIslandDrop {
             WidgetRuntime.shared.recompute(reason: "controlDeckOff")
         } else {
             if activePane.rawValue == id, let fallback = enabledPanes.first {
@@ -274,9 +280,12 @@ final class ControlDeckSettings: ObservableObject {
         }
     }
 
-    /// 拖文件靠近刘海时切到货架面板。
+    /// 拖文件靠近刘海时临时切到货架面板（即使库卡已隐藏 / 模块关着）。
     func focusShelfForDrop() {
-        guard isModuleEnabled("shelf") else { return }
+        if !shelfForcedForIslandDrop {
+            shelfForcedForIslandDrop = true
+            AppLog.info("ControlDeck", "磁吸拖放强制货架上岛")
+        }
         if activePane != .shelf {
             activePane = .shelf
             AppLog.info("ControlDeck", "拖入文件，切到货架面板")
@@ -285,6 +294,17 @@ final class ControlDeckSettings: ObservableObject {
             setEnabled(true)
         }
         WidgetRuntime.shared.focusControlDeck(pane: .shelf)
+    }
+
+    /// 磁吸拖放结束：撤掉货架临时上岛。
+    func clearShelfForcedForIslandDrop(reason: String) {
+        guard shelfForcedForIslandDrop else { return }
+        shelfForcedForIslandDrop = false
+        AppLog.info("ControlDeck", "磁吸拖放结束，撤货架临时上岛", ["reason": reason])
+        if !Self.anyLiveModuleEnabled(moduleEnabled) {
+            setEnabled(false)
+        }
+        WidgetRuntime.shared.recompute(reason: "shelfDropReleased")
     }
 
     /// 岛滑动到某控制台页时回写当前面板。

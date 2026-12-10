@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 限高时可滚的控制中心宿主（顶缘仍完整可见）。
 struct ControlCenterScrollHost<Content: View>: View {
@@ -24,28 +25,29 @@ struct ControlCenterScrollHost<Content: View>: View {
 struct ControlCenterRootView: View {
     @ObservedObject private var batterySession = BatterySession.shared
     @ObservedObject private var batterySettings = BatterySettings.shared
-    @ObservedObject private var macBattery = MacBatterySession.shared
     @ObservedObject private var worldClockSettings = WorldClockSettings.shared
+    @ObservedObject private var layout = ControlCenterLayoutStore.shared
     /// 可跳转磁贴 / 设备钮悬停态（右侧箭头）。
     @State private var hoveredNavigateID: String?
+    @State private var draggingTileID: MenuControlCenterTileID?
     /// 嵌入 ScrollHost 时由外壳画底，避免双重背景。
     var drawsPanelBackground: Bool = true
-    private let quickTiles: [[MenuControlCenterTileID]] = [
-        [.ocrSelect, .colorPick],
-        [.screenshot, .screenRecord],
-        [.countUp, .countdown],
-        [.shelf, .stocks],
-        [.volume, .projects]
-    ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: ControlCenterChrome.sectionSpacing) {
-            ForEach(Array(quickTiles.enumerated()), id: \.offset) { _, row in
-                tileRow(row)
+            tileSection(rows: layout.visibleRows, zone: .visible)
+
+            if layout.isEditing {
+                editZoneDivider
+                tileSection(rows: layout.hiddenRows, zone: .hidden)
             }
 
-            batteryDevicesRow
-            worldClockFooter
+            if !layout.isEditing {
+                batteryDevicesRow
+                worldClockFooter
+            }
+
+            editControlsButton
         }
         .padding(ControlCenterChrome.contentInset)
         .frame(width: ControlCenterChrome.panelWidth)
@@ -62,28 +64,65 @@ struct ControlCenterRootView: View {
         .accessibilityLabel(L10n.ControlCenter.panelAccessibility)
         .onAppear {
             BatterySession.shared.start()
-            // 本机钮展示不依赖 tip 开关；面板打开即拉起会话。
-            MacBatterySession.shared.start()
-            let mac = MacBatterySession.shared
             AppLog.warn("ControlCenter", "面板内容出现", [
                 "desktopGlass": ControlCenterChrome.usesDesktopSamplingGlass ? 1 : 0,
                 "fogHardShape": ControlCenterChrome.panelFogUsesHardShape ? 1 : 0,
                 "absorbClicks": ControlCenterChrome.panelAbsorbsClicksInBounds ? 1 : 0,
-                "hasMacBattery": mac.hasInternalBattery ? 1 : 0,
-                "macPercent": mac.latest?.percent ?? -1,
-                "peripherals": batterySession.devices.count
+                "peripherals": batterySession.devices.count,
+                "editing": layout.isEditing,
+                "visible": layout.visibleOrder.count,
+                "hidden": layout.hiddenOrder.count
             ])
         }
     }
 
     @ViewBuilder
-    private func tileRow(_ ids: [MenuControlCenterTileID]) -> some View {
+    private func tileSection(rows: [[MenuControlCenterTileID]], zone: ControlCenterTileZone) -> some View {
+        if rows.isEmpty {
+            if layout.isEditing, zone == .hidden {
+                Text(L10n.ControlCenter.editHiddenEmpty)
+                    .font(.system(size: 11))
+                    .foregroundStyle(ControlCenterChrome.onTileSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
+            }
+        } else {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                tileRow(row, zone: zone)
+            }
+        }
+    }
+
+    private var editZoneDivider: some View {
+        HStack(spacing: 8) {
+            Rectangle()
+                .fill(Color.white.opacity(0.12))
+                .frame(height: 1)
+            Text(L10n.ControlCenter.editHiddenSection)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(ControlCenterChrome.onTileSecondary)
+                .fixedSize()
+            Rectangle()
+                .fill(Color.white.opacity(0.12))
+                .frame(height: 1)
+        }
+        .padding(.vertical, 2)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private func tileRow(_ ids: [MenuControlCenterTileID], zone: ControlCenterTileZone) -> some View {
         HStack(spacing: ControlCenterChrome.gridSpacing) {
             ForEach(ids) { id in
-                tileButton(id)
-                    // 正计时 / 倒计时等同规格：同行定高，禁 infinity 撑高整板。
+                tileButton(id, zone: zone)
                     .frame(maxWidth: .infinity)
                     .frame(height: ControlCenterChrome.tileRowMinHeight)
+            }
+            if ids.count == 1 {
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: ControlCenterChrome.tileRowMinHeight)
+                    .allowsHitTesting(false)
             }
         }
         .frame(height: ControlCenterChrome.tileRowMinHeight)
@@ -91,16 +130,39 @@ struct ControlCenterRootView: View {
 
     /// 不用系统 Button：悬停/按下会加深；点按走手势，外观恒为未命中态。
     @ViewBuilder
-    private func tileButton(_ id: MenuControlCenterTileID) -> some View {
-        let navigate = id.showsNavigateChevronOnHover
-        Group {
-            if navigate {
-                navigateChrome(id: id.rawValue) {
-                    tileChrome(id)
+    private func tileButton(_ id: MenuControlCenterTileID, zone: ControlCenterTileZone) -> some View {
+        let editing = layout.isEditing
+        let chrome = tileChrome(id)
+            .overlay(alignment: .topTrailing) {
+                if editing {
+                    editBadge(for: zone, id: id)
+                        .offset(x: 4, y: -4)
                 }
-                .onTapGesture { handleTap(id) }
+            }
+
+        Group {
+            if editing {
+                chrome
+                    .opacity(draggingTileID == id ? 0.45 : 1)
+                    .onDrag {
+                        draggingTileID = id
+                        AppLog.debug("ControlCenter", "开始拖拽磁贴", ["id": id.rawValue])
+                        return NSItemProvider(object: id.rawValue as NSString)
+                    }
+                    .onDrop(
+                        of: [.text, .plainText, .utf8PlainText],
+                        delegate: ControlCenterTileReorderDropDelegate(
+                            targetID: id,
+                            zone: zone,
+                            draggingID: $draggingTileID,
+                            layout: layout
+                        )
+                    )
+            } else if id.showsNavigateChevronOnHover {
+                navigateChrome(id: id.rawValue) { chrome }
+                    .onTapGesture { handleTap(id) }
             } else {
-                tileChrome(id)
+                chrome
                     .onTapGesture { handleTap(id) }
             }
         }
@@ -108,6 +170,27 @@ struct ControlCenterRootView: View {
         .contentShape(Capsule())
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(title(for: id))
+    }
+
+    private func editBadge(for zone: ControlCenterTileZone, id: MenuControlCenterTileID) -> some View {
+        let isMinus = zone == .visible
+        return Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                if isMinus {
+                    layout.hide(id)
+                } else {
+                    layout.show(id)
+                }
+            }
+        } label: {
+            Image(systemName: isMinus ? "minus.circle.fill" : "plus.circle.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, isMinus ? Color.red.opacity(0.92) : Color.green.opacity(0.92))
+                .shadow(color: .black.opacity(0.35), radius: 1, y: 0.5)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isMinus ? L10n.ControlCenter.editHideTile : L10n.ControlCenter.editShowTile)
     }
 
     /// 可跳转钮：悬停时右侧才出右箭头（倒计时 / 屏底弹层 / 设备设置同款）。
@@ -154,20 +237,9 @@ struct ControlCenterRootView: View {
         .contentShape(Capsule())
     }
 
-    /// 本机 + 各外设各自一颗钮，不整块包卡、无区标题。
+    /// 仅外设电量钮（不展示本机）；不整块包卡、无区标题。
     private var batteryDevicesRow: some View {
         HStack(spacing: ControlCenterChrome.gridSpacing) {
-            if let snap = macBatterySnapshot {
-                deviceButton(
-                    navigateID: "macBattery",
-                    symbol: snap.isCharging ? "battery.100.bolt" : "laptopcomputer",
-                    title: L10n.ControlCenter.macBattery,
-                    value: "\(snap.percent)%",
-                    showsNavigateChevron: true
-                ) {
-                    ControlCenterActions.openMacBatterySettings()
-                }
-            }
             if batterySession.devices.isEmpty {
                 Text(L10n.ControlCenter.noPeripherals)
                     .font(.system(size: 11))
@@ -189,14 +261,6 @@ struct ControlCenterRootView: View {
                 }
             }
         }
-    }
-
-    /// 会话快照优先；若尚未播种则现场读 IOPS，避免本机钮空白一帧。
-    private var macBatterySnapshot: MacBatteryProbe.Snapshot? {
-        if let latest = macBattery.latest {
-            return latest
-        }
-        return MacBatteryProbe.snapshot()
     }
 
     @ViewBuilder
@@ -242,7 +306,7 @@ struct ControlCenterRootView: View {
     }
 
     private var worldClockFooter: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let body = VStack(alignment: .leading, spacing: 8) {
             Text(L10n.ControlCenter.worldClockSection)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(ControlCenterChrome.onTileSecondary)
@@ -272,6 +336,35 @@ struct ControlCenterRootView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { ControlCenterClearGlassBackground() }
         .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+        .contentShape(Rectangle())
+
+        return navigateChrome(id: "worldClock") { body }
+            .onTapGesture {
+                ControlCenterActions.presentBottomSheet(.worldClock)
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(L10n.ControlCenter.worldClockSection)
+    }
+
+    /// 极小纯文字：宽高贴合文案，无大卡。
+    private var editControlsButton: some View {
+        HStack {
+            Spacer(minLength: 0)
+            Text(layout.isEditing ? L10n.ControlCenter.editDone : L10n.ControlCenter.editControls)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(ControlCenterChrome.onTileSecondary)
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    layout.setEditing(!layout.isEditing)
+                }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(
+                    layout.isEditing ? L10n.ControlCenter.editDone : L10n.ControlCenter.editControls
+                )
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 2)
     }
 
     private func handleTap(_ id: MenuControlCenterTileID) {
@@ -321,5 +414,47 @@ struct ControlCenterRootView: View {
         formatter.locale = Locale.current
         formatter.dateFormat = worldClockSettings.use24Hour ? "HH:mm" : "h:mm a"
         return formatter.string(from: Date())
+    }
+}
+
+// MARK: - Reorder
+
+private enum ControlCenterTileZone {
+    case visible
+    case hidden
+}
+
+private struct ControlCenterTileReorderDropDelegate: DropDelegate {
+    let targetID: MenuControlCenterTileID
+    let zone: ControlCenterTileZone
+    @Binding var draggingID: MenuControlCenterTileID?
+    let layout: ControlCenterLayoutStore
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let finished = draggingID
+        draggingID = nil
+        guard let finished, finished != targetID else { return false }
+        let sameZone: Bool
+        switch zone {
+        case .visible:
+            sameZone = layout.visibleOrder.contains(finished) && layout.visibleOrder.contains(targetID)
+        case .hidden:
+            sameZone = layout.hiddenOrder.contains(finished) && layout.hiddenOrder.contains(targetID)
+        }
+        guard sameZone else {
+            AppLog.debug("ControlCenter", "拒绝跨区拖拽磁贴", [
+                "id": finished.rawValue,
+                "onto": targetID.rawValue
+            ])
+            return false
+        }
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+            _ = layout.move(dragged: finished, onto: targetID)
+        }
+        return true
     }
 }

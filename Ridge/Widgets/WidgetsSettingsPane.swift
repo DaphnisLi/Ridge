@@ -11,39 +11,56 @@ struct WidgetsSettingsPane: View {
     @State private var path = NavigationPath()
     @State private var draggingID: WidgetID?
 
-    /// 内容型库顺序（可拖排序），不含控制台磁贴。
+    /// 内容型库顺序（可拖排序），不含控制台磁贴 / 底栏专属。
     private var contentLibraryOrder: [WidgetID] {
-        settings.order.filter { registry.manifest(for: $0)?.showsInLibrary == true }
+        settings.order.filter {
+            registry.manifest(for: $0)?.showsInLibrary == true
+                && WidgetLibraryLayout.showsInWidgetLibrary($0)
+        }
     }
 
-    /// 已落地的控制台功能磁贴。
+    /// 已落地的控制台功能磁贴（底栏专属不进库卡）。
     private var liveDeckModules: [ControlDeckPlannedModule] {
-        deckSettings.plannedModules.filter(\.isLive)
+        deckSettings.plannedModules.filter { module in
+            module.isLive
+                && WidgetLibraryLayout.showsInWidgetLibrary(
+                    ControlDeckSettings.pageIDPrefix + "." + module.id
+                )
+        }
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    let general = generalEntries
+                    let passive = passiveEntries
                     let developers = developerEntries
-                    if general.isEmpty && developers.isEmpty {
+                    let active = activeEntries
+                    if passive.isEmpty && developers.isEmpty && active.isEmpty {
                         Text(L10n.Widgets.libraryEmpty)
                             .font(SettingsChrome.Font.body)
                             .foregroundStyle(SettingsChrome.onSurfaceVariant)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 16)
                     } else {
-                        if !general.isEmpty {
-                            libraryGrid(entries: general)
+                        if !passive.isEmpty || !developers.isEmpty {
+                            sectionHeader(L10n.Widgets.passiveSectionTitle)
+                            if !passive.isEmpty {
+                                libraryGrid(entries: passive)
+                            }
+                            if !developers.isEmpty {
+                                Text(L10n.Widgets.developerSectionTitle)
+                                    .font(SettingsChrome.Font.sectionTitle)
+                                    .foregroundStyle(SettingsChrome.onSurface)
+                                    .padding(.top, passive.isEmpty ? 0 : 8)
+                                    .accessibilityAddTraits(.isHeader)
+                                libraryGrid(entries: developers)
+                            }
                         }
-                        if !developers.isEmpty {
-                            Text(L10n.Widgets.developerSectionTitle)
-                                .font(SettingsChrome.Font.sectionTitle)
-                                .foregroundStyle(SettingsChrome.onSurface)
-                                .padding(.top, general.isEmpty ? 0 : 8)
-                                .accessibilityAddTraits(.isHeader)
-                            libraryGrid(entries: developers)
+                        if !active.isEmpty {
+                            sectionHeader(L10n.Widgets.activeSectionTitle)
+                                .padding(.top, (passive.isEmpty && developers.isEmpty) ? 0 : 8)
+                            libraryGrid(entries: active)
                         }
                     }
                 }
@@ -64,9 +81,13 @@ struct WidgetsSettingsPane: View {
             IslandController.shared?.beginSettingsSessionCollapsed(designSticky: true)
             consumePendingPreviewIfNeeded()
             AppLog.debug("Settings", "小组件库页已显示", [
-                "general": generalEntries.count,
+                "passive": passiveEntries.count,
                 "developer": developerEntries.count,
-                "first": generalEntries.first?.id ?? developerEntries.first?.id ?? ""
+                "active": activeEntries.count,
+                "first": passiveEntries.first?.id
+                    ?? developerEntries.first?.id
+                    ?? activeEntries.first?.id
+                    ?? ""
             ])
         }
         .onChange(of: navigator.openToken) { _, _ in
@@ -74,7 +95,7 @@ struct WidgetsSettingsPane: View {
         }
     }
 
-    // MARK: - 库分段（通用 + 底部开发者）
+    // MARK: - 库分段（被动提示上 / 主动工具下）
 
     private enum LibraryEntry: Identifiable, Hashable {
         case deck(ControlDeckPlannedModule)
@@ -92,10 +113,15 @@ struct WidgetsSettingsPane: View {
         var isDeveloper: Bool {
             WidgetLibraryLayout.isDeveloperWidget(id)
         }
+
+        var isActiveTool: Bool {
+            WidgetLibraryLayout.isActiveTool(id)
+        }
     }
 
-    private var generalEntries: [LibraryEntry] {
-        flatEntries.filter { !$0.isDeveloper }
+    /// 被动提示（可开关）：非主动、非开发者。
+    private var passiveEntries: [LibraryEntry] {
+        flatEntries.filter { !$0.isDeveloper && !$0.isActiveTool }
     }
 
     private var developerEntries: [LibraryEntry] {
@@ -104,6 +130,22 @@ struct WidgetsSettingsPane: View {
             .sorted {
                 WidgetLibraryLayout.rank(of: $0.id) < WidgetLibraryLayout.rank(of: $1.id)
             }
+    }
+
+    /// 主动工具（无主开关）：置底。
+    private var activeEntries: [LibraryEntry] {
+        flatEntries
+            .filter(\.isActiveTool)
+            .sorted {
+                WidgetLibraryLayout.rank(of: $0.id) < WidgetLibraryLayout.rank(of: $1.id)
+            }
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(SettingsChrome.Font.sectionTitle)
+            .foregroundStyle(SettingsChrome.onSurface)
+            .accessibilityAddTraits(.isHeader)
     }
 
     /// 内容型按用户库序；控制台磁贴按扁平默认序插入固定槽位。
@@ -174,6 +216,7 @@ struct WidgetsSettingsPane: View {
             widgetID: pageID,
             title: module.title,
             summary: deckSummary(for: module.id),
+            showsMasterSwitch: true,
             isEnabled: Binding(
                 get: { deckSettings.isModuleEnabled(module.id) },
                 set: { enabled in
@@ -230,6 +273,7 @@ struct WidgetsSettingsPane: View {
             widgetID: id,
             title: manifest.displayName,
             summary: manifest.summary,
+            showsMasterSwitch: WidgetLibraryLayout.showsLibraryMasterSwitch(id),
             isEnabled: Binding(
                 get: { settings.isEnabled(id) },
                 set: { enabled in
@@ -249,6 +293,7 @@ struct WidgetsSettingsPane: View {
                 widgetID: id,
                 title: manifest.displayName,
                 summary: manifest.summary,
+                showsMasterSwitch: WidgetLibraryLayout.showsLibraryMasterSwitch(id),
                 isEnabled: .constant(settings.isEnabled(id)),
                 onOpen: {}
             )
@@ -301,7 +346,9 @@ private struct WidgetCardReorderDropDelegate: DropDelegate {
         guard let finishedID, finishedID != targetID else { return false }
         let dragDev = WidgetLibraryLayout.isDeveloperWidget(finishedID)
         let targetDev = WidgetLibraryLayout.isDeveloperWidget(targetID)
-        guard dragDev == targetDev else {
+        let dragActive = WidgetLibraryLayout.isActiveTool(finishedID)
+        let targetActive = WidgetLibraryLayout.isActiveTool(targetID)
+        guard dragDev == targetDev, dragActive == targetActive else {
             AppLog.debug("Settings", "拒绝跨分区拖拽小组件", [
                 "id": finishedID,
                 "with": targetID
@@ -442,14 +489,19 @@ private struct WidgetLibraryCard: View {
     let summary: String
     /// 提示 / 实况 / 面板共用灰底居中舞台 + 底栏；灰舞台高度三族一致。
     var family: WidgetLibraryFamily? = nil
+    /// 主动工具无主开关。
+    var showsMasterSwitch: Bool = true
     @Binding var isEnabled: Bool
     var onOpen: () -> Void
 
     @ObservedObject private var colorPickSettings = ColorPickSettings.shared
     @ObservedObject private var ocrSelectSettings = OCRSelectSettings.shared
+    @ObservedObject private var screenCaptureSettings = ScreenCaptureSettings.shared
 
-    /// 底栏右：开关 + 间距 + 箭头占位，保证标题不与叠层开关抢位。
-    private static let trailingControlsWidth: CGFloat = 70
+    /// 底栏右：开关（可选）+ 间距 + 箭头占位，保证标题不与叠层控件抢位。
+    private var trailingControlsWidth: CGFloat {
+        showsMasterSwitch ? 70 : 28
+    }
 
     var body: some View {
         Button(action: openConfiguration) {
@@ -468,7 +520,7 @@ private struct WidgetLibraryCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                     Color.clear
-                        .frame(width: Self.trailingControlsWidth, height: 22)
+                        .frame(width: trailingControlsWidth, height: 22)
                         .accessibilityHidden(true)
                 }
             }
@@ -490,13 +542,15 @@ private struct WidgetLibraryCard: View {
         )
         .shadow(color: Color.black.opacity(0.04), radius: 8, y: 2)
         .overlay(alignment: .bottomTrailing) {
-            // 开关在 Button 外，避免点开关同时进配置页。
+            // 控件在 Button 外，避免点开关同时进配置页。
             HStack(spacing: 8) {
-                Toggle("", isOn: $isEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .accessibilityLabel(title)
+                if showsMasterSwitch {
+                    Toggle("", isOn: $isEnabled)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .accessibilityLabel(title)
+                }
 
                 Image(systemName: "arrow.up.right")
                     .font(SettingsChrome.Font.iconInline)
@@ -507,7 +561,7 @@ private struct WidgetLibraryCard: View {
             }
             .padding(SettingsChrome.Spacing.cardInner)
         }
-        .opacity(isEnabled ? 1 : 0.72)
+        .opacity((showsMasterSwitch && !isEnabled) ? 0.72 : 1)
     }
 
     private func openConfiguration() {
@@ -527,6 +581,16 @@ private struct WidgetLibraryCard: View {
             CaptureHotKeySummaryLabel(
                 kind: .ocrSelect,
                 chord: ocrSelectSettings.hotKey.displayString
+            )
+        case "builtin.screenshot":
+            CaptureHotKeySummaryLabel(
+                kind: .screenshot,
+                chord: screenCaptureSettings.screenshotHotKey.displayString
+            )
+        case "builtin.screenRecord":
+            CaptureHotKeySummaryLabel(
+                kind: .screenRecord,
+                chord: screenCaptureSettings.screenRecordHotKey.displayString
             )
         default:
             Text(summary)
@@ -587,6 +651,8 @@ private struct WidgetPreviewPane: View {
             || widgetID == "builtin.stocks"
             || widgetID == "builtin.colorPick"
             || widgetID == "builtin.ocrSelect"
+            || widgetID == "builtin.screenshot"
+            || widgetID == "builtin.screenRecord"
             || widgetID == "builtin.peripheralTip"
             || widgetID == "builtin.macBatteryTip"
             || widgetID == "builtin.networkLinkTip"
@@ -637,6 +703,10 @@ private struct WidgetPreviewPane: View {
             ColorPickWidgetConfigSection()
         } else if widgetID == "builtin.ocrSelect" {
             OCRSelectWidgetConfigSection()
+        } else if widgetID == "builtin.screenshot" {
+            ScreenshotWidgetConfigSection()
+        } else if widgetID == "builtin.screenRecord" {
+            ScreenRecordWidgetConfigSection()
         } else if widgetID == "builtin.peripheralTip" {
             PeripheralTipWidgetConfigSection()
         } else if widgetID == "builtin.macBatteryTip" {

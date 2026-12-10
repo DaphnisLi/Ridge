@@ -88,8 +88,8 @@ struct SettingsIslandStageOption: Identifiable, Hashable {
     var hugsContent: Bool = false
     /// `nil`：跟 `IslandSettings.bottomCornerRadius`（与真岛左下/右下一致）；圆岛等再显式传入。
     var bottomRadius: CGFloat? = nil
-    /// 岛预览外形：上直角下圆角（与真岛一致）。
-    var outlineStyle: IslandOutlineStyle = .panel
+    /// 岛预览外形：设置样张默认胶囊（真岛有刘海仍为 panel）。
+    var outlineStyle: IslandOutlineStyle = .capsule
     var minStageHeight: CGFloat = 148
     /// 传给 `WidgetIslandPreviewShell`：紧凑样张去掉重阴影。
     var compactShell: Bool = false
@@ -232,6 +232,7 @@ extension SettingsIslandStage {
         compact: Bool = false,
         maxIslandWidth: CGFloat? = nil,
         hugsContent: Bool = false,
+        outlineStyle: IslandOutlineStyle = .capsule,
         minStageHeight: CGFloat? = nil,
         contentProvidesOpaqueShell: Bool = false,
         @ViewBuilder content: @escaping () -> Content
@@ -244,8 +245,9 @@ extension SettingsIslandStage {
             tint: .clear,
             maxIslandWidth: maxIslandWidth,
             hugsContent: hugsContent,
-            // 下圆角跟设置，勿写死 16/26。
+            // 圆角跟设置，勿写死 16/26。
             bottomRadius: nil,
+            outlineStyle: outlineStyle,
             minStageHeight: minStageHeight
                 ?? (compact ? SettingsIslandPreviewWidth.tipStageMinHeight : 168),
             compactShell: compact,
@@ -271,6 +273,7 @@ struct SettingsIslandPreviewCard: View {
             // 详情：控制台用真岛 preferred 宽；其余 hugs / 固有宽，不套 library 缩放。
             maxIslandWidth: WidgetSamplePreview.detailIslandWidth(for: widgetID),
             hugsContent: WidgetSamplePreview.hugsIslandContent(for: widgetID),
+            outlineStyle: WidgetSamplePreview.outlineStyle(for: widgetID),
             minStageHeight: compact
                 ? SettingsIslandPreviewWidth.tipStageMinHeight
                 : 168,
@@ -281,14 +284,14 @@ struct SettingsIslandPreviewCard: View {
     }
 }
 
-/// 设置页岛预览壳：上直角、下圆角。新预览请调 `WidgetSamplePreview.island` / `SettingsIslandStage`。
+/// 设置页岛预览壳：默认胶囊（四角 continuous）。新预览请调 `WidgetSamplePreview.island` / `SettingsIslandStage`。
 /// 底色用主题 `palette.fill`（经典黑 = sRGB 纯黑）。
 /// 设置窗是不透明的：若用真岛 `IslandOpaqueFillView`+device 黑，会被抬成炭灰，和「正在播放」等预览对不齐。
 struct WidgetIslandPreviewShell<Content: View>: View {
     @ObservedObject private var settings = IslandSettings.shared
     var compact: Bool = false
     var bottomRadius: CGFloat? = nil
-    var outlineStyle: IslandOutlineStyle = .panel
+    var outlineStyle: IslandOutlineStyle = .capsule
     /// `true` 时黑岛随内容固有宽度，不横向拉满。
     var hugsContent: Bool = false
     /// 内容已自带岛底与外形（如 `BatteryDeckIslandPreview`），壳层不再叠填充。
@@ -299,8 +302,12 @@ struct WidgetIslandPreviewShell<Content: View>: View {
         if outlineStyle == .circle {
             return bottomRadius ?? (IslandChrome.notchRightOrbDiameter / 2)
         }
-        // 库卡 / 详情预览与真岛同一设置值（左下、右下）；半高钳制由路径尺寸自然完成。
-        return bottomRadius ?? CGFloat(settings.bottomCornerRadius)
+        let base = bottomRadius ?? CGFloat(settings.bottomCornerRadius)
+        // 胶囊样张跟设置曲率，并套真机胶囊下限；短条由半高钳成两端半圆。
+        if outlineStyle == .capsule {
+            return max(base, IslandCapsulePresentation.cornerRadiusFloor)
+        }
+        return base
     }
 
     var body: some View {
@@ -408,9 +415,9 @@ enum WidgetSamplePreview {
         id == "system.controlDeck.battery"
     }
 
-    /// 库卡 / 详情预览：默认上直角下圆角；「已复制」为刘海右侧正圆微岛。
-    private static func outlineStyle(for id: WidgetID) -> IslandOutlineStyle {
-        LockedInvariants.Preview.outlineIsCircle(widgetID: id) ? .circle : .panel
+    /// 库卡 / 详情预览：默认胶囊；「已复制」为刘海右侧正圆微岛。
+    static func outlineStyle(for id: WidgetID) -> IslandOutlineStyle {
+        LockedInvariants.Preview.outlineIsCircle(widgetID: id) ? .circle : .capsule
     }
 
     /// 窄内容贴合固有宽；媒体/番茄待命与 tip 同 hugs（会议同款 chrome）。
@@ -427,6 +434,8 @@ enum WidgetSamplePreview {
              "builtin.moveReminder",
              "builtin.colorPick",
              "builtin.ocrSelect",
+             "builtin.screenshot",
+             "builtin.screenRecord",
              "builtin.peripheralTip",
              "builtin.peripheralTip.low",
              "builtin.peripheralTip.full",
@@ -475,6 +484,10 @@ enum WidgetSamplePreview {
             colorPickSample(compact: compact)
         case "builtin.ocrSelect":
             ocrSelectSample(compact: compact)
+        case "builtin.screenshot":
+            screenshotSample(compact: compact)
+        case "builtin.screenRecord":
+            screenRecordSample(compact: compact)
         case "builtin.peripheralTip", "builtin.peripheralTip.connect":
             // 库卡默认展示「接入」样张（与设置页 Tab 顺序首位一致）。
             peripheralTipSample(style: .connect, compact: compact)
@@ -605,6 +618,20 @@ enum WidgetSamplePreview {
 
     private static func ocrSelectSample(compact: Bool) -> some View {
         OCRSelectTipIslandView(compact: true)
+            .padding(.horizontal, IslandChrome.contentHorizontal)
+            .padding(.bottom, IslandChrome.compactTipBottom)
+            .frame(minHeight: compact ? 30 : 34)
+    }
+
+    private static func screenshotSample(compact: Bool) -> some View {
+        ScreenCaptureTipIslandView(kind: .screenshot, compact: true)
+            .padding(.horizontal, IslandChrome.contentHorizontal)
+            .padding(.bottom, IslandChrome.compactTipBottom)
+            .frame(minHeight: compact ? 30 : 34)
+    }
+
+    private static func screenRecordSample(compact: Bool) -> some View {
+        ScreenCaptureTipIslandView(kind: .screenRecord, compact: true)
             .padding(.horizontal, IslandChrome.contentHorizontal)
             .padding(.bottom, IslandChrome.compactTipBottom)
             .frame(minHeight: compact ? 30 : 34)

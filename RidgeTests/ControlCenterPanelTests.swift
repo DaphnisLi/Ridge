@@ -66,22 +66,17 @@ final class ControlCenterPanelTests: XCTestCase {
         // 模糊层要朦胧但不能糊死：满强度会完全看不见背后的文字。
         XCTAssertGreaterThan(ControlCenterChrome.panelFogBackdropAlpha, 0.4)
         XCTAssertLessThan(ControlCenterChrome.panelFogBackdropAlpha, 0.85)
-        // 只有雾化羽化、没有底罩/形状：内缩+模糊须在窗缘 bleed 内收尽，禁露出直边长方形。
-        XCTAssertGreaterThan(ControlCenterChrome.panelFogMaskInset, 0)
+        // 软雾：padding = bleed + inset，禁小 inset 铺满成实心长方。
+        XCTAssertEqual(ControlCenterChrome.panelFogMaskInset, 24, accuracy: 0.01)
         XCTAssertEqual(
             ControlCenterChrome.panelFogShapePadding,
-            ControlCenterChrome.panelFogMaskInset,
+            ControlCenterChrome.panelFogBleed + ControlCenterChrome.panelFogMaskInset,
             accuracy: 0.01,
-            "雾椭圆 padding 只能用 maskInset，禁止再叠 bleed 吃进内容"
-        )
-        XCTAssertLessThan(
-            ControlCenterChrome.panelFogShapePadding,
-            ControlCenterChrome.panelFogBleed,
-            "雾形须停在内容框外缘之内的 bleed 带，否则底部本机/时钟被羽化抹掉"
+            "雾椭圆须 bleed+inset，禁仅 inset 铺满窗体"
         )
         XCTAssertLessThan(
             ControlCenterChrome.panelFogBlur,
-            ControlCenterChrome.panelFogBleed + ControlCenterChrome.panelFogMaskInset
+            ControlCenterChrome.panelFogShapePadding
         )
         XCTAssertLessThan(ControlCenterChrome.panelFogMaskInset, ControlCenterChrome.panelFogBleed)
         XCTAssertLessThan(ControlCenterChrome.panelFogOpacity, 0.2)
@@ -189,6 +184,69 @@ final class ControlCenterPanelTests: XCTestCase {
         }
         XCTAssertFalse(MenuControlCenterTileID.countdown.opensBottomSheet)
         XCTAssertFalse(MenuControlCenterTileID.ocrSelect.opensBottomSheet)
+        XCTAssertEqual(
+            Set(ControlCenterActions.BottomSheet.allCases.map(\.rawValue)),
+            Set(["shelf", "stocks", "volume", "projects", "worldClock"])
+        )
+    }
+
+    @MainActor
+    func test_controlCenter_bottomOnlyModules_hiddenFromLibraryAndIsland() {
+        for id in WidgetLibraryLayout.bottomPresentationOnlyIDs {
+            XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary(id), id)
+            if id == ControlDeckSettings.Pane.shelf.pageID {
+                ControlDeckSettings.shared.clearShelfForcedForIslandDrop(reason: "test")
+            }
+            XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage(id), id)
+        }
+    }
+
+    @MainActor
+    func test_controlCenter_layoutStore_hideShowAndReorder() {
+        let store = ControlCenterLayoutStore.shared
+        store.restoreDefaults()
+        XCTAssertEqual(store.visibleOrder, ControlCenterLayoutStore.defaultVisibleOrder)
+        XCTAssertTrue(store.hiddenOrder.isEmpty)
+        XCTAssertEqual(store.visibleRows.count, 5)
+
+        store.hide(.projects)
+        XCTAssertFalse(store.visibleOrder.contains(.projects))
+        XCTAssertEqual(store.hiddenOrder, [.projects])
+
+        store.show(.projects)
+        XCTAssertEqual(store.visibleOrder.last, .projects)
+        XCTAssertTrue(store.hiddenOrder.isEmpty)
+
+        store.hide(.volume)
+        store.hide(.projects)
+        XCTAssertTrue(store.move(dragged: .projects, onto: .volume))
+        XCTAssertEqual(store.hiddenOrder, [.projects, .volume])
+
+        store.restoreDefaults()
+        XCTAssertTrue(ControlCenterLayoutStore.chunk([], size: 2).isEmpty)
+        XCTAssertEqual(
+            ControlCenterLayoutStore.chunk([.ocrSelect, .colorPick, .shelf], size: 2),
+            [[.ocrSelect, .colorPick], [.shelf]]
+        )
+    }
+
+    func test_controlCenter_batteryRow_excludesMacBatteryCopy() {
+        // 控制中心只列外设；本机电量文案不得再当底部常驻入口。
+        XCTAssertFalse(L10n.ControlCenter.noPeripherals.isEmpty)
+        XCTAssertEqual(
+            L10n.Battery.clickActionSubtitle.contains("本机钮"),
+            false,
+            "设置说明勿再写控制中心本机钮"
+        )
+    }
+
+    @MainActor
+    func test_controlCenter_retainVisibleForCapture_apiExists() {
+        // 截屏选区抢 key 时须能保留已开面板；接口可重复调用。
+        ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "testCleanup")
+        ControlCenterPanelController.shared.beginRetainVisibleForCapture(reason: "test")
+        ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "test")
+        XCTAssertFalse(ControlCenterPanelController.shared.isPresented)
     }
 
     func test_controlCenter_navigateTiles_showHoverChevron() {

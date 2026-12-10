@@ -19,11 +19,55 @@ final class ControlCenterPanelController {
     private var detailGlobalMonitor: Any?
     private var sheetLocalMonitor: Any?
     private var sheetGlobalMonitor: Any?
+    /// 截屏 / 录屏选区进行中：保留主面板可见，禁点外关闭（PRODUCT §5.5.1）。
+    private var retainVisibleForCapture = false
+    private var panelBehaviorBeforeCapture: NSWindow.CollectionBehavior?
 
     private init() {}
 
     var isPresented: Bool {
         panel?.isVisible == true || detailPanel?.isVisible == true
+    }
+
+    /// 选区层成为 key 前调用：去掉 `.transient` 并钉住面板，避免系统自动收起。
+    func beginRetainVisibleForCapture(reason: String) {
+        guard let panel, panel.isVisible else {
+            AppLog.debug("ControlCenter", "截屏保留跳过：面板未开", ["reason": reason])
+            return
+        }
+        if !retainVisibleForCapture {
+            panelBehaviorBeforeCapture = panel.collectionBehavior
+            // transient 在其它窗成为 key 时会被系统收起——截屏期间必须拿掉。
+            var next = panel.collectionBehavior
+            next.remove(.transient)
+            panel.collectionBehavior = next
+            retainVisibleForCapture = true
+        }
+        panel.orderFrontRegardless()
+        AppLog.warn("ControlCenter", "截屏期间保留控制中心", [
+            "reason": reason,
+            "retained": retainVisibleForCapture
+        ])
+    }
+
+    /// 选区结束后恢复 transient；不主动关面板。
+    func endRetainVisibleForCapture(reason: String) {
+        guard retainVisibleForCapture else { return }
+        retainVisibleForCapture = false
+        if let panel {
+            if let saved = panelBehaviorBeforeCapture {
+                panel.collectionBehavior = saved
+            } else {
+                var next = panel.collectionBehavior
+                next.insert(.transient)
+                panel.collectionBehavior = next
+            }
+        }
+        panelBehaviorBeforeCapture = nil
+        AppLog.info("ControlCenter", "截屏期间保留结束", [
+            "reason": reason,
+            "stillVisible": panel?.isVisible == true
+        ])
     }
 
     func toggle(from statusButton: NSStatusBarButton?) {
@@ -215,8 +259,50 @@ final class ControlCenterPanelController {
         return panel
     }
 
+    /// 编辑显隐 / 加减磁贴后按内容重测并换皮（保持打开、保留编辑态）。
+    func relayoutMainIfPresented(reason: String) {
+        guard panel != nil else { return }
+        let contentHeight = measurePreferredHeight(
+            ControlCenterRootView(drawsPanelBackground: false),
+            fallback: ControlCenterChrome.estimatedPanelHeight
+        )
+        let place = placement(preferredHeight: contentHeight, statusButton: lastStatusButton)
+        let hosting: NSViewController
+        if place.needsScroll {
+            hosting = makeHosting(
+                ControlCenterScrollHost(maxHeight: place.size.height) {
+                    ControlCenterRootView(drawsPanelBackground: false)
+                }
+            )
+        } else {
+            hosting = makeHosting(ControlCenterRootView(drawsPanelBackground: true))
+        }
+        let framed = Self.frameWithFogBleed(contentPlacement: place)
+        let next = makeGlassPanel(size: framed.size, hosting: hosting)
+        next.setFrameOrigin(framed.origin)
+        next.orderFrontRegardless()
+        IslandInteractionFocus.makeKeyOnly(window: next, reason: "controlCenterRelayout")
+        let old = panel
+        panel = next
+        panelHosting = hosting
+        old?.orderOut(nil)
+        old?.contentView = nil
+        installClickOutsideMonitors()
+        AppLog.info("ControlCenter", "控制中心已重排", [
+            "reason": reason,
+            "h": Int(framed.size.height),
+            "scroll": place.needsScroll
+        ])
+    }
+
     private func dismissMain(reason: String) {
         removeClickOutsideMonitors()
+        // 显式关闭时清掉截屏保留态，避免残旗。
+        if retainVisibleForCapture {
+            retainVisibleForCapture = false
+            panelBehaviorBeforeCapture = nil
+        }
+        ControlCenterLayoutStore.shared.resetEditingOnDismiss()
         guard let panel else { return }
         panel.orderOut(nil)
         panel.contentView = nil
@@ -321,6 +407,8 @@ final class ControlCenterPanelController {
         removeClickOutsideMonitors()
         let handler: (NSEvent) -> NSEvent? = { [weak self] event in
             guard let self, let panel = self.panel, panel.isVisible else { return event }
+            // 截屏选区覆盖全屏时点按勿关面板，否则截不到控制中心。
+            if self.retainVisibleForCapture { return event }
             let point = NSEvent.mouseLocation
             // 仅内容框算「面板内」；羽化区点穿并关面板（含点到菜单栏）。
             if Self.hitsContent(of: panel, point: point) { return event }
@@ -336,6 +424,7 @@ final class ControlCenterPanelController {
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: handler)
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             guard let self, let panel = self.panel, panel.isVisible else { return }
+            if self.retainVisibleForCapture { return }
             let point = NSEvent.mouseLocation
             if Self.hitsContent(of: panel, point: point) { return }
             if let detail = self.detailPanel, detail.isVisible, Self.hitsContent(of: detail, point: point) { return }

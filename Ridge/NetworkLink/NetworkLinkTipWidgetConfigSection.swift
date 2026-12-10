@@ -110,7 +110,7 @@ struct NetworkLinkTipWidgetConfigSection: View {
             tint: tint,
             maxIslandWidth: SettingsIslandPreviewWidth.tip,
             hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-            outlineStyle: .panel,
+            outlineStyle: .capsule,
             minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
             compactShell: true
         )

@@ -5,6 +5,13 @@ import XCTest
 @MainActor
 final class IslandNoticeBehaviorTests: XCTestCase {
 
+    override func setUp() {
+        super.setUp()
+        // 测试宿主启动也会开 12s 静默；非「测静默」用例须先清掉，否则会议 tip 投不进。
+        IslandNoticeCenter.shared.endLaunchQuietPeriodForTesting()
+        IslandNoticeCenter.shared.dismiss(id: nil)
+    }
+
     override func tearDown() {
         IslandNoticeCenter.shared.endLaunchQuietPeriodForTesting()
         IslandNoticeCenter.shared.dismiss(id: nil)

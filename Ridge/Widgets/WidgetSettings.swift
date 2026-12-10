@@ -8,8 +8,10 @@ final class WidgetSettings: ObservableObject {
 
     enum Defaults {
         static var order: [WidgetID] { WidgetLibraryLayout.defaultContentOrder }
-        /// 权限按需：库内小组件默认全部关闭，打开开关时再申请。
-        static var disabled: [WidgetID] { WidgetLibraryLayout.defaultContentOrder }
+        /// 权限按需：被动类默认关闭；主动工具无主开关、不进 disabled。
+        static var disabled: [WidgetID] {
+            WidgetLibraryLayout.defaultContentOrder.filter { !WidgetLibraryLayout.isActiveTool($0) }
+        }
         static let pinned: [WidgetID] = []
     }
 
@@ -21,7 +23,7 @@ final class WidgetSettings: ObservableObject {
         static let comboPagesLegacy = "widget.comboPages.v1"
         static let pageGroupsLegacy = "widget.pageGroups.v1"
         /// 库页扁平默认序（一次性迁移；升 v 号会再写一遍 canonical）。
-        static let flatLibraryOrderMigrated = "widget.libraryFlatOrder.v4"
+        static let flatLibraryOrderMigrated = "widget.libraryFlatOrder.v5"
         /// 小组件默认全关（升 v 号再强制一次）。
         static let defaultOffMigrated = "widget.defaultOff.v2"
         /// 历史：网络 / 系统 Focus tip 曾「上线默认开」；撤回后一律默认关。
@@ -42,10 +44,17 @@ final class WidgetSettings: ObservableObject {
     }
 
     func isEnabled(_ id: WidgetID) -> Bool {
-        !disabledIDs.contains(id)
+        // 主动工具无库主开关，始终视为开启。
+        if WidgetLibraryLayout.isActiveTool(id) { return true }
+        return !disabledIDs.contains(id)
     }
 
     func setEnabled(_ id: WidgetID, enabled: Bool) {
+        if WidgetLibraryLayout.isActiveTool(id) {
+            disabledIDs.remove(id)
+            AppLog.debug("Widget", "主动工具忽略库开关", ["id": id])
+            return
+        }
         if enabled {
             disabledIDs.remove(id)
             if !order.contains(id) {
@@ -164,17 +173,21 @@ final class WidgetSettings: ObservableObject {
         order = order.filter { known.contains($0) }
         for id in WidgetLibraryLayout.defaultContentOrder where known.contains(id) && !order.contains(id) {
             insertInCanonicalPosition(id)
-            if !previouslyOrdered.contains(id) {
+            if !previouslyOrdered.contains(id), !WidgetLibraryLayout.isActiveTool(id) {
                 disabledIDs.insert(id)
             }
         }
         for id in libraryIDs where !order.contains(id) {
             order.append(id)
-            if !previouslyOrdered.contains(id) {
+            if !previouslyOrdered.contains(id), !WidgetLibraryLayout.isActiveTool(id) {
                 disabledIDs.insert(id)
             }
         }
         disabledIDs = disabledIDs.intersection(known)
+        // 主动工具始终启用，清掉历史「默认关」残留。
+        for id in WidgetLibraryLayout.activeToolWidgetIDs {
+            disabledIDs.remove(id)
+        }
         pinnedIDs = pinnedIDs.intersection(known)
 
         AppLog.debug("Widget", "设置已与注册表对齐", [
@@ -233,12 +246,12 @@ final class WidgetSettings: ObservableObject {
         pinnedIDs = Set(defaults.stringArray(forKey: Key.pinned) ?? Defaults.pinned)
 
         if !defaults.bool(forKey: Key.defaultOffMigrated) {
-            let allOff = Set(WidgetLibraryLayout.defaultContentOrder)
-            disabledIDs = allOff
+            // 被动类默认关；主动工具不进 disabled。
+            disabledIDs = Set(Defaults.disabled)
             pinnedIDs = []
             defaults.set(Array(disabledIDs), forKey: Key.disabled)
             defaults.set(true, forKey: Key.defaultOffMigrated)
-            AppLog.info("Widget", "已迁移为小组件默认全关", [
+            AppLog.info("Widget", "已迁移为被动小组件默认全关", [
                 "version": Key.defaultOffMigrated,
                 "disabled": disabledIDs.count
             ])

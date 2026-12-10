@@ -9,6 +9,11 @@ final class WidgetPermissionGateTests: XCTestCase {
     func test_needs_captureWidgetsRequireScreenCapture() {
         XCTAssertEqual(WidgetPermissionGate.needs(forWidgetID: "builtin.colorPick"), [.screenCapture])
         XCTAssertEqual(WidgetPermissionGate.needs(forWidgetID: "builtin.ocrSelect"), [.screenCapture])
+        XCTAssertEqual(WidgetPermissionGate.needs(forWidgetID: "builtin.screenRecord"), [.screenCapture])
+        XCTAssertEqual(
+            WidgetPermissionGate.needs(forWidgetID: "builtin.screenshot"),
+            [.screenCapture, .accessibility]
+        )
         XCTAssertEqual(WidgetPermissionGate.needs(forDeckModule: "volume"), [.screenCapture])
         XCTAssertEqual(WidgetPermissionGate.needs(forWidgetID: "system.controlDeck.volume"), [.screenCapture])
     }
@@ -40,16 +45,23 @@ final class WidgetPermissionGateTests: XCTestCase {
     func test_defaults_contentWidgetsStartDisabled() {
         let disabled = Set(WidgetSettings.Defaults.disabled)
         XCTAssertTrue(disabled.contains("builtin.meeting"))
-        XCTAssertTrue(disabled.contains("builtin.colorPick"))
+        XCTAssertFalse(disabled.contains("builtin.colorPick"))
+        XCTAssertFalse(disabled.contains("builtin.ocrSelect"))
+        XCTAssertFalse(disabled.contains("builtin.screenshot"))
+        XCTAssertFalse(disabled.contains("builtin.screenRecord"))
         XCTAssertTrue(disabled.contains("builtin.networkLinkTip"))
         XCTAssertTrue(disabled.contains("builtin.systemFocusTip"))
         XCTAssertTrue(disabled.contains("builtin.media"))
         XCTAssertTrue(disabled.contains("builtin.copiedNotice"))
-        XCTAssertEqual(disabled.count, WidgetLibraryLayout.defaultContentOrder.count)
-        // 推荐清单 ⊆ 库序，且不等于「出厂已开」：Defaults 仍含全部推荐 id。
+        let passiveCount = WidgetLibraryLayout.defaultContentOrder
+            .filter { !WidgetLibraryLayout.isActiveTool($0) }
+            .count
+        XCTAssertEqual(disabled.count, passiveCount)
+        // 推荐清单 ⊆ 库序；其中被动项仍默认关（主动工具不进 disabled）。
         let recommended = Set(OnboardingProgress.recommendedWidgetIDs)
         XCTAssertTrue(recommended.isSubset(of: Set(WidgetLibraryLayout.defaultContentOrder)))
-        XCTAssertTrue(recommended.isSubset(of: disabled))
+        let recommendedPassive = recommended.filter { !WidgetLibraryLayout.isActiveTool($0) }
+        XCTAssertTrue(recommendedPassive.isSubset(of: disabled))
     }
 
     func test_onboardingRecommended_includesRecentTips() {

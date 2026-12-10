@@ -99,7 +99,7 @@ struct MeetingWidgetConfigSection: View {
                     tint: urgency.settingsTint,
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
                     hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .panel,
+                    outlineStyle: .capsule,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 )

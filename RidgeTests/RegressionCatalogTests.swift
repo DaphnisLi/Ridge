@@ -2586,13 +2586,40 @@ final class RegressionCatalogTests: XCTestCase {
     }
 
     func test_islandOutline_panelKeepsSquareTopCorners() {
-        // tip-outline：真岛 / 预览一律上直角；左上 (1,1) 须在路径内。
+        // tip-outline：真岛（有刘海）仍上直角；左上 (1,1) 须在路径内。
         let rect = CGRect(x: 0, y: 0, width: 200, height: 40)
         let panel = IslandPanelShape(bottomRadius: 12).path(in: rect)
         XCTAssertTrue(panel.contains(CGPoint(x: 1, y: 1)), "左上应为直角填实")
         XCTAssertTrue(panel.contains(CGPoint(x: 199, y: 1)), "右上应为直角填实")
         XCTAssertFalse(panel.contains(CGPoint(x: 1, y: 39)), "左下应挖空圆角")
         XCTAssertTrue(panel.contains(CGPoint(x: 100, y: 20)))
+    }
+
+    /// tip-outline / PRODUCT §7：设置库卡与详情预览统一胶囊（「已复制」除外）。
+    @MainActor
+    func test_settingsPreview_usesCapsuleOutline() {
+        XCTAssertEqual(WidgetSamplePreview.outlineStyle(for: "builtin.meeting"), .capsule)
+        XCTAssertEqual(WidgetSamplePreview.outlineStyle(for: "builtin.media"), .capsule)
+        XCTAssertEqual(WidgetSamplePreview.outlineStyle(for: "builtin.focusTimer"), .capsule)
+        XCTAssertEqual(WidgetSamplePreview.outlineStyle(for: "builtin.peripheralTip"), .capsule)
+        XCTAssertEqual(WidgetSamplePreview.outlineStyle(for: "builtin.screenshot"), .capsule)
+        XCTAssertEqual(
+            WidgetSamplePreview.outlineStyle(for: LockedInvariants.CopiedNotice.widgetID),
+            .circle
+        )
+        let rect = CGRect(x: 0, y: 0, width: 200, height: 40)
+        let capsule = IslandOutlineShape(style: .capsule, bottomRadius: 20).path(in: rect)
+        XCTAssertFalse(capsule.contains(CGPoint(x: 1, y: 1)), "胶囊左上应挖空圆角")
+        XCTAssertFalse(capsule.contains(CGPoint(x: 199, y: 1)), "胶囊右上应挖空圆角")
+        XCTAssertTrue(capsule.contains(CGPoint(x: 100, y: 20)))
+        let option = SettingsIslandStageOption(
+            id: "probe",
+            title: "",
+            badge: "",
+            symbol: "",
+            tint: .clear
+        )
+        XCTAssertEqual(option.outlineStyle, .capsule)
     }
 
     /// island-bottom-corner-preview-dead：库卡/详情壳不得写死下圆角，须跟设置（与真岛左下/右下一致）。
@@ -3101,6 +3128,8 @@ final class RegressionCatalogTests: XCTestCase {
             "builtin.moveReminder",
             "builtin.colorPick",
             "builtin.ocrSelect",
+            "builtin.screenshot",
+            "builtin.screenRecord",
             "builtin.peripheralTip",
             "builtin.peripheralTip.low",
             "builtin.peripheralTip.full",
@@ -3267,31 +3296,48 @@ final class RegressionCatalogTests: XCTestCase {
         )
     }
 
-    /// 库页扁平默认序不变；开发者卡仅 UI 沉底分区。
+    /// 库页：被动在前、主动工具置底；开发者卡仅 UI 分区。
     func test_widgetLibraryLayout_flatDefaultOrder() {
         let order = WidgetLibraryLayout.defaultFlatDisplayOrder
         XCTAssertEqual(order.first, "builtin.copiedNotice")
         let focus = order.firstIndex(of: "builtin.focusTimer")!
         let shelf = order.firstIndex(of: "system.controlDeck.shelf")!
         XCTAssertEqual(focus + 1, shelf)
+        let moveReminder = order.firstIndex(of: "builtin.moveReminder")!
         let peripheral = order.firstIndex(of: "builtin.peripheralTip")!
         let macBattery = order.firstIndex(of: "builtin.macBatteryTip")!
         let network = order.firstIndex(of: "builtin.networkLinkTip")!
         let systemFocus = order.firstIndex(of: "builtin.systemFocusTip")!
         let download = order.firstIndex(of: "builtin.downloadComplete")!
         let media = order.firstIndex(of: "builtin.media")!
+        XCTAssertEqual(moveReminder + 1, peripheral)
         XCTAssertEqual(peripheral + 1, macBattery)
         XCTAssertEqual(macBattery + 1, network)
         XCTAssertEqual(network + 1, systemFocus)
         XCTAssertEqual(systemFocus + 1, download)
         XCTAssertEqual(download + 1, media)
         XCTAssertEqual(media + 1, focus)
-        XCTAssertEqual(order[order.count - 2], "system.controlDeck.volume")
-        XCTAssertEqual(order.last, "system.controlDeck.projects")
+        XCTAssertEqual(order[order.count - 4], "builtin.colorPick")
+        XCTAssertEqual(order[order.count - 3], "builtin.ocrSelect")
+        XCTAssertEqual(order[order.count - 2], "builtin.screenshot")
+        XCTAssertEqual(order.last, "builtin.screenRecord")
         XCTAssertEqual(order[2], "builtin.aiUsage")
         XCTAssertTrue(WidgetLibraryLayout.isDeveloperWidget("builtin.aiUsage"))
-        XCTAssertTrue(WidgetLibraryLayout.isDeveloperWidget("system.controlDeck.projects"))
+        XCTAssertFalse(WidgetLibraryLayout.isDeveloperWidget("system.controlDeck.projects"))
         XCTAssertFalse(WidgetLibraryLayout.isDeveloperWidget("builtin.meeting"))
+        XCTAssertTrue(WidgetLibraryLayout.isActiveTool("builtin.colorPick"))
+        XCTAssertTrue(WidgetLibraryLayout.isActiveTool("builtin.ocrSelect"))
+        XCTAssertTrue(WidgetLibraryLayout.isActiveTool("builtin.screenshot"))
+        XCTAssertTrue(WidgetLibraryLayout.isActiveTool("builtin.screenRecord"))
+        XCTAssertFalse(WidgetLibraryLayout.showsLibraryMasterSwitch("builtin.colorPick"))
+        XCTAssertTrue(WidgetLibraryLayout.showsLibraryMasterSwitch("builtin.meeting"))
+        XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("builtin.worldClock"))
+        XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("builtin.stocks"))
+        XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.shelf"))
+        XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.volume"))
+        XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.projects"))
+        XCTAssertTrue(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.battery"))
+        XCTAssertTrue(WidgetLibraryLayout.showsInWidgetLibrary("builtin.meeting"))
         XCTAssertEqual(
             WidgetLibraryLayout.defaultContentOrder,
             [
@@ -3299,8 +3345,6 @@ final class RegressionCatalogTests: XCTestCase {
                 "builtin.meeting",
                 "builtin.aiUsage",
                 "builtin.moveReminder",
-                "builtin.colorPick",
-                "builtin.ocrSelect",
                 "builtin.peripheralTip",
                 "builtin.macBatteryTip",
                 "builtin.networkLinkTip",
@@ -3310,12 +3354,26 @@ final class RegressionCatalogTests: XCTestCase {
                 "builtin.focusTimer",
                 "builtin.worldClock",
                 "builtin.stocks",
+                "builtin.colorPick",
+                "builtin.ocrSelect",
+                "builtin.screenshot",
+                "builtin.screenRecord",
             ]
         )
+        let ocr = order.firstIndex(of: "builtin.ocrSelect")!
+        let screenshot = order.firstIndex(of: "builtin.screenshot")!
+        let screenRecord = order.firstIndex(of: "builtin.screenRecord")!
+        XCTAssertEqual(ocr + 1, screenshot)
+        XCTAssertEqual(screenshot + 1, screenRecord)
+        XCTAssertGreaterThan(ocr, order.firstIndex(of: "system.controlDeck.projects")!)
     }
 
     func test_widgetLibraryFamily_mapsKnownWidgets() {
         XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.meeting"), .tip)
+        XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.colorPick"), .tip)
+        XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.ocrSelect"), .tip)
+        XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.screenshot"), .tip)
+        XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.screenRecord"), .tip)
         XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.peripheralTip"), .tip)
         XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.macBatteryTip"), .tip)
         XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.networkLinkTip"), .tip)
@@ -3337,6 +3395,8 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.systemFocusTip"))
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.downloadComplete"))
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.copiedNotice"))
+        XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.screenshot"))
+        XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.screenRecord"))
     }
 
     func test_downloadPeninsulaProgress_edgeLineHeightIsHairline() {
@@ -3693,7 +3753,11 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage(LiveIslandGate.mediaID))
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage(LiveIslandGate.batteryID))
         XCTAssertTrue(WidgetLibraryFamily.allowsIslandContentPage("builtin.focusTimer"))
-        XCTAssertTrue(WidgetLibraryFamily.allowsIslandContentPage("system.controlDeck.volume"))
+        XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("system.controlDeck.volume"))
+        XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("system.controlDeck.projects"))
+        XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("system.controlDeck.shelf"))
+        XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.worldClock"))
+        XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.stocks"))
     }
 
     /// live-invite-removed：实况有状态时 admit 即可上岛，不再依赖「打开」邀请 tip。

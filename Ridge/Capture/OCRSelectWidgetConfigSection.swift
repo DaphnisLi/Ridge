@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 框选文字提取设置：样张预览 + 快捷键 / 剪贴板 / 触感音效。
+/// 框选文字提取设置：样张预览 + 剪贴板等（快捷键见侧栏「快捷键」）。
 struct OCRSelectWidgetConfigSection: View {
     @ObservedObject private var settings = OCRSelectSettings.shared
 
@@ -25,9 +25,7 @@ struct OCRSelectWidgetConfigSection: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(SettingsChrome.pageBackground)
         .onAppear {
-            CaptureHotKeyCoordinator.shared.start()
             AppLog.warn("OCRSelect", "配置页已显示", [
-                "chord": settings.hotKey.displayString,
                 "saveToHistory": settings.saveToHistory
             ])
         }
@@ -45,14 +43,13 @@ struct OCRSelectWidgetConfigSection: View {
                     tint: SettingsChrome.primary,
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
                     hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .panel,
+                    outlineStyle: .capsule,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 )
             ],
             selection: .constant("guide")
         ) { _ in
-            // 与久坐 tip 同款：预览壳无 IslandChrome，舞台只补左右/底。
             OCRSelectTipIslandView(compact: true)
                 .padding(.horizontal, IslandChrome.contentHorizontal)
                 .padding(.bottom, IslandChrome.compactTipBottom)
@@ -62,24 +59,11 @@ struct OCRSelectWidgetConfigSection: View {
 
     private var optionsCard: some View {
         SettingsCard {
-            SettingsFormRows {
-                SettingsHotKeyRecorder(
-                    chord: $settings.hotKey,
-                    owner: .ocrSelect,
-                    title: L10n.OCRSelect.hotKeyTitle,
-                    subtitle: L10n.OCRSelect.hotKeySubtitle
-                )
-                .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
-                .padding(.vertical, 8)
-
-                SettingsHairline()
-
-                SettingsSwitchRow(
-                    title: L10n.OCRSelect.saveToHistoryTitle,
-                    subtitle: L10n.OCRSelect.saveToHistorySubtitle,
-                    isOn: $settings.saveToHistory
-                )
-            }
+            SettingsSwitchRow(
+                title: L10n.OCRSelect.saveToHistoryTitle,
+                subtitle: L10n.OCRSelect.saveToHistorySubtitle,
+                isOn: $settings.saveToHistory
+            )
         }
     }
 }

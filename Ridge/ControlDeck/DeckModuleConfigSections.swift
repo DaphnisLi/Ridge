@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 货架模块预览配置（「已复制」提示已独立为 `builtin.copiedNotice`）。
+/// 货架模块配置（无岛预览；入口在控制中心底栏）。
 struct ShelfWidgetConfigSection: View {
     @ObservedObject private var shelfSettings = ShelfSettings.shared
 
@@ -9,9 +9,6 @@ struct ShelfWidgetConfigSection: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    SettingsIslandPreviewCard(
-                        widgetID: ControlDeckSettings.pageIDPrefix + ".shelf"
-                    )
                     SettingsCard {
                         SettingsSwitchRow(
                             title: L10n.Shelf.magneticDropToggle,
@@ -34,14 +31,14 @@ struct ShelfWidgetConfigSection: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(SettingsChrome.pageBackground)
         .onAppear {
-            AppLog.debug("ControlDeck", "货架配置预览已显示", [
+            AppLog.debug("ControlDeck", "货架配置页已显示", [
                 "magneticDrop": shelfSettings.magneticDropCaptureEnabled
             ])
         }
     }
 }
 
-/// 混音台模块预览配置。
+/// 混音台模块配置（无岛预览；入口在控制中心底栏）。
 struct VolumeWidgetConfigSection: View {
     @ObservedObject private var soundSettings = SoundSettings.shared
     @ObservedObject private var sound = SoundSession.shared
@@ -60,9 +57,6 @@ struct VolumeWidgetConfigSection: View {
                         requestTitle: L10n.Sound.screenCaptureAllow,
                         requestSymbol: "rectangle.dashed.badge.record",
                         action: { sound.requestScreenCaptureAccess() }
-                    )
-                    SettingsIslandPreviewCard(
-                        widgetID: ControlDeckSettings.pageIDPrefix + ".volume"
                     )
                     SettingsCard {
                         SettingsSwitchRow(
@@ -88,7 +82,7 @@ struct VolumeWidgetConfigSection: View {
         .background(SettingsChrome.pageBackground)
         .onAppear {
             sound.start()
-            AppLog.debug("ControlDeck", "混音台配置预览已显示")
+            AppLog.debug("ControlDeck", "混音台配置页已显示")
         }
     }
 }
@@ -108,12 +102,11 @@ struct ProjectsWidgetConfigSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-            previewChrome(moduleID: "projects")
             directoryCard
         }
         .onAppear {
             session.start()
-            AppLog.debug("ControlDeck", "项目释放配置预览已显示", [
+            AppLog.debug("ControlDeck", "项目释放配置页已显示", [
                 "roots": projectSettings.roots.count,
                 "active": activeRootCount
             ])
@@ -423,12 +416,4 @@ struct ProjectsWidgetConfigSection: View {
         }
         return nil
     }
-}
-
-// MARK: - Shared chrome
-
-@MainActor
-@ViewBuilder
-private func previewChrome(moduleID: String) -> some View {
-    SettingsIslandPreviewCard(widgetID: ControlDeckSettings.pageIDPrefix + "." + moduleID)
 }

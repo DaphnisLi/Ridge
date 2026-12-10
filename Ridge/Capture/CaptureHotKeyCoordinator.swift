@@ -8,6 +8,8 @@ final class CaptureHotKeyCoordinator {
 
     static let colorPickHotKeyID = "builtin.colorPick"
     static let ocrSelectHotKeyID = "builtin.ocrSelect"
+    static let screenshotWidgetID = ScreenCaptureSettings.screenshotWidgetID
+    static let screenRecordWidgetID = ScreenCaptureSettings.screenRecordWidgetID
     static let screenshotHotKeyID = HotKeyOwnerID.screenshot.rawValue
     static let screenshotLongHotKeyID = HotKeyOwnerID.screenshotLong.rawValue
     static let screenRecordHotKeyID = HotKeyOwnerID.screenRecord.rawValue
@@ -16,14 +18,13 @@ final class CaptureHotKeyCoordinator {
     private var observers: Set<AnyCancellable> = []
     private var lastColorEnabled = false
     private var lastOCREnabled = false
+    private var lastScreenshotEnabled = false
+    private var lastScreenRecordEnabled = false
     private var lastColorChord: HotKeyChord?
     private var lastOCRChord: HotKeyChord?
     private var lastScreenshotChord: HotKeyChord?
     private var lastLongScreenshotChord: HotKeyChord?
     private var lastScreenRecordChord: HotKeyChord?
-    private var screenshotRegistered = false
-    private var longScreenshotRegistered = false
-    private var screenRecordRegistered = false
 
     private init() {}
 
@@ -125,34 +126,50 @@ final class CaptureHotKeyCoordinator {
             changed = true
         }
 
-        // 截屏 / 长截屏 / 录屏：控制中心能力，不绑小组件开关，始终注册。
+        // 截屏 / 长截屏跟 builtin.screenshot 库开关。
+        let screenshotEnabled = widgets.isEnabled(Self.screenshotWidgetID)
         let shortChord = capture.screenshotHotKey
-        if !screenshotRegistered || lastScreenshotChord != shortChord {
-            hotKeys.register(id: Self.screenshotHotKeyID, chord: shortChord) {
-                ScreenCaptureSession.shared.beginScreenshot(initialMode: .short)
-            }
-            screenshotRegistered = true
-            lastScreenshotChord = shortChord
-            changed = true
-        }
-
         let longChord = capture.longScreenshotHotKey
-        if !longScreenshotRegistered || lastLongScreenshotChord != longChord {
-            hotKeys.register(id: Self.screenshotLongHotKeyID, chord: longChord) {
-                ScreenCaptureSession.shared.beginScreenshot(initialMode: .long)
+        if screenshotEnabled {
+            if !lastScreenshotEnabled || lastScreenshotChord != shortChord {
+                hotKeys.register(id: Self.screenshotHotKeyID, chord: shortChord) {
+                    ScreenCaptureSession.shared.beginScreenshot(initialMode: .short)
+                }
+                lastScreenshotChord = shortChord
+                changed = true
             }
-            longScreenshotRegistered = true
-            lastLongScreenshotChord = longChord
+            if !lastScreenshotEnabled || lastLongScreenshotChord != longChord {
+                hotKeys.register(id: Self.screenshotLongHotKeyID, chord: longChord) {
+                    ScreenCaptureSession.shared.beginScreenshot(initialMode: .long)
+                }
+                lastLongScreenshotChord = longChord
+                changed = true
+            }
+            lastScreenshotEnabled = true
+        } else if lastScreenshotEnabled {
+            hotKeys.unregister(id: Self.screenshotHotKeyID)
+            hotKeys.unregister(id: Self.screenshotLongHotKeyID)
+            lastScreenshotEnabled = false
+            lastScreenshotChord = nil
+            lastLongScreenshotChord = nil
             changed = true
         }
 
+        let screenRecordEnabled = widgets.isEnabled(Self.screenRecordWidgetID)
         let recordChord = capture.screenRecordHotKey
-        if !screenRecordRegistered || lastScreenRecordChord != recordChord {
-            hotKeys.register(id: Self.screenRecordHotKeyID, chord: recordChord) {
-                ScreenCaptureSession.shared.beginRecording()
+        if screenRecordEnabled {
+            if !lastScreenRecordEnabled || lastScreenRecordChord != recordChord {
+                hotKeys.register(id: Self.screenRecordHotKeyID, chord: recordChord) {
+                    ScreenCaptureSession.shared.beginRecording()
+                }
+                lastScreenRecordEnabled = true
+                lastScreenRecordChord = recordChord
+                changed = true
             }
-            screenRecordRegistered = true
-            lastScreenRecordChord = recordChord
+        } else if lastScreenRecordEnabled {
+            hotKeys.unregister(id: Self.screenRecordHotKeyID)
+            lastScreenRecordEnabled = false
+            lastScreenRecordChord = nil
             changed = true
         }
 
@@ -161,9 +178,8 @@ final class CaptureHotKeyCoordinator {
                 "reason": reason,
                 "colorPick": colorEnabled,
                 "ocrSelect": ocrEnabled,
-                "screenshot": true,
-                "longScreenshot": true,
-                "screenRecord": true,
+                "screenshot": screenshotEnabled,
+                "screenRecord": screenRecordEnabled,
                 "colorChord": colorChord.displayString,
                 "ocrChord": ocrChord.displayString,
                 "shortChord": shortChord.displayString,

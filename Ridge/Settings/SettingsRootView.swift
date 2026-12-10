@@ -124,6 +124,8 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     /// 功能：上方。
     case island
     case widgets
+    /// 紧挨小组件：全局热键统一页。
+    case hotkeys
     case focusInsights
     case resourceMonitor
     /// 设置（含关于）：贴侧栏底。
@@ -140,6 +142,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .island: return L10n.Settings.island
         case .widgets: return L10n.Settings.widgets
+        case .hotkeys: return L10n.Settings.hotkeys
         case .resourceMonitor: return L10n.Settings.resourceMonitor
         case .focusInsights: return L10n.Settings.focusInsights
         case .general: return L10n.Settings.general
@@ -154,6 +157,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .island: return "capsule.fill"
         case .widgets: return "square.grid.2x2.fill"
+        case .hotkeys: return "command"
         case .resourceMonitor: return "chart.bar.fill"
         case .focusInsights: return "keyboard"
         case .general: return "gearshape"
@@ -181,7 +185,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         var sections: [SettingsSection] {
             switch self {
             case .features:
-                return [.island, .widgets, .focusInsights, .resourceMonitor]
+                return [.island, .widgets, .hotkeys, .focusInsights, .resourceMonitor]
             case .preferences:
                 #if DEBUG
                 return [.general, .about, .islandTestLab]
@@ -221,6 +225,8 @@ struct SettingsRootView: View {
                     IslandSettingsPane(settings: settings)
                 case .widgets:
                     WidgetsSettingsPane(settings: widgetSettings)
+                case .hotkeys:
+                    HotkeysSettingsPane()
                 case .resourceMonitor:
                     ResourceMonitorSettingsPane()
                 case .focusInsights:

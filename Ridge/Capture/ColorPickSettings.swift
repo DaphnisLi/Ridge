@@ -55,10 +55,9 @@ final class ColorPickSettings: ObservableObject {
     }
 
     func restoreDefaults() {
-        hotKey = .colorPickDefault
+        // 快捷键统一在侧栏「快捷键」页恢复；本页只复位本页选项。
         saveToHistory = Defaults.saveToHistory
         AppLog.warn("ColorPick", "已恢复默认设置", [
-            "chord": hotKey.displayString,
             "saveToHistory": saveToHistory
         ])
     }

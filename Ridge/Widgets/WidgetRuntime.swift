@@ -487,7 +487,11 @@ final class WidgetRuntime: ObservableObject {
         for id in transientIDs {
             result.append(VisiblePage(ids: [id], isTall: false))
         }
-        for pane in controlDeck.enabledPanes {
+        var deckPanes = controlDeck.enabledPanes
+        if controlDeck.shelfForcedForIslandDrop, !deckPanes.contains(.shelf) {
+            deckPanes.insert(.shelf, at: 0)
+        }
+        for pane in deckPanes {
             guard WidgetLibraryFamily.controlDeckPaneAppearsWhenEnabled(pane) else { continue }
             result.append(VisiblePage(ids: [pane.pageID], isTall: true))
         }

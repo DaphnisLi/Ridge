@@ -47,7 +47,7 @@ struct PeripheralTipWidgetConfigSection: View {
                     tint: SettingsChrome.primary,
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
                     hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .panel,
+                    outlineStyle: .capsule,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 ),
@@ -59,7 +59,7 @@ struct PeripheralTipWidgetConfigSection: View {
                     tint: SettingsChrome.secondary,
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
                     hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .panel,
+                    outlineStyle: .capsule,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 ),
@@ -71,7 +71,7 @@ struct PeripheralTipWidgetConfigSection: View {
                     tint: SettingsChrome.error,
                     maxIslandWidth: SettingsIslandPreviewWidth.tip,
                     hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .panel,
+                    outlineStyle: .capsule,
                     minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
                     compactShell: true
                 )

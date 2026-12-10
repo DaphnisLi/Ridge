@@ -5,6 +5,8 @@ struct CaptureHotKeySummaryLabel: View {
     enum Kind {
         case colorPick
         case ocrSelect
+        case screenshot
+        case screenRecord
     }
 
     let kind: Kind
@@ -14,6 +16,8 @@ struct CaptureHotKeySummaryLabel: View {
         switch kind {
         case .colorPick: return L10n.ColorPick.librarySummaryPrefix
         case .ocrSelect: return L10n.OCRSelect.librarySummaryPrefix
+        case .screenshot: return L10n.Screenshot.librarySummaryPrefix
+        case .screenRecord: return L10n.ScreenRecord.librarySummaryPrefix
         }
     }
 
@@ -21,6 +25,8 @@ struct CaptureHotKeySummaryLabel: View {
         switch kind {
         case .colorPick: return L10n.ColorPick.librarySummaryTrailing
         case .ocrSelect: return L10n.OCRSelect.librarySummaryTrailing
+        case .screenshot: return L10n.Screenshot.librarySummaryTrailing
+        case .screenRecord: return L10n.ScreenRecord.librarySummaryTrailing
         }
     }
 

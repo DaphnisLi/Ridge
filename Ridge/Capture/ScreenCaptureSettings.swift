@@ -1,10 +1,13 @@
 import Combine
 import Foundation
 
-/// 截屏 / 长截屏 / 录屏全局快捷键（PRODUCT §5.5.1；设置 → 通用）。
+/// 截屏 / 长截屏 / 录屏全局快捷键（PRODUCT §5.5.1；设置 → 小组件库）。
 @MainActor
 final class ScreenCaptureSettings: ObservableObject {
     static let shared = ScreenCaptureSettings()
+
+    static let screenshotWidgetID = "builtin.screenshot"
+    static let screenRecordWidgetID = "builtin.screenRecord"
 
     private enum Key {
         static let shortChord = "capture.screenshot.hotKey.v1"
@@ -42,15 +45,25 @@ final class ScreenCaptureSettings: ObservableObject {
         isLoaded = true
     }
 
-    func restoreDefaults() {
+    func restoreScreenshotDefaults() {
         screenshotHotKey = .screenshotShortDefault
         longScreenshotHotKey = .screenshotLongDefault
-        screenRecordHotKey = .screenRecordDefault
-        AppLog.warn("ScreenCapture", "快捷键已恢复默认", [
+        AppLog.warn("ScreenCapture", "截屏快捷键已恢复默认", [
             "short": screenshotHotKey.displayString,
-            "long": longScreenshotHotKey.displayString,
+            "long": longScreenshotHotKey.displayString
+        ])
+    }
+
+    func restoreScreenRecordDefaults() {
+        screenRecordHotKey = .screenRecordDefault
+        AppLog.warn("ScreenCapture", "录屏快捷键已恢复默认", [
             "record": screenRecordHotKey.displayString
         ])
+    }
+
+    func restoreDefaults() {
+        restoreScreenshotDefaults()
+        restoreScreenRecordDefaults()
     }
 
     private static func loadChord(key: String, fallback: HotKeyChord) -> HotKeyChord {

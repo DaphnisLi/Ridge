@@ -24,7 +24,7 @@
 | `island-chrome-double-padding` | 岛边距叠两层 | ≥7 | 内容根再加 padding / tip 误用大底距；外设翼叠距；**媒体展开黑底死盯 overlay 快照留下大块下边空** | `IslandChrome.insets`；展开 hugs live VM；`test_islandChromeDoublePadding_*` |
 | `settings-preview-live-data` | 设置预览用真数据 | ≥2 | 库卡/详情拉实时源；空数据/网络抖时预览难看 | `test_settingsPreviewLiveData_*`：媒体/会议/电量假样张非空 + 股票固定两卡 |
 | `shelf-copied-notice-miss` | 复制成功提示看不见 / 闪一下就没 / 触控板连震 / 音乐时整岛黑 / 半岛左右透 | ≥11 | 取色/框选后看不见；关货架不上岛；hoverEnd 秒收；设置页连震；**播放中复制 DualNotchWingRow+GeoReader 空黑**；**库 sticky 误跳过投递**；**壳弹簧滞后黑底绑 shell→左右透壁纸** | 显式双翼宽高；`Surface.dualFlush` 零 inset；**黑底按 dual body 铺开**；sticky 仍投递 copy；同指纹去抖；`test_shelfCopiedNoticeMiss_*` / dualSlots |
-| `tip-outline-panel` | tip 上角圆/直角反复改 | ≥2 | 会议等 tip 上角与贴顶直角期望不一致 | 真岛/预览一律 `.panel`；`test_islandOutline_panelKeepsSquareTopCorners` |
+| `tip-outline-panel` | tip 上角圆/直角反复改 | ≥2 | 会议等 tip 上角与贴顶直角期望不一致 | **真岛**一律 `.panel`；**设置预览**统一 `.capsule`（「已复制」除外）；`test_islandOutline_*` / `test_settingsPreview_usesCapsuleOutline` |
 | `island-focus-steal` | 岛抢焦点 / 矫枉按钮失灵 | ≥9 | 粘键盘；SwiftUI 首击无响应；**选时「正计时」只图标可点 / 写死宽右侧空白 / 播放抢页** | 自适应布局单测 + DirectHit + 挡媒体；`test_islandFocusSteal_picking*` |
 | `library-island-stage-stretch` | 库卡/详情预览黑岛被拉高留空 | 5 | 黑岛过高；电量空黑；番茄垫高；**四 tip 库卡高低不齐** | 环 22；`meetingMatchedCompactChrome`；`test_libraryIslandStageStretch_*` |
 | `island-bottom-corner-preview-dead` | 下圆角曲率调了没反应 | 2 | 迷你预览钳死；**库卡/详情写死半径不跟设置** | 壳 `nil`→设置；`test_islandBottomCornerPreviewDead_*` |
@@ -263,7 +263,7 @@
 - **occurrences:** 1（2026-11-10 产品规则落地）  
 - **症状:** 提示类常驻分页；实况开启即占岛；无面板时悬停仍展开空岛  
 - **根因倾向:** `WidgetLibraryFamily` 仅用于设置分段，Runtime 未按 family 闸门；`enabledPanes` 含电量即进分页；hover 无条件 expand  
-- **防护:** tip 禁 `requestDisplay`；live 须 `LiveIslandGate.open`；panel 直接上岛；`allowsHoverExpand` 无面板/未点进实况时拒绝 hover；**库页 UI 已扁平不分段**，闸门仍用 family；默认序见 `WidgetLibraryLayout`  
+- **防护:** tip 禁 `requestDisplay`；live 须 `LiveIslandGate.open`；panel 直接上岛；`allowsHoverExpand` 无面板/未点进实况时拒绝 hover；库页 UI 按**被动提示 / 主动工具**分段（主动无主开关），上岛闸门仍用 family；默认序见 `WidgetLibraryLayout`  
 - **相关代码:** `LiveIslandGate`、`WidgetRuntime.buildVisiblePages` / `allowsHoverExpand`、`IslandController.pollPointer`、`WidgetLibraryLayout`  
 - **自动化:** `RegressionCatalogTests.test_widgetLibraryFamily_*` + `test_widgetLibraryLayout_flatDefaultOrder`
 
@@ -289,13 +289,13 @@
 
 ### tip-outline-panel — 瞬时提示上直角下圆角
 
-- **recurring:** true  
-- **occurrences:** 2（2026-11-10：先改四角等弧，后改回上直角）  
-- **症状:** tip 上角圆/直角与产品期望反复不一致  
-- **根因倾向:** tip 外形在 `.capsule` / `.panel` 间摇摆  
-- **防护:** 真岛与设置预览一律 `IslandOutlineStyle.panel`（左上/右上直角、下圆角）  
-- **相关代码:** `IslandContentView.outlineStyle`、`WidgetSamplePreview.outlineStyle(for:)`、各 tip 配置页  
-- **自动化:** `RegressionCatalogTests.test_islandOutline_panelKeepsSquareTopCorners`
+- **recurring:** true
+- **occurrences:** 3（2026-11-10：先改四角等弧，后改回上直角；**2026-12-10：设置预览统一改回胶囊，真岛仍 `.panel`**）
+- **症状:** tip 上角圆/直角与产品期望反复不一致
+- **根因倾向:** tip / 预览外形在 `.capsule` / `.panel` 间摇摆；未区分真岛与设置样张
+- **防护:** **真岛**（有刘海）一律 `IslandOutlineStyle.panel`；**设置库卡/详情**一律 `.capsule`（「已复制」`.circle`）；禁止再把设置预览改回上直角
+- **相关代码:** `IslandContentView.outlineStyle`、`WidgetSamplePreview.outlineStyle(for:)`、`WidgetIslandPreviewShell`、各 tip 配置页
+- **自动化:** `test_islandOutline_panelKeepsSquareTopCorners`（真岛 panel）；`test_settingsPreview_usesCapsuleOutline`（设置预览 capsule）
 
 ### island-bottom-corner-preview-dead — 下圆角曲率调了没反应
 
@@ -542,8 +542,8 @@
 - **occurrences:** 1（2026-12-10：笔记本有内置电池、tip 可投递，控制中心底部「本机」钮像没了）  
 - **症状:** 菜单栏控制中心看不到本机电量%；外设「暂无」时整行像空  
 - **根因倾向:** 雾底遮罩用 `padding(bleed + maskInset)`，椭圆再缩进内容区，底部本机/外设钮与世界时钟落在羽化带被抹掉；测高/会话本身正常  
-- **防护:** 雾形 padding 只用 `panelFogShapePadding`（=`maskInset`，远小于 bleed）；禁止再叠 bleed；面板出现打 warn 日志含 `hasMacBattery`/`macPercent`；`test_controlCenter_panelWash_*` 钉死 shapePad < bleed  
-- **相关代码:** `ControlCenterPanelWashBackground`、`ControlCenterChrome.panelFogShapePadding`、`ControlCenterRootView.batteryDevicesRow`  
+- **防护:** 控制中心**不展示本机电量**（仅外设）；本机电池走 tip。雾底 soft 椭圆（`shapePadding = bleed + inset`）。
+- **相关代码:** `ControlCenterPanelWashBackground`、`ControlCenterChrome.panelFogShapePadding`、`ControlCenterRootView.batteryDevicesRow`
 - **自动化:** occurrences=1 不强制；洗底断言已进 `ControlCenterPanelTests`（随 recurring 套件跑）
 
 ### screen-record-system-app-instead-of-region — 录屏误开系统 Screenshot.app
@@ -907,6 +907,11 @@
 | 2026-11-14 | 播放中点刘海勿落空态：`dragHold` 先开媒体；catalog `media-click-opens-empty` |
 | 2026-11-11 | 媒体：播放小岛常驻、点按展开大面板；预览去掉「收起待命」；catalog `media-compact-not-resident` |
 | 2026-11-11 | 外设低电/满电/接入合并为 `builtin.peripheralTip`；「已复制」独立 `builtin.copiedNotice`；删除 liveInvite 残留 |
+| 2026-12-10 | 控制中心底部去掉本机电量，仅保留外设钮 |
+| 2026-12-10 | 控制中心底部不展示本机电量，仅外设 |
+| 2026-12-10 | 控制中心雾底恢复 bleed+inset，撤回实心长方感 |
+| 2026-12-10 | 快捷键截屏保留控制中心（去 transient + 禁点外关） |
+| 2026-12-10 | 截屏/录屏进小组件库 tip 卡；快捷键迁出通用；库开关闸门 |
 | 2026-12-10 | 截屏 tip 改左右双 pill（当前高亮；对侧 Tab 键帽） |
 | 2026-12-10 | 控制中心本机/外设钮跳系统设置；可跳转钮悬停右箭头 |
 | 2026-12-10 | 截屏/长截屏/录屏全局快捷键（⌥⌘S/L/R）；HotKeyOwner 互斥 |

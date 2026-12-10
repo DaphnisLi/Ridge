@@ -50,6 +50,9 @@ final class ScreenshotSelectionController {
             window.start()
         }
 
+        // 选区 makeKey 后再次钉住控制中心（.transient 已被 beginRetain 拿掉）。
+        ControlCenterPanelController.shared.beginRetainVisibleForCapture(reason: "selectionShown")
+
         keyLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.handleKeyDown(event, source: "local") ?? event
         }

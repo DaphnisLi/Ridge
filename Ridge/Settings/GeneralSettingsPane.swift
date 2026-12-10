@@ -7,7 +7,6 @@ import SwiftUI
 struct GeneralSettingsPane: View {
     @ObservedObject private var loginItem = LoginItemService.shared
     @ObservedObject private var calendar = MeetingCalendarService.shared
-    @ObservedObject private var captureHotKeys = ScreenCaptureSettings.shared
 
     @State private var screenCaptureOK = CGPreflightScreenCaptureAccess()
     @State private var inputOK = ResourceKeystrokeMonitor.shared.hasInputMonitoringAccess
@@ -32,7 +31,6 @@ struct GeneralSettingsPane: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
                 launchCard
-                captureHotKeysCard
                 permissionsCard
             }
             .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
@@ -42,64 +40,13 @@ struct GeneralSettingsPane: View {
         .onAppear {
             loginItem.refresh()
             refreshPermissions()
-            CaptureHotKeyCoordinator.shared.start()
             AppLog.warn("Settings", "通用设置页已显示", [
                 "loginItem": loginItem.isEnabled,
-                "granted": grantedCount,
-                "shortChord": captureHotKeys.screenshotHotKey.displayString,
-                "longChord": captureHotKeys.longScreenshotHotKey.displayString,
-                "recordChord": captureHotKeys.screenRecordHotKey.displayString
+                "granted": grantedCount
             ])
         }
         .onReceive(Timer.publish(every: 2.5, on: .main, in: .common).autoconnect()) { _ in
             refreshPermissions()
-        }
-    }
-
-    // MARK: - Capture hotkeys
-
-    private var captureHotKeysCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.General.captureHotKeysSection)
-                .font(SettingsChrome.Font.caption)
-                .foregroundStyle(SettingsChrome.onSurfaceVariant)
-                .textCase(.uppercase)
-                .padding(.horizontal, 4)
-
-            SettingsCard {
-                SettingsFormRows {
-                    SettingsHotKeyRecorder(
-                        chord: $captureHotKeys.screenshotHotKey,
-                        owner: .screenshot,
-                        title: L10n.General.screenshotHotKeyTitle,
-                        subtitle: L10n.General.screenshotHotKeySubtitle
-                    )
-                    .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
-                    .padding(.vertical, 8)
-
-                    SettingsHairline()
-
-                    SettingsHotKeyRecorder(
-                        chord: $captureHotKeys.longScreenshotHotKey,
-                        owner: .screenshotLong,
-                        title: L10n.General.longScreenshotHotKeyTitle,
-                        subtitle: L10n.General.longScreenshotHotKeySubtitle
-                    )
-                    .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
-                    .padding(.vertical, 8)
-
-                    SettingsHairline()
-
-                    SettingsHotKeyRecorder(
-                        chord: $captureHotKeys.screenRecordHotKey,
-                        owner: .screenRecord,
-                        title: L10n.General.screenRecordHotKeyTitle,
-                        subtitle: L10n.General.screenRecordHotKeySubtitle
-                    )
-                    .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
-                    .padding(.vertical, 8)
-                }
-            }
         }
     }
 

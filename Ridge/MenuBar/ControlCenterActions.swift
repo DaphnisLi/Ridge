@@ -4,11 +4,12 @@ import Foundation
 /// 控制中心磁贴动作（关面板 → 启动能力 / 开底栏弹层）。
 @MainActor
 enum ControlCenterActions {
-    enum BottomSheet: String, Identifiable {
+    enum BottomSheet: String, Identifiable, CaseIterable {
         case shelf
         case stocks
         case volume
         case projects
+        case worldClock
 
         var id: String { rawValue }
     }
@@ -26,12 +27,20 @@ enum ControlCenterActions {
     }
 
     static func beginScreenshot() {
+        guard WidgetSettings.shared.isEnabled(ScreenCaptureSettings.screenshotWidgetID) else {
+            AppLog.warn("ControlCenter", "截屏忽略：库开关关闭")
+            return
+        }
         AppLog.info("ControlCenter", "启动截屏")
         ControlCenterPanelController.shared.dismiss(reason: "screenshot")
         ScreenCaptureSession.shared.beginScreenshot()
     }
 
     static func beginScreenRecord() {
+        guard WidgetSettings.shared.isEnabled(ScreenCaptureSettings.screenRecordWidgetID) else {
+            AppLog.warn("ControlCenter", "录屏忽略：库开关关闭")
+            return
+        }
         AppLog.info("ControlCenter", "启动录屏")
         ControlCenterPanelController.shared.dismiss(reason: "screenRecord")
         ScreenCaptureSession.shared.beginRecording()

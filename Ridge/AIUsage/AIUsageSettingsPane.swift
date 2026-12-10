@@ -67,7 +67,7 @@ struct AIUsageWidgetConfigSection: View {
             tint: stage.settingsAccent,
             maxIslandWidth: SettingsIslandPreviewWidth.tip,
             hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-            outlineStyle: .panel,
+            outlineStyle: .capsule,
             minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
             compactShell: true
         )

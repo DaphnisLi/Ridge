@@ -58,7 +58,7 @@ struct MediaWidgetConfigSection: View {
                 ? NotchGeometry.mediaCompactPanelWidth(notchWidth: 110)
                 : SettingsIslandPreviewWidth.expanded,
             hugsContent: false,
-            outlineStyle: .panel,
+            outlineStyle: .capsule,
             minStageHeight: tab.isCompact
                 ? SettingsIslandPreviewWidth.tipStageMinHeight
                 : 168,

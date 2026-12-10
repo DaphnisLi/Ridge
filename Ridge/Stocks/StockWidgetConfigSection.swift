@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 股票设置：岛样张 + 自选固钉 + 显示偏好。
+/// 股票设置：自选固钉 + 显示偏好（无岛预览；入口在控制中心底栏）。
 struct StockWidgetConfigSection: View {
     @ObservedObject private var settings = StockSettings.shared
     @ObservedObject private var session = StockSession.shared
@@ -16,14 +16,11 @@ struct StockWidgetConfigSection: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        SettingsIslandPreviewCard(widgetID: "builtin.stocks")
-                        Text(L10n.Stocks.sparklineExplainer)
-                            .font(SettingsChrome.Font.caption)
-                            .foregroundStyle(SettingsChrome.onSurfaceVariant)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 4)
-                    }
+                    Text(L10n.Stocks.sparklineExplainer)
+                        .font(SettingsChrome.Font.caption)
+                        .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 4)
                     watchlistCard
                     preferencesCard
                     if let err = session.lastError {

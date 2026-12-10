@@ -32,6 +32,19 @@ enum L10n {
         static var island: String { tr("settings.section.island", "灵动岛") }
         static var controlDeck: String { tr("settings.section.control_deck", "控制台") }
         static var widgets: String { tr("settings.section.widgets", "小组件") }
+        static var hotkeys: String { tr("settings.section.hotkeys", "快捷键") }
+        static var hotkeysPageSubtitle: String {
+            tr(
+                "settings.hotkeys.page_subtitle",
+                "统一配置取色、框选、截屏与下载等全局热键；冲突组合无法保存"
+            )
+        }
+        static var hotkeysCaptureSection: String {
+            tr("settings.hotkeys.capture_section", "取色与截屏")
+        }
+        static var hotkeysDownloadSection: String {
+            tr("settings.hotkeys.download_section", "浏览器下载")
+        }
         static var resourceMonitor: String { tr("settings.section.resource_monitor", "RAM 监控与进程树") }
         static var focusInsights: String { tr("settings.section.focus_insights", "专注与击键") }
         static var general: String { tr("settings.section.general", "通用设置") }
@@ -433,12 +446,18 @@ enum L10n {
         static var libraryIntro: String {
             tr(
                 "widgets.library.intro",
-                "打开开关后可在灵动岛展示；通用库内可拖卡片交换顺序。点击卡片进入预览与设置。"
+                "上方为被动提示（可开关）；下方为主动工具（无开关，靠控制中心与快捷键唤起）。点击卡片进入预览与设置。"
             )
         }
         static var libraryTitle: String { tr("widgets.library.title", "小组件库") }
         static var developerSectionTitle: String {
             tr("widgets.developer.section_title", "开发者小组件")
+        }
+        static var passiveSectionTitle: String {
+            tr("widgets.passive_section_title", "被动提示")
+        }
+        static var activeSectionTitle: String {
+            tr("widgets.active_section_title", "主动工具")
         }
         static var configureLink: String {
             tr("widgets.configure_link", "配置参数与交互")
@@ -501,6 +520,10 @@ enum L10n {
                 return tr("widgets.category.color_pick", "屏幕取色")
             case "builtin.ocrSelect":
                 return tr("widgets.category.ocr_select", "框选文字提取")
+            case "builtin.screenshot":
+                return tr("widgets.category.screenshot", "截屏")
+            case "builtin.screenRecord":
+                return tr("widgets.category.screen_record", "录屏")
             case "builtin.peripheralTip":
                 return tr("widgets.category.peripheral_tip", "外设状态")
             case "builtin.macBatteryTip":
@@ -547,6 +570,10 @@ enum L10n {
                 return tr("widgets.footer.color_pick", "快捷键唤醒 · 色值写入剪贴板")
             case "builtin.ocrSelect":
                 return tr("widgets.footer.ocr_select", "快捷键唤醒 · 框选识别文字")
+            case "builtin.screenshot":
+                return tr("widgets.footer.screenshot", "快捷键唤醒 · 截屏 / 长截屏")
+            case "builtin.screenRecord":
+                return tr("widgets.footer.screen_record", "快捷键唤醒 · 选区开录")
             case "builtin.peripheralTip":
                 return tr("widgets.footer.peripheral_tip", "低电 / 满电 / 接入瞬时提示")
             case "builtin.macBatteryTip":
@@ -582,6 +609,8 @@ enum L10n {
             case "builtin.stocks": return "chart.line.uptrend.xyaxis"
             case "builtin.colorPick": return "eyedropper"
             case "builtin.ocrSelect": return "text.viewfinder"
+            case "builtin.screenshot": return "camera.viewfinder"
+            case "builtin.screenRecord": return "record.circle"
             case "builtin.peripheralTip": return "battery.25"
             case "builtin.macBatteryTip": return "laptopcomputer"
             case "builtin.networkLinkTip": return "wifi"
@@ -1746,6 +1775,54 @@ enum L10n {
         }
     }
 
+    enum Screenshot {
+        static var widgetName: String { tr("screenshot.widget_name", "截屏") }
+        static var widgetSummary: String {
+            tr("screenshot.widget_summary", "快捷键唤起截屏 / 长截屏，选区框选或吸窗")
+        }
+        static var librarySummaryPrefix: String {
+            tr("screenshot.library_summary_prefix", "使用快捷键")
+        }
+        static var librarySummaryTrailing: String {
+            tr("screenshot.library_summary_trailing", "截屏或长截屏")
+        }
+        static func librarySummary(chord: String) -> String {
+            "\(librarySummaryPrefix)\(chord) · \(librarySummaryTrailing)"
+        }
+        static var previewStageTitle: String { tr("screenshot.preview_stage_title", "截屏") }
+        static var previewStageBadge: String { tr("screenshot.preview_stage_badge", "引导") }
+        static var shortHotKeyTitle: String { tr("screenshot.short_hotkey_title", "截屏") }
+        static var shortHotKeySubtitle: String {
+            tr("screenshot.short_hotkey_subtitle", "默认 ⌥⌘S；进入截屏选区")
+        }
+        static var longHotKeyTitle: String { tr("screenshot.long_hotkey_title", "长截屏") }
+        static var longHotKeySubtitle: String {
+            tr("screenshot.long_hotkey_subtitle", "默认 ⌥⌘L；进入长截屏选区（需辅助功能）")
+        }
+    }
+
+    enum ScreenRecord {
+        static var widgetName: String { tr("screen_record.widget_name", "录屏") }
+        static var widgetSummary: String {
+            tr("screen_record.widget_summary", "快捷键唤起选区录屏，成片写入影片")
+        }
+        static var librarySummaryPrefix: String {
+            tr("screen_record.library_summary_prefix", "使用快捷键")
+        }
+        static var librarySummaryTrailing: String {
+            tr("screen_record.library_summary_trailing", "选区开录")
+        }
+        static func librarySummary(chord: String) -> String {
+            "\(librarySummaryPrefix)\(chord) · \(librarySummaryTrailing)"
+        }
+        static var previewStageTitle: String { tr("screen_record.preview_stage_title", "录屏") }
+        static var previewStageBadge: String { tr("screen_record.preview_stage_badge", "引导") }
+        static var hotKeyTitle: String { tr("screen_record.hotkey_title", "录屏") }
+        static var hotKeySubtitle: String {
+            tr("screen_record.hotkey_subtitle", "默认 ⌥⌘R；进入录屏选区")
+        }
+    }
+
     // MARK: - Shelf + Clipboard（控制台）
 
     enum Shelf {
@@ -2234,7 +2311,7 @@ enum L10n {
         static var clickActionSubtitle: String {
             tr(
                 "battery.click_action.subtitle",
-                "在控制中心单击外设按钮（及灵动岛设备卡片）时触发的行为；本机钮固定打开电池设置。"
+                "在控制中心单击外设按钮（及灵动岛设备卡片）时触发的行为。"
             )
         }
         static var clickOpenBluetooth: String {
@@ -4043,6 +4120,16 @@ enum L10n {
         static var macBattery: String { tr("control_center.mac_battery", "本机") }
         static var noPeripherals: String { tr("control_center.no_peripherals", "暂无外设") }
         static var noWorldClocks: String { tr("control_center.no_world_clocks", "未添加城市") }
+        static var editControls: String { tr("control_center.edit_controls", "编辑控制") }
+        static var editDone: String { tr("control_center.edit_done", "完成") }
+        static var editHiddenSection: String {
+            tr("control_center.edit_hidden_section", "未显示")
+        }
+        static var editHiddenEmpty: String {
+            tr("control_center.edit_hidden_empty", "全部已显示")
+        }
+        static var editHideTile: String { tr("control_center.edit_hide_tile", "从控制中心移除") }
+        static var editShowTile: String { tr("control_center.edit_show_tile", "添加到控制中心") }
         static var countdownPick: String { tr("control_center.countdown_pick", "倒计时") }
         static var minutesUnit: String { tr("control_center.minutes_unit", "分钟") }
         static var customMinutesPlaceholder: String {

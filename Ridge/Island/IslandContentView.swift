@@ -39,9 +39,8 @@ struct IslandContentView: View {
     /// 壳尺寸分轴驱动（宽弹簧 / 高贝塞尔），逐帧写入 shellWidth/Height。
     @State private var shellMotion = IslandShellSpringDriver()
 
-    private var shelfDropEnabled: Bool {
-        controlDeck.isModuleEnabled("shelf")
-    }
+    /// 货架日常走底栏；磁吸拖放仍可临时上岛，不再依赖已隐藏的库卡开关。
+    private var shelfDropEnabled: Bool { true }
 
     /// 整岛双舱（暂存 / 隔空传送）仅磁吸开时出现；拖文件接近区开/关相同，关磁吸仍可普通入舱。
     private var shelfMagneticStagingActive: Bool {

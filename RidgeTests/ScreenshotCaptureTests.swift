@@ -57,6 +57,12 @@ final class ScreenshotCaptureTests: XCTestCase {
         XCTAssertEqual(HotKeyOwnerID.screenshot.rawValue, CaptureHotKeyCoordinator.screenshotHotKeyID)
         XCTAssertEqual(HotKeyOwnerID.screenshotLong.rawValue, CaptureHotKeyCoordinator.screenshotLongHotKeyID)
         XCTAssertEqual(HotKeyOwnerID.screenRecord.rawValue, CaptureHotKeyCoordinator.screenRecordHotKeyID)
+        XCTAssertEqual(CaptureHotKeyCoordinator.screenshotWidgetID, "builtin.screenshot")
+        XCTAssertEqual(CaptureHotKeyCoordinator.screenRecordWidgetID, "builtin.screenRecord")
+        XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.screenshot"), .tip)
+        XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.screenRecord"), .tip)
+        XCTAssertEqual(L10n.Screenshot.widgetName, "截屏")
+        XCTAssertEqual(L10n.ScreenRecord.widgetName, "录屏")
 
         let factoryDefaults: [HotKeyChord] = [
             .colorPickDefault,

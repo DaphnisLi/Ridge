@@ -986,7 +986,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在控制中心单击外设按钮（及灵动岛设备卡片）时触发的行为；本机钮固定打开电池设置。"
+            "value": "在控制中心单击外设按钮（及灵动岛设备卡片）时触发的行为。"
           }
         }
       }
@@ -12222,13 +12222,46 @@
         }
       }
     },
+    "widgets.active_section_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主动工具"
+          }
+        }
+      }
+    },
+    "widgets.developer.section_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开发者小组件"
+          }
+        }
+      }
+    },
     "widgets.library.intro": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按提示、实况、面板分类。打开开关后可在灵动岛展示；同分类内可拖卡片交换顺序。点击卡片进入预览与设置。"
+            "value": "上方为被动提示（可开关）；下方为主动工具（无开关，靠控制中心与快捷键唤起）。点击卡片进入预览与设置。"
+          }
+        }
+      }
+    },
+    "widgets.passive_section_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "被动提示"
           }
         }
       }
@@ -13257,6 +13290,248 @@
       }
     },
     "general.screen_record_hotkey_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认 ⌥⌘R；进入录屏选区"
+          }
+        }
+      }
+    },
+    "widgets.category.screenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截屏"
+          }
+        }
+      }
+    },
+    "widgets.category.screen_record": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录屏"
+          }
+        }
+      }
+    },
+    "widgets.footer.screenshot": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷键唤醒 · 截屏 / 长截屏"
+          }
+        }
+      }
+    },
+    "widgets.footer.screen_record": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷键唤醒 · 选区开录"
+          }
+        }
+      }
+    },
+    "screenshot.widget_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截屏"
+          }
+        }
+      }
+    },
+    "screenshot.widget_summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷键唤起截屏 / 长截屏，选区框选或吸窗"
+          }
+        }
+      }
+    },
+    "screenshot.library_summary_prefix": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用快捷键"
+          }
+        }
+      }
+    },
+    "screenshot.library_summary_trailing": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截屏或长截屏"
+          }
+        }
+      }
+    },
+    "screenshot.preview_stage_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截屏"
+          }
+        }
+      }
+    },
+    "screenshot.preview_stage_badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引导"
+          }
+        }
+      }
+    },
+    "screenshot.short_hotkey_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截屏"
+          }
+        }
+      }
+    },
+    "screenshot.short_hotkey_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认 ⌥⌘S；进入截屏选区"
+          }
+        }
+      }
+    },
+    "screenshot.long_hotkey_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长截屏"
+          }
+        }
+      }
+    },
+    "screenshot.long_hotkey_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认 ⌥⌘L；进入长截屏选区（需辅助功能）"
+          }
+        }
+      }
+    },
+    "screen_record.widget_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录屏"
+          }
+        }
+      }
+    },
+    "screen_record.widget_summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷键唤起选区录屏，成片写入影片"
+          }
+        }
+      }
+    },
+    "screen_record.library_summary_prefix": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用快捷键"
+          }
+        }
+      }
+    },
+    "screen_record.library_summary_trailing": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选区开录"
+          }
+        }
+      }
+    },
+    "screen_record.preview_stage_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录屏"
+          }
+        }
+      }
+    },
+    "screen_record.preview_stage_badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引导"
+          }
+        }
+      }
+    },
+    "screen_record.hotkey_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录屏"
+          }
+        }
+      }
+    },
+    "screen_record.hotkey_subtitle": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {

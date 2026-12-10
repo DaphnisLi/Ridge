@@ -71,22 +71,10 @@ final class WorldClockWidget: IslandWidget {
     }
 
     private func syncDemand(reason: String) {
-        let shouldShow = session.wantsIslandDisplay
-        if shouldShow {
-            if !wantsDisplay {
-                wantsDisplay = true
-                requestedAt = Date()
-                AppLog.warn("WorldClock", "申请展示", [
-                    "reason": reason,
-                    "cities": session.snapshots.count
-                ])
-                Task { @MainActor [weak self] in
-                    self?.context.requestDisplay()
-                }
-            }
-        } else if wantsDisplay {
+        // PRODUCT §5.4：世界时钟只走控制中心底栏，禁止占岛分页。
+        if wantsDisplay {
             wantsDisplay = false
-            AppLog.warn("WorldClock", "撤回展示", ["reason": reason])
+            AppLog.info("WorldClock", "撤回展示（底栏专属不上岛）", ["reason": reason])
             context.withdrawDisplay()
         }
     }

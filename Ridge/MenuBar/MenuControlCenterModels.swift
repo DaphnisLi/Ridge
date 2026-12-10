@@ -49,6 +49,7 @@ enum MenuControlCenterSheetKind: String, Identifiable {
     case stocks
     case volume
     case projects
+    case worldClock
 
     var id: String { rawValue }
 
