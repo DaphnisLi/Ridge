@@ -986,7 +986,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在灵动岛内直接单击对应设备卡片时触发的行为。"
+            "value": "在控制中心单击外设按钮（及灵动岛设备卡片）时触发的行为；本机钮固定打开电池设置。"
           }
         }
       }
@@ -997,7 +997,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击外设卡片操作"
+            "value": "点击设备按钮操作"
           }
         }
       }
@@ -13175,6 +13175,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "下载中"
+          }
+        }
+      }
+    },
+    "control_center.screen_record_saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录屏已保存到影片"
+          }
+        }
+      }
+    },
+    "general.capture_hotkeys_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截屏与录屏快捷键"
+          }
+        }
+      }
+    },
+    "general.screenshot_hotkey_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截屏"
+          }
+        }
+      }
+    },
+    "general.screenshot_hotkey_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认 ⌥⌘S；进入截屏选区"
+          }
+        }
+      }
+    },
+    "general.long_screenshot_hotkey_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长截屏"
+          }
+        }
+      }
+    },
+    "general.long_screenshot_hotkey_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认 ⌥⌘L；进入长截屏选区（需辅助功能）"
+          }
+        }
+      }
+    },
+    "general.screen_record_hotkey_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录屏"
+          }
+        }
+      }
+    },
+    "general.screen_record_hotkey_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认 ⌥⌘R；进入录屏选区"
           }
         }
       }

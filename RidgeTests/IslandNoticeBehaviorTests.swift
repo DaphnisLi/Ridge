@@ -588,6 +588,41 @@ final class IslandNoticeBehaviorTests: XCTestCase {
         XCTAssertNil(center.current)
     }
 
+    /// 取色引导（A）未撤时「已复制」（D）进不了槽；先 forceDismiss 再投才能上岛（PRODUCT §5.5）。
+    func test_islandNoticeBehavior_exclusiveBlocksCopyUntilGuideDismissed() {
+        let center = IslandNoticeCenter.shared
+        center.dismiss(id: nil)
+        defer { center.dismiss(id: nil) }
+
+        center.present(.colorPickTip)
+        XCTAssertEqual(center.slots.primary?.id, IslandNoticePayload.colorPickTipID)
+
+        let copy = IslandNoticePayload.clipboardCaptureHint(
+            id: "copy.color.test",
+            text: "已复制 #AABBCC",
+            symbol: "eyedropper"
+        )
+        center.present(copy)
+        XCTAssertEqual(
+            center.slots.primary?.id,
+            IslandNoticePayload.colorPickTipID,
+            "A 独占期间 D 不得入槽"
+        )
+        XCTAssertNil(center.slots.secondary)
+
+        let gone = ShelfCaptureTools.forceDismissCaptureGuide(
+            id: IslandNoticePayload.colorPickTipID,
+            reason: "test"
+        )
+        XCTAssertTrue(gone)
+        XCTAssertFalse(center.slots.contains(id: IslandNoticePayload.colorPickTipID))
+        XCTAssertNil(center.slots.primary)
+
+        center.present(copy)
+        XCTAssertEqual(center.slots.secondary?.id, copy.id)
+        XCTAssertNil(center.slots.primary)
+    }
+
     // MARK: - 进程结束 tip：按岛 tip id 撤，不被控制台旧 lastWatchEnded 绑死
 
     func test_islandNoticeBehavior_processEndedDismissByTipIDNotStaleLocal() {

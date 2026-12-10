@@ -26,6 +26,24 @@ struct HotKeyChord: Codable, Equatable, Hashable {
         carbonModifiers: UInt32(cmdKey)
     )
 
+    /// 截屏默认：⌥⌘S。
+    static let screenshotShortDefault = HotKeyChord(
+        keyCode: UInt32(kVK_ANSI_S),
+        carbonModifiers: UInt32(cmdKey | optionKey)
+    )
+
+    /// 长截屏默认：⌥⌘L。
+    static let screenshotLongDefault = HotKeyChord(
+        keyCode: UInt32(kVK_ANSI_L),
+        carbonModifiers: UInt32(cmdKey | optionKey)
+    )
+
+    /// 录屏默认：⌥⌘R。
+    static let screenRecordDefault = HotKeyChord(
+        keyCode: UInt32(kVK_ANSI_R),
+        carbonModifiers: UInt32(cmdKey | optionKey)
+    )
+
     var hasModifiers: Bool {
         carbonModifiers & UInt32(cmdKey | optionKey | shiftKey | controlKey) != 0
     }

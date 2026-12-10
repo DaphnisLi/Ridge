@@ -1,7 +1,8 @@
 import AppKit
 import Foundation
 
-/// 全屏截屏选区：悬停吸附窗口；窗外=当前屏全屏；单击截选区；拖拽自由框选；Tab 切换长短。
+/// 全屏选区：悬停吸附窗口；窗外=当前屏全屏；单击确认选区；拖拽自由框选。
+/// 截屏可开 Tab 切换长短；录屏关闭 Tab。
 @MainActor
 final class ScreenshotSelectionController {
     enum Outcome {
@@ -11,6 +12,13 @@ final class ScreenshotSelectionController {
         case window(ScreenshotWindowTarget)
     }
 
+    struct Options: Equatable {
+        /// 是否响应 Tab（仅截屏长短切换）。
+        var handlesModeToggle: Bool = true
+        static let screenshot = Options(handlesModeToggle: true)
+        static let screenRecord = Options(handlesModeToggle: false)
+    }
+
     static let shared = ScreenshotSelectionController()
 
     private var windows: [ScreenshotSelectionWindow] = []
@@ -18,16 +26,24 @@ final class ScreenshotSelectionController {
     private var keyGlobalMonitor: Any?
     private var completion: ((Outcome) -> Void)?
     private var isActive = false
+    private var options: Options = .screenshot
 
     private init() {}
 
-    func begin(completion: @escaping (Outcome) -> Void) {
+    func begin(
+        options: Options = .screenshot,
+        completion: @escaping (Outcome) -> Void
+    ) {
         cancel(emitting: false)
+        self.options = options
         self.completion = completion
         isActive = true
 
         for screen in NSScreen.screens {
-            let window = ScreenshotSelectionWindow(screen: screen) { [weak self] outcome in
+            let window = ScreenshotSelectionWindow(
+                screen: screen,
+                handlesModeToggle: options.handlesModeToggle
+            ) { [weak self] outcome in
                 self?.finish(outcome)
             }
             windows.append(window)
@@ -43,7 +59,10 @@ final class ScreenshotSelectionController {
             }
         }
 
-        AppLog.info("ScreenCapture", "截屏选区层已显示", ["screens": windows.count])
+        AppLog.info("ScreenCapture", "选区层已显示", [
+            "screens": windows.count,
+            "modeToggle": options.handlesModeToggle
+        ])
     }
 
     func cancel() {
@@ -65,7 +84,7 @@ final class ScreenshotSelectionController {
             finish(.cancelled)
             return source == "local" ? nil : event
         }
-        if event.keyCode == ScreenshotMode.toggleKeyCode {
+        if options.handlesModeToggle, event.keyCode == ScreenshotMode.toggleKeyCode {
             AppLog.info("ScreenCapture", "截屏 Tab 切换模式", ["source": source])
             ScreenCaptureSession.shared.toggleScreenshotMode(reason: "tab:\(source)")
             return source == "local" ? nil : event
@@ -128,7 +147,11 @@ private final class ScreenshotSelectionWindow: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
-    init(screen: NSScreen, onComplete: @escaping (ScreenshotSelectionController.Outcome) -> Void) {
+    init(
+        screen: NSScreen,
+        handlesModeToggle: Bool,
+        onComplete: @escaping (ScreenshotSelectionController.Outcome) -> Void
+    ) {
         self.onComplete = onComplete
         let frame = screen.frame
         super.init(
@@ -149,6 +172,7 @@ private final class ScreenshotSelectionWindow: NSPanel {
         isReleasedWhenClosed = false
 
         let view = ScreenshotSelectionView(frame: CGRect(origin: .zero, size: frame.size))
+        view.handlesModeToggle = handlesModeToggle
         view.onCommit = { [weak self] outcome in
             self?.onComplete(outcome)
         }
@@ -165,6 +189,7 @@ private final class ScreenshotSelectionWindow: NSPanel {
 @MainActor
 private final class ScreenshotSelectionView: NSView {
     var onCommit: ((ScreenshotSelectionController.Outcome) -> Void)?
+    var handlesModeToggle: Bool = true
 
     private var hoveredWindow: ScreenshotWindowTarget?
     private var dragStartLocal: CGPoint?
@@ -341,7 +366,7 @@ private final class ScreenshotSelectionView: NSView {
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 {
             onCommit?(.cancelled)
-        } else if event.keyCode == ScreenshotMode.toggleKeyCode {
+        } else if handlesModeToggle, event.keyCode == ScreenshotMode.toggleKeyCode {
             ScreenCaptureSession.shared.toggleScreenshotMode(reason: "tab:overlay")
         } else {
             super.keyDown(with: event)

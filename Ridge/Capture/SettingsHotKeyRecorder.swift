@@ -19,11 +19,15 @@ struct SettingsHotKeyRecorder: View {
     @ObservedObject private var colorPickSettings = ColorPickSettings.shared
     @ObservedObject private var ocrSelectSettings = OCRSelectSettings.shared
     @ObservedObject private var downloadCompleteSettings = DownloadCompleteSettings.shared
+    @ObservedObject private var screenCaptureSettings = ScreenCaptureSettings.shared
 
     private var occupiedByOther: HotKeyOwnerID? {
         _ = colorPickSettings.hotKey
         _ = ocrSelectSettings.hotKey
         _ = downloadCompleteSettings.hotKey
+        _ = screenCaptureSettings.screenshotHotKey
+        _ = screenCaptureSettings.longScreenshotHotKey
+        _ = screenCaptureSettings.screenRecordHotKey
         return HotKeyOwnerID.conflict(for: chord, excluding: owner)
     }
 

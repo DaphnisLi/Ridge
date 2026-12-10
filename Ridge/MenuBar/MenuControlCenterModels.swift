@@ -37,6 +37,11 @@ enum MenuControlCenterTileID: String, CaseIterable, Identifiable {
         default: return false
         }
     }
+
+    /// 点按会打开下一级面板（倒计时二级 / 屏底弹层）→ 悬停右侧出箭头。
+    var showsNavigateChevronOnHover: Bool {
+        self == .countdown || opensBottomSheet
+    }
 }
 
 enum MenuControlCenterSheetKind: String, Identifiable {

@@ -284,6 +284,27 @@ final class BatterySession: ObservableObject {
         openBluetoothDeepLink(index: 0, reason: reason)
     }
 
+    /// 打开系统电池设置（本机钮）。
+    func openMacBatteryPreferences(reason: String) {
+        AppLog.info("Battery", "准备打开本机电池设置", ["reason": reason])
+        let deepLinks = [
+            "x-apple.systempreferences:com.apple.Battery-Settings.extension",
+            "x-apple.systempreferences:com.apple.preference.battery",
+            "x-apple.systempreferences:com.apple.settings.Battery"
+        ]
+        for raw in deepLinks {
+            guard let url = URL(string: raw) else { continue }
+            if NSWorkspace.shared.open(url) {
+                AppLog.info("Battery", "已请求打开本机电池设置", [
+                    "reason": reason,
+                    "url": raw
+                ])
+                return
+            }
+        }
+        AppLog.warn("Battery", "打开本机电池设置失败", ["reason": reason])
+    }
+
     private func openBluetoothDeepLink(index: Int, reason: String) {
         let deepLinks = [
             "x-apple.systempreferences:com.apple.BluetoothSettings",

@@ -73,4 +73,31 @@ enum ControlCenterActions {
         ControlCenterPanelController.shared.dismiss(reason: "sheet:\(sheet.rawValue)")
         ControlCenterPanelController.shared.presentBottomSheet(sheet)
     }
+
+    /// 本机电池钮 → 系统电池设置。
+    static func openMacBatterySettings() {
+        AppLog.info("ControlCenter", "打开本机电池设置")
+        ControlCenterPanelController.shared.dismiss(reason: "macBatterySettings")
+        BatterySession.shared.openMacBatteryPreferences(reason: "controlCenterMac")
+    }
+
+    /// 外设钮：按设置打开蓝牙或仅刷新。
+    static func handlePeripheralDeviceTap(deviceID: String) {
+        let action = BatterySettings.shared.peripheralClickAction
+        AppLog.info("ControlCenter", "外设钮点按", [
+            "device": String(deviceID.prefix(24)),
+            "action": action.rawValue
+        ])
+        switch action {
+        case .openBluetoothSettings:
+            ControlCenterPanelController.shared.dismiss(reason: "peripheralBluetooth")
+            BatterySession.shared.openBluetoothPreferences(
+                reason: "controlCenter:\(deviceID.prefix(12))"
+            )
+        case .refreshBatteryOnly:
+            BatterySession.shared.refresh(
+                reason: "controlCenterRefresh:\(deviceID.prefix(12))"
+            )
+        }
+    }
 }

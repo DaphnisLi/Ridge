@@ -66,8 +66,19 @@ final class ControlCenterPanelTests: XCTestCase {
         // 模糊层要朦胧但不能糊死：满强度会完全看不见背后的文字。
         XCTAssertGreaterThan(ControlCenterChrome.panelFogBackdropAlpha, 0.4)
         XCTAssertLessThan(ControlCenterChrome.panelFogBackdropAlpha, 0.85)
-        // 只有雾化羽化、没有底罩/形状：内缩+模糊须在窗缘内收尽，禁露出直边长方形。
+        // 只有雾化羽化、没有底罩/形状：内缩+模糊须在窗缘 bleed 内收尽，禁露出直边长方形。
         XCTAssertGreaterThan(ControlCenterChrome.panelFogMaskInset, 0)
+        XCTAssertEqual(
+            ControlCenterChrome.panelFogShapePadding,
+            ControlCenterChrome.panelFogMaskInset,
+            accuracy: 0.01,
+            "雾椭圆 padding 只能用 maskInset，禁止再叠 bleed 吃进内容"
+        )
+        XCTAssertLessThan(
+            ControlCenterChrome.panelFogShapePadding,
+            ControlCenterChrome.panelFogBleed,
+            "雾形须停在内容框外缘之内的 bleed 带，否则底部本机/时钟被羽化抹掉"
+        )
         XCTAssertLessThan(
             ControlCenterChrome.panelFogBlur,
             ControlCenterChrome.panelFogBleed + ControlCenterChrome.panelFogMaskInset
@@ -178,5 +189,22 @@ final class ControlCenterPanelTests: XCTestCase {
         }
         XCTAssertFalse(MenuControlCenterTileID.countdown.opensBottomSheet)
         XCTAssertFalse(MenuControlCenterTileID.ocrSelect.opensBottomSheet)
+    }
+
+    func test_controlCenter_navigateTiles_showHoverChevron() {
+        let navigate: [MenuControlCenterTileID] = [
+            .countdown, .shelf, .stocks, .volume, .projects
+        ]
+        for id in navigate {
+            XCTAssertTrue(id.showsNavigateChevronOnHover, id.rawValue)
+        }
+        let instant: [MenuControlCenterTileID] = [
+            .ocrSelect, .colorPick, .screenshot, .screenRecord, .countUp
+        ]
+        for id in instant {
+            XCTAssertFalse(id.showsNavigateChevronOnHover, id.rawValue)
+        }
+        XCTAssertEqual(L10n.Battery.clickActionTitle, "点击设备按钮操作")
+        XCTAssertTrue(L10n.Battery.clickActionSubtitle.contains("控制中心"))
     }
 }

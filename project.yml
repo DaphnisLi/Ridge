@@ -60,6 +60,7 @@ targets:
       - sdk: CoreLocation.framework
       - sdk: SystemConfiguration.framework
       - sdk: ScreenCaptureKit.framework
+      - sdk: AVFoundation.framework
       - package: MediaRemoteAdapter
         product: MediaRemoteAdapter
         embed: true

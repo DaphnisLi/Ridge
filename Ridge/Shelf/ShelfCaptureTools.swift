@@ -95,6 +95,12 @@ final class ShelfCaptureTools {
         // 只释放引用，让系统自行拆除 loupe；禁止 terminate ColorSampler。
         colorSampler = nil
 
+        // A 独占会挡住「已复制」D；成功/取消都必须先撤引导（对齐截屏）。
+        forceDismissCaptureGuide(
+            id: IslandNoticePayload.colorPickTipID,
+            reason: color == nil ? "colorPickCancel" : "colorPickDone"
+        )
+
         var copiedHex: String?
         if let color {
             let hex = Self.hexString(from: color)
@@ -116,14 +122,17 @@ final class ShelfCaptureTools {
             ])
         } else {
             AppLog.warn("ShelfCapture", "取色已取消")
-            IslandNoticeCenter.shared.dismiss(id: IslandNoticePayload.colorPickTipID)
             if IslandController.shared?.isHoveringIsland != true {
                 IslandController.shared?.collapse(reason: "shelfColorPickCancelled")
             }
         }
 
-        // 先结束穿透态；再投「已复制」。present 内会先预备圆岛尺寸再换皮，避免宽翼卡死。
+        // 先结束穿透态；再投「已复制」（独占槽须已空）。
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            Self.forceDismissCaptureGuide(
+                id: IslandNoticePayload.colorPickTipID,
+                reason: "preCopy:colorPick"
+            )
             IslandController.shared?.endExternalPointerTool(reason: "shelfColorPickDone")
             if let hex = copiedHex {
                 Self.presentCopiedSuccess(
@@ -275,8 +284,12 @@ final class ShelfCaptureTools {
 
     private func finishOCR(_ result: Result<String, ScreenRegionOCRController.OCRError>) {
         var copiedDetail: String?
-        var shouldDismissTip = true
         let prefs = OCRSelectSettings.shared
+        // A 独占会挡住「已复制」/失败条；一律先撤引导。
+        forceDismissCaptureGuide(
+            id: IslandNoticePayload.ocrSelectTipID,
+            reason: "ocrFinish"
+        )
         switch result {
         case .success(let text):
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -288,7 +301,6 @@ final class ShelfCaptureTools {
                 if IslandController.shared?.isHoveringIsland != true {
                     IslandController.shared?.collapse(reason: "shelfOCREmpty")
                 }
-                shouldDismissTip = true
             } else {
                 let preview = String(trimmed.prefix(28))
                 let board = NSPasteboard.general
@@ -301,8 +313,6 @@ final class ShelfCaptureTools {
                     )
                 }
                 copiedDetail = L10n.Shelf.ocrDone(preview)
-                // 成功时留着 tip，下面用「已复制」替换，避免先收岛。
-                shouldDismissTip = false
                 AppLog.warn("ShelfCapture", "OCR 完成并写入系统剪贴板", [
                     "chars": trimmed.count,
                     "preview": String(trimmed.prefix(48)),
@@ -325,7 +335,6 @@ final class ShelfCaptureTools {
                         symbol: "text.viewfinder"
                     )
                 )
-                shouldDismissTip = false
             case .recognitionFailed:
                 AppLog.error("ShelfCapture", "OCR 识别失败")
                 IslandNoticeCenter.shared.present(
@@ -335,15 +344,14 @@ final class ShelfCaptureTools {
                         symbol: "text.viewfinder"
                     )
                 )
-                shouldDismissTip = false
             }
         }
 
-        if shouldDismissTip {
-            IslandNoticeCenter.shared.dismiss(id: IslandNoticePayload.ocrSelectTipID)
-        }
-
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+            Self.forceDismissCaptureGuide(
+                id: IslandNoticePayload.ocrSelectTipID,
+                reason: "preCopy:ocr"
+            )
             IslandController.shared?.endExternalPointerTool(reason: "shelfOCRDone")
             self?.isBusy = false
             if let detail = copiedDetail {
@@ -356,13 +364,41 @@ final class ShelfCaptureTools {
         }
     }
 
-    /// 取色 / OCR 成功后的「已复制」短提示；须在 `endExternalPointerTool` 之后调用。
-    /// 若引导 tip 仍在，直接替换（不先 dismiss 收岛）。
+    /// 强制撤取色 / OCR 引导 tip（可重复调用）。A 独占未清时 D「已复制」上不去。
+    @discardableResult
+    static func forceDismissCaptureGuide(id: String, reason: String) -> Bool {
+        IslandNoticeCenter.shared.dismiss(id: id)
+        if IslandNoticeCenter.shared.slots.contains(id: id)
+            || IslandNoticeCenter.shared.current?.id == id
+        {
+            AppLog.warn("ShelfCapture", "引导 tip 仍在，再次 dismiss", [
+                "id": id,
+                "reason": reason
+            ])
+            IslandNoticeCenter.shared.dismiss(id: id)
+        }
+        let gone = !IslandNoticeCenter.shared.slots.contains(id: id)
+            && IslandNoticeCenter.shared.current?.id != id
+        AppLog.warn("ShelfCapture", "采集引导 dismiss", [
+            "id": id,
+            "reason": reason,
+            "tipGone": gone,
+            "primary": IslandNoticeCenter.shared.slots.primary?.id ?? "",
+            "current": IslandNoticeCenter.shared.current?.id ?? ""
+        ])
+        return gone
+    }
+
+    private func forceDismissCaptureGuide(id: String, reason: String) {
+        Self.forceDismissCaptureGuide(id: id, reason: reason)
+    }
+
+    /// 取色 / OCR 成功后的「已复制」短提示；须在 `endExternalPointerTool` 之后、且 A 引导已撤后调用。
     /// 翼引导→圆岛依赖 `prepareNotchRightOrbLayout` + 误缩守卫翼→圆岛放行（shelf-copied-notice-miss）。
     private static func presentCopiedSuccess(detail: String, category: String, symbol: String) {
+        forceDismissCaptureGuide(id: IslandNoticePayload.colorPickTipID, reason: "preCopy:\(category)")
+        forceDismissCaptureGuide(id: IslandNoticePayload.ocrSelectTipID, reason: "preCopy:\(category)")
         guard ShelfSettings.shared.showCopiedNotice else {
-            IslandNoticeCenter.shared.dismiss(id: IslandNoticePayload.colorPickTipID)
-            IslandNoticeCenter.shared.dismiss(id: IslandNoticePayload.ocrSelectTipID)
             AppLog.debug("ShelfCapture", "复制提示已关闭，跳过上岛", ["category": category])
             return
         }
@@ -373,12 +409,17 @@ final class ShelfCaptureTools {
             .clipboardCaptureHint(id: tipID, text: detail, symbol: symbol)
         )
         CopiedNoticeSettings.shared.fireHapticIfNeeded()
+        let guideGone = !IslandNoticeCenter.shared.slots.contains(id: IslandNoticePayload.colorPickTipID)
+            && !IslandNoticeCenter.shared.slots.contains(id: IslandNoticePayload.ocrSelectTipID)
         AppLog.warn("ShelfCapture", "已投递复制成功提示", [
             "category": category,
             "detail": String(detail.prefix(48)),
             "replacedWing": previous?.usesNotchWingChrome == true,
             "prev": previous?.id ?? "",
-            "tip": tipID
+            "tip": tipID,
+            "guideGone": guideGone,
+            "primary": IslandNoticeCenter.shared.slots.primary?.id ?? "",
+            "secondary": IslandNoticeCenter.shared.slots.secondary?.id ?? ""
         ])
     }
 

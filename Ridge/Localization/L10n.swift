@@ -163,6 +163,27 @@ enum L10n {
             tr("general.launch_at_login_subtitle", "登录系统后自动在后台静默运行")
         }
         static var openLoginItems: String { tr("general.open_login_items", "打开系统登录项…") }
+        static var captureHotKeysSection: String {
+            tr("general.capture_hotkeys_section", "截屏与录屏快捷键")
+        }
+        static var screenshotHotKeyTitle: String {
+            tr("general.screenshot_hotkey_title", "截屏")
+        }
+        static var screenshotHotKeySubtitle: String {
+            tr("general.screenshot_hotkey_subtitle", "默认 ⌥⌘S；进入截屏选区")
+        }
+        static var longScreenshotHotKeyTitle: String {
+            tr("general.long_screenshot_hotkey_title", "长截屏")
+        }
+        static var longScreenshotHotKeySubtitle: String {
+            tr("general.long_screenshot_hotkey_subtitle", "默认 ⌥⌘L；进入长截屏选区（需辅助功能）")
+        }
+        static var screenRecordHotKeyTitle: String {
+            tr("general.screen_record_hotkey_title", "录屏")
+        }
+        static var screenRecordHotKeySubtitle: String {
+            tr("general.screen_record_hotkey_subtitle", "默认 ⌥⌘R；进入录屏选区")
+        }
         static var permissionsSection: String { tr("general.permissions_section", "系统权限状态") }
         static func permissionsReadyCount(_ ready: Int, _ total: Int) -> String {
             String(format: tr("general.permissions_ready_format", "%d / %d 已就绪"), ready, total)
@@ -2208,12 +2229,12 @@ enum L10n {
         }
 
         static var clickActionTitle: String {
-            tr("battery.click_action.title", "点击外设卡片操作")
+            tr("battery.click_action.title", "点击设备按钮操作")
         }
         static var clickActionSubtitle: String {
             tr(
                 "battery.click_action.subtitle",
-                "在灵动岛内直接单击对应设备卡片时触发的行为。"
+                "在控制中心单击外设按钮（及灵动岛设备卡片）时触发的行为；本机钮固定打开电池设置。"
             )
         }
         static var clickOpenBluetooth: String {
@@ -4053,6 +4074,9 @@ enum L10n {
         }
         static var screenRecordTipLeft: String { tr("control_center.screen_record_tip_left", "录屏") }
         static var screenRecordTipStop: String { tr("control_center.screen_record_tip_stop", "结束") }
+        static var screenRecordSaved: String {
+            tr("control_center.screen_record_saved", "录屏已保存到影片")
+        }
         static func minutesLabel(_ minutes: Int) -> String {
             String(format: tr("control_center.minutes_format", "%d 分钟"), minutes)
         }

@@ -5,12 +5,18 @@ enum HotKeyOwnerID: String, CaseIterable, Equatable {
     case colorPick = "builtin.colorPick"
     case ocrSelect = "builtin.ocrSelect"
     case downloadComplete = "builtin.downloadComplete"
+    case screenshot = "capture.screenshot"
+    case screenshotLong = "capture.screenshotLong"
+    case screenRecord = "capture.screenRecord"
 
     var displayName: String {
         switch self {
         case .colorPick: return L10n.ColorPick.widgetName
         case .ocrSelect: return L10n.OCRSelect.widgetName
         case .downloadComplete: return L10n.DownloadComplete.widgetName
+        case .screenshot: return L10n.ControlCenter.screenshotModeShort
+        case .screenshotLong: return L10n.ControlCenter.screenshotModeLong
+        case .screenRecord: return L10n.ControlCenter.screenRecord
         }
     }
 
@@ -24,6 +30,12 @@ enum HotKeyOwnerID: String, CaseIterable, Equatable {
             return OCRSelectSettings.shared.hotKey
         case .downloadComplete:
             return DownloadCompleteSettings.shared.hotKey
+        case .screenshot:
+            return ScreenCaptureSettings.shared.screenshotHotKey
+        case .screenshotLong:
+            return ScreenCaptureSettings.shared.longScreenshotHotKey
+        case .screenRecord:
+            return ScreenCaptureSettings.shared.screenRecordHotKey
         }
     }
 

@@ -29,6 +29,48 @@ final class ScreenshotCaptureTests: XCTestCase {
         XCTAssertEqual(IslandNoticePayload.screenCaptureTipID, "capture.screenshotTip")
         XCTAssertFalse(L10n.ControlCenter.screenshotNeedAccessibility.isEmpty)
         XCTAssertFalse(L10n.ControlCenter.screenshotNeedScreenCapture.isEmpty)
+        // 双 pill + Tab 键帽令牌（PRODUCT §5.5.1）。
+        XCTAssertEqual(ScreenCaptureTipMetrics.pillActiveFill, 0.18, accuracy: 0.001)
+        XCTAssertEqual(ScreenCaptureTipMetrics.tabKeycapForeground, 0.45, accuracy: 0.001)
+        XCTAssertEqual(ScreenCaptureTipMetrics.tabKeycapFill, 0.06, accuracy: 0.001)
+        XCTAssertEqual(ScreenCaptureTipMetrics.tabKeycapStroke, 0.12, accuracy: 0.001)
+        XCTAssertEqual(ScreenCaptureTipMetrics.tabKeycapRadius, 4, accuracy: 0.001)
+    }
+
+    @MainActor
+    func test_screenRecord_selectionOptionsDisableTab() {
+        XCTAssertTrue(ScreenshotSelectionController.Options.screenshot.handlesModeToggle)
+        XCTAssertFalse(ScreenshotSelectionController.Options.screenRecord.handlesModeToggle)
+        XCTAssertEqual(IslandNoticePayload.screenRecordTipID, "capture.screenRecordTip")
+        XCTAssertEqual(L10n.ControlCenter.screenRecordSaved, "录屏已保存到影片")
+        XCTAssertEqual(
+            ScreenRegionRecorder.recordingsDirectory.lastPathComponent,
+            "Ridge"
+        )
+    }
+
+    @MainActor
+    func test_captureHotKeys_defaultsAndOwnersDistinct() {
+        XCTAssertEqual(HotKeyChord.screenshotShortDefault.displayString, "⌥⌘S")
+        XCTAssertEqual(HotKeyChord.screenshotLongDefault.displayString, "⌥⌘L")
+        XCTAssertEqual(HotKeyChord.screenRecordDefault.displayString, "⌥⌘R")
+        XCTAssertEqual(HotKeyOwnerID.screenshot.rawValue, CaptureHotKeyCoordinator.screenshotHotKeyID)
+        XCTAssertEqual(HotKeyOwnerID.screenshotLong.rawValue, CaptureHotKeyCoordinator.screenshotLongHotKeyID)
+        XCTAssertEqual(HotKeyOwnerID.screenRecord.rawValue, CaptureHotKeyCoordinator.screenRecordHotKeyID)
+
+        let factoryDefaults: [HotKeyChord] = [
+            .colorPickDefault,
+            .ocrSelectDefault,
+            .downloadCompleteDefault,
+            .screenshotShortDefault,
+            .screenshotLongDefault,
+            .screenRecordDefault
+        ]
+        XCTAssertEqual(
+            Set(factoryDefaults).count,
+            factoryDefaults.count,
+            "出厂默认快捷键须两两不同"
+        )
     }
 
     /// A 独占未撤时「已复制」进不了槽；撤后再投才能上岛。

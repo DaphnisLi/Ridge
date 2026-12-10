@@ -33,10 +33,12 @@ enum ControlCenterChrome {
     static let panelFogOpacity: CGFloat = 0.10
     /// 桌面模糊层强度：要朦胧但背后的文字仍可辨（过高会糊到全看不见）。
     static let panelFogBackdropAlpha: CGFloat = 0.65
-    /// 雾边羽化模糊（须 < 窗缘余量，禁在窗缘被裁出直边）。
+    /// 雾边羽化模糊（须落在 bleed 余量内，禁在窗缘被裁出直边）。
     static let panelFogBlur: CGFloat = 40
-    /// 雾形相对内容区内缩（配合模糊，保证在窗内收尽）。
-    static let panelFogMaskInset: CGFloat = 24
+    /// 雾椭圆相对**窗缘**的内缩（须远小于 `bleed`）。形状贴窗缘内侧，羽化落在 bleed；**禁止**再叠 `bleed + inset` 或把 inset 抬到接近 bleed——否则底部本机/时钟被羽化抹掉。
+    static let panelFogMaskInset: CGFloat = 10
+    /// 雾遮罩实际 padding（= `panelFogMaskInset`）；内容框在 `bleed` 内，须保持接近不透明。
+    static var panelFogShapePadding: CGFloat { panelFogMaskInset }
     /// 内容框内吞点击（含磁贴缝隙）；羽化余量必须点穿（勿挡菜单栏）。
     static let panelAbsorbsClicksInBounds = true
     /// 命中区相对整窗内缩羽化余量（与 `panelFogBleed` 一致）。
@@ -184,7 +186,8 @@ final class ControlCenterHitAbsorbingView: NSView {
 struct ControlCenterPanelWashBackground: View {
     var body: some View {
         GeometryReader { geo in
-            let inset = ControlCenterChrome.panelFogBleed + ControlCenterChrome.panelFogMaskInset
+            // 只按窗缘内缩；内容在 bleed 内须仍清晰（PRODUCT §6.1）。
+            let shapePadding = ControlCenterChrome.panelFogShapePadding
             ZStack {
                 // 雾 = 桌面模糊（朦胧）+ 淡黑罩，整体套内缩椭圆羽化：
                 // 没有直边、也不会碰到窗缘被裁切。
@@ -195,10 +198,19 @@ struct ControlCenterPanelWashBackground: View {
             }
             .mask {
                 Ellipse()
-                    .padding(inset)
+                    .padding(shapePadding)
                     .blur(radius: ControlCenterChrome.panelFogBlur)
             }
             .allowsHitTesting(false)
+            .onAppear {
+                AppLog.warn("ControlCenter", "雾底遮罩", [
+                    "shapePad": Int(shapePadding),
+                    "bleed": Int(ControlCenterChrome.panelFogBleed),
+                    "blur": Int(ControlCenterChrome.panelFogBlur),
+                    "w": Int(geo.size.width),
+                    "h": Int(geo.size.height)
+                ])
+            }
         }
     }
 }

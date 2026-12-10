@@ -23,9 +23,11 @@ struct ControlCenterScrollHost<Content: View>: View {
 /// 菜单栏控制中心主面板（PRODUCT §6.1）。
 struct ControlCenterRootView: View {
     @ObservedObject private var batterySession = BatterySession.shared
+    @ObservedObject private var batterySettings = BatterySettings.shared
     @ObservedObject private var macBattery = MacBatterySession.shared
     @ObservedObject private var worldClockSettings = WorldClockSettings.shared
-    @State private var countdownHovered = false
+    /// 可跳转磁贴 / 设备钮悬停态（右侧箭头）。
+    @State private var hoveredNavigateID: String?
     /// 嵌入 ScrollHost 时由外壳画底，避免双重背景。
     var drawsPanelBackground: Bool = true
     private let quickTiles: [[MenuControlCenterTileID]] = [
@@ -60,11 +62,16 @@ struct ControlCenterRootView: View {
         .accessibilityLabel(L10n.ControlCenter.panelAccessibility)
         .onAppear {
             BatterySession.shared.start()
+            // 本机钮展示不依赖 tip 开关；面板打开即拉起会话。
             MacBatterySession.shared.start()
-            AppLog.debug("ControlCenter", "面板内容出现", [
-                "desktopGlass": ControlCenterChrome.usesDesktopSamplingGlass,
+            let mac = MacBatterySession.shared
+            AppLog.warn("ControlCenter", "面板内容出现", [
+                "desktopGlass": ControlCenterChrome.usesDesktopSamplingGlass ? 1 : 0,
                 "fogHardShape": ControlCenterChrome.panelFogUsesHardShape ? 1 : 0,
-                "absorbClicks": ControlCenterChrome.panelAbsorbsClicksInBounds ? 1 : 0
+                "absorbClicks": ControlCenterChrome.panelAbsorbsClicksInBounds ? 1 : 0,
+                "hasMacBattery": mac.hasInternalBattery ? 1 : 0,
+                "macPercent": mac.latest?.percent ?? -1,
+                "peripherals": batterySession.devices.count
             ])
         }
     }
@@ -85,11 +92,13 @@ struct ControlCenterRootView: View {
     /// 不用系统 Button：悬停/按下会加深；点按走手势，外观恒为未命中态。
     @ViewBuilder
     private func tileButton(_ id: MenuControlCenterTileID) -> some View {
+        let navigate = id.showsNavigateChevronOnHover
         Group {
-            if id == .countdown {
-                countdownTileChrome
-                    .onHover { countdownHovered = $0 }
-                    .onTapGesture { ControlCenterActions.presentCountdownPicker() }
+            if navigate {
+                navigateChrome(id: id.rawValue) {
+                    tileChrome(id)
+                }
+                .onTapGesture { handleTap(id) }
             } else {
                 tileChrome(id)
                     .onTapGesture { handleTap(id) }
@@ -101,17 +110,28 @@ struct ControlCenterRootView: View {
         .accessibilityLabel(title(for: id))
     }
 
-    /// 倒计时：无下拉三角；悬停时右侧才出右箭头。
-    private var countdownTileChrome: some View {
-        ZStack(alignment: .trailing) {
-            tileChrome(.countdown)
+    /// 可跳转钮：悬停时右侧才出右箭头（倒计时 / 屏底弹层 / 设备设置同款）。
+    private func navigateChrome<Content: View>(
+        id: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        let hovered = hoveredNavigateID == id
+        return ZStack(alignment: .trailing) {
+            content()
             Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(ControlCenterChrome.onTileSecondary)
                 .padding(.trailing, 10)
-                .opacity(countdownHovered ? 1 : 0)
-                .animation(.easeOut(duration: 0.12), value: countdownHovered)
+                .opacity(hovered ? 1 : 0)
+                .animation(.easeOut(duration: 0.12), value: hovered)
                 .allowsHitTesting(false)
+        }
+        .onHover { inside in
+            if inside {
+                hoveredNavigateID = id
+            } else if hoveredNavigateID == id {
+                hoveredNavigateID = nil
+            }
         }
     }
 
@@ -137,12 +157,16 @@ struct ControlCenterRootView: View {
     /// 本机 + 各外设各自一颗钮，不整块包卡、无区标题。
     private var batteryDevicesRow: some View {
         HStack(spacing: ControlCenterChrome.gridSpacing) {
-            if let snap = macBattery.latest, macBattery.hasInternalBattery {
+            if let snap = macBatterySnapshot {
                 deviceButton(
+                    navigateID: "macBattery",
                     symbol: snap.isCharging ? "battery.100.bolt" : "laptopcomputer",
                     title: L10n.ControlCenter.macBattery,
-                    value: "\(snap.percent)%"
-                )
+                    value: "\(snap.percent)%",
+                    showsNavigateChevron: true
+                ) {
+                    ControlCenterActions.openMacBatterySettings()
+                }
             }
             if batterySession.devices.isEmpty {
                 Text(L10n.ControlCenter.noPeripherals)
@@ -150,19 +174,41 @@ struct ControlCenterRootView: View {
                     .foregroundStyle(ControlCenterChrome.onTileSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
+                let peripheralNavigates =
+                    batterySettings.peripheralClickAction == .openBluetoothSettings
                 ForEach(batterySession.devices.prefix(3)) { device in
                     deviceButton(
+                        navigateID: "peripheral.\(device.id)",
                         symbol: "headphones",
                         title: device.name,
-                        value: device.percent.map { "\($0)%" } ?? "—"
-                    )
+                        value: device.percent.map { "\($0)%" } ?? "—",
+                        showsNavigateChevron: peripheralNavigates
+                    ) {
+                        ControlCenterActions.handlePeripheralDeviceTap(deviceID: device.id)
+                    }
                 }
             }
         }
     }
 
-    private func deviceButton(symbol: String, title: String, value: String) -> some View {
-        VStack(spacing: 4) {
+    /// 会话快照优先；若尚未播种则现场读 IOPS，避免本机钮空白一帧。
+    private var macBatterySnapshot: MacBatteryProbe.Snapshot? {
+        if let latest = macBattery.latest {
+            return latest
+        }
+        return MacBatteryProbe.snapshot()
+    }
+
+    @ViewBuilder
+    private func deviceButton(
+        navigateID: String,
+        symbol: String,
+        title: String,
+        value: String,
+        showsNavigateChevron: Bool,
+        onTap: @escaping () -> Void
+    ) -> some View {
+        let chrome = VStack(spacing: 4) {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(ControlCenterChrome.onTile)
@@ -181,6 +227,18 @@ struct ControlCenterRootView: View {
         .background { ControlCenterClearGlassBackground() }
         .overlay { ControlCenterTileEdgeHairlinesOverlay() }
         .contentShape(Capsule())
+
+        if showsNavigateChevron {
+            navigateChrome(id: navigateID) { chrome }
+                .onTapGesture(perform: onTap)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(title)
+        } else {
+            chrome
+                .onTapGesture(perform: onTap)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(title)
+        }
     }
 
     private var worldClockFooter: some View {

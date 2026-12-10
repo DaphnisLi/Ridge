@@ -227,6 +227,16 @@
 - **相关代码:** `ShelfCaptureTools`、`IslandController.beginExternalPointerTool` / `expand` / `ensureIslandInteractionReady`  
 - **自动化建议:** 外部工具态下 expand 不得调用 `IslandInteractionFocus.prepare`；模拟 sampler 无回调超时后 `isExternalPointerToolActive == false`
 
+### color-pick-guide-lingers-after-done — 取色完成后引导 tip 不消失
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-10：取色成功写入剪贴板后翼引导仍挂；「已复制」被 A 独占挡住）  
+- **症状:** 取色点完色后岛上仍是「左键取色 / Esc」引导；圆岛「已复制」出不来或引导残留  
+- **根因倾向:** 成功路径只 `presentCopiedSuccess`，未先 `dismiss` `colorPickTip`；`IslandNoticeSlotPolicy` 下 A 独占挡 D，「已复制」投不进；OCR 成功路径曾故意 `shouldDismissTip=false` 同病  
+- **防护:** `forceDismissCaptureGuide`（对齐截屏）；`finishColorPick` / `finishOCR` / `presentCopiedSuccess` 投 D 前必撤引导；PRODUCT §5.5 结束必撤  
+- **相关代码:** `ShelfCaptureTools.forceDismissCaptureGuide`、`finishColorPick`、`finishOCR`、`presentCopiedSuccess`  
+- **自动化:** `test_islandNoticeBehavior_exclusiveBlocksCopyUntilGuideDismissed`（occurrences=1，随 behavior 套件）
+
 ### battery-continuity-iphone-missing — Continuity 手机不上电量列表
 
 - **recurring:** false  
@@ -525,6 +535,26 @@
 - **根因倾向:** 把「正在充电」当「插入电源」；优化充电暂停时 `isCharging=false`；未订阅 IOPS 电源变化、启动未 `start` 会话  
 - **防护:** 以 AC 接电边沿触发充电 tip；`IOPSNotification` + AppDelegate 启用时启动会话；设置页可试投样张  
 - **自动化:** 不强制（occurrences=1）
+
+### control-center-mac-battery-fog-eaten — 控制中心本机电量看不见
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-10：笔记本有内置电池、tip 可投递，控制中心底部「本机」钮像没了）  
+- **症状:** 菜单栏控制中心看不到本机电量%；外设「暂无」时整行像空  
+- **根因倾向:** 雾底遮罩用 `padding(bleed + maskInset)`，椭圆再缩进内容区，底部本机/外设钮与世界时钟落在羽化带被抹掉；测高/会话本身正常  
+- **防护:** 雾形 padding 只用 `panelFogShapePadding`（=`maskInset`，远小于 bleed）；禁止再叠 bleed；面板出现打 warn 日志含 `hasMacBattery`/`macPercent`；`test_controlCenter_panelWash_*` 钉死 shapePad < bleed  
+- **相关代码:** `ControlCenterPanelWashBackground`、`ControlCenterChrome.panelFogShapePadding`、`ControlCenterRootView.batteryDevicesRow`  
+- **自动化:** occurrences=1 不强制；洗底断言已进 `ControlCenterPanelTests`（随 recurring 套件跑）
+
+### screen-record-system-app-instead-of-region — 录屏误开系统 Screenshot.app
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-10：产品要求对齐自研截屏选区，旧实现仍 `openApplication(Screenshot.app)`）  
+- **症状:** 点控制中心「录屏」弹出系统截屏工具，无法悬停吸窗/拖选范围后直接开录  
+- **根因倾向:** `beginRecording` 只拉起系统 App，无自研选区与 SCStream  
+- **防护:** 复用 `ScreenshotSelectionController`（`Options.screenRecord` 关 Tab）；`ScreenRegionRecorder` 区域录屏；成片「影片/Ridge」；岛上结束 / Esc 停录  
+- **相关代码:** `ScreenCaptureSession.beginRecording`、`ScreenRegionRecorder`  
+- **自动化:** `test_screenRecord_selectionOptionsDisableTab`（occurrences=1，随截屏套件）
 
 ### airdrop-receive-miss — 隔空收视频/文件岛上无提示
 
@@ -877,6 +907,12 @@
 | 2026-11-14 | 播放中点刘海勿落空态：`dragHold` 先开媒体；catalog `media-click-opens-empty` |
 | 2026-11-11 | 媒体：播放小岛常驻、点按展开大面板；预览去掉「收起待命」；catalog `media-compact-not-resident` |
 | 2026-11-11 | 外设低电/满电/接入合并为 `builtin.peripheralTip`；「已复制」独立 `builtin.copiedNotice`；删除 liveInvite 残留 |
+| 2026-12-10 | 截屏 tip 改左右双 pill（当前高亮；对侧 Tab 键帽） |
+| 2026-12-10 | 控制中心本机/外设钮跳系统设置；可跳转钮悬停右箭头 |
+| 2026-12-10 | 截屏/长截屏/录屏全局快捷键（⌥⌘S/L/R）；HotKeyOwner 互斥 |
+| 2026-12-10 | 录屏改自研选区+SCStream，禁 Screenshot.app；成片影片/Ridge |
+| 2026-12-10 | 录入 color-pick-guide-lingers-after-done；取色/OCR 结束先撤 A 再投已复制 |
+| 2026-12-10 | 录入 control-center-mac-battery-fog-eaten；雾遮罩禁 bleed+inset 叠吃内容 |
 | 2026-11-08 | 初版：收录悬停热区、边距叠层、预览真数据为重复出现；录入复制提示缺失等 |
 | 2026-11-08 | 录入 AI 额度账号作用域提示问题，并修换号嗅探 / 换回再弹 |
 | 2026-11-09 | 录入取色后岛永久穿透假死；修 tip expand 抢前台 + Esc/超时退出 |

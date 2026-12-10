@@ -6,23 +6,30 @@ import ScreenCaptureKit
 
 /// Ridge 本机截屏 / 录屏（PRODUCT §5.5.1，**A**）。
 /// 截屏：自研选区（悬停吸窗 / 拖拽框选）；短=单帧，长=自动滚动拼接。
+/// 录屏：同款选区开录（禁 Screenshot.app）；成片写入「影片 / Ridge」。
 @MainActor
 final class ScreenCaptureSession: ObservableObject {
     static let shared = ScreenCaptureSession()
 
     @Published private(set) var mode: ScreenshotMode = .default
     @Published private(set) var isCapturing = false
+    /// 区域流已在写盘（选区结束后）。
+    @Published private(set) var isRecording = false
 
     private var isBusy = false
     private var captureGeneration = 0
+    private var recordGeneration = 0
     private var sessionKeyLocalMonitor: Any?
     private var sessionKeyGlobalMonitor: Any?
+    private var recordKeyLocalMonitor: Any?
+    private var recordKeyGlobalMonitor: Any?
+    private let regionRecorder = ScreenRegionRecorder()
 
     private init() {}
 
     // MARK: - Screenshot
 
-    func beginScreenshot() {
+    func beginScreenshot(initialMode: ScreenshotMode = .default) {
         guard !isBusy else {
             AppLog.warn("ScreenCapture", "截屏忽略：仍忙碌")
             return
@@ -31,21 +38,29 @@ final class ScreenCaptureSession: ObservableObject {
         if !ensureScreenCapturePermission(reason: "screenshotBegin") {
             return
         }
+        if initialMode == .long {
+            guard ensureAccessibilityForLongCapture(reason: "screenshotBeginLong") else {
+                return
+            }
+        }
 
         isBusy = true
         isCapturing = true
-        mode = .default
+        mode = initialMode
         captureGeneration += 1
         let generation = captureGeneration
         installSessionKeyMonitors()
 
         IslandController.shared?.beginExternalPointerTool(reason: "screenshot")
         IslandNoticeCenter.shared.present(.screenCaptureTip)
-        AppLog.warn("ScreenCapture", "开始交互截屏", ["mode": mode.rawValue])
+        AppLog.warn("ScreenCapture", "开始交互截屏", [
+            "mode": mode.rawValue,
+            "via": initialMode == .default ? "default" : initialMode.rawValue
+        ])
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             guard let self, self.isBusy, self.captureGeneration == generation else { return }
-            ScreenshotSelectionController.shared.begin { [weak self] outcome in
+            ScreenshotSelectionController.shared.begin(options: .screenshot) { [weak self] outcome in
                 Task { @MainActor in
                     self?.handleSelection(outcome, generation: generation)
                 }
@@ -347,38 +362,200 @@ final class ScreenCaptureSession: ObservableObject {
             AppLog.warn("ScreenCapture", "录屏忽略：仍忙碌")
             return
         }
+        if !ensureScreenCapturePermission(reason: "recordBegin") {
+            return
+        }
+
         isBusy = true
+        isRecording = false
+        recordGeneration += 1
+        let generation = recordGeneration
+
         IslandController.shared?.beginExternalPointerTool(reason: "screenRecord")
         IslandNoticeCenter.shared.present(.screenRecordTip)
-        AppLog.warn("ScreenCapture", "唤起系统截屏工具（录屏）")
+        AppLog.warn("ScreenCapture", "开始交互录屏选区")
 
-        let url = URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")
-        let config = NSWorkspace.OpenConfiguration()
-        config.activates = true
-        NSWorkspace.shared.openApplication(at: url, configuration: config) { [weak self] _, error in
-            DispatchQueue.main.async {
-                if let error {
-                    AppLog.error("ScreenCapture", "打开 Screenshot.app 失败", ["error": "\(error)"])
-                    self?.cancelRecording(reason: "openFailed")
-                    return
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 120) {
-                    guard self?.isBusy == true, self?.isCapturing == false else { return }
-                    self?.cancelRecording(reason: "timeout")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            guard let self, self.isBusy, self.recordGeneration == generation, !self.isRecording else { return }
+            ScreenshotSelectionController.shared.begin(options: .screenRecord) { [weak self] outcome in
+                Task { @MainActor in
+                    self?.handleRecordSelection(outcome, generation: generation)
                 }
             }
         }
     }
 
-    func cancelRecording(reason: String) {
-        guard isBusy else { return }
-        isBusy = false
-        IslandNoticeCenter.shared.dismiss(id: IslandNoticePayload.screenRecordTipID)
-        IslandController.shared?.endExternalPointerTool(reason: "screenRecord:\(reason)")
-        AppLog.warn("ScreenCapture", "录屏引导结束", ["reason": reason])
+    private func handleRecordSelection(
+        _ outcome: ScreenshotSelectionController.Outcome,
+        generation: Int
+    ) {
+        guard isBusy, recordGeneration == generation, !isRecording else {
+            AppLog.debug("ScreenCapture", "录屏选区忽略：代数不匹配", [
+                "busy": isBusy,
+                "recording": isRecording,
+                "gen": generation,
+                "now": recordGeneration
+            ])
+            return
+        }
+
+        switch outcome {
+        case .cancelled:
+            finishRecordingSession(reason: "cancelled", savedURL: nil)
+        case .window(let target):
+            let appKit = ScreenshotWindowHitTest.appKitRect(fromCG: target.boundsCG)
+            AppLog.info("ScreenCapture", "录屏窗口选区", ["owner": target.ownerName])
+            Task { @MainActor in
+                await startRegionRecording(appKit, generation: generation)
+            }
+        case .region(let appKitRect):
+            AppLog.info("ScreenCapture", "录屏框选/全屏", [
+                "w": Int(appKitRect.width),
+                "h": Int(appKitRect.height)
+            ])
+            Task { @MainActor in
+                await startRegionRecording(appKitRect, generation: generation)
+            }
+        }
+    }
+
+    private func startRegionRecording(_ appKitRect: CGRect, generation: Int) async {
+        guard isBusy, recordGeneration == generation, !isRecording else { return }
+        // 拆掉选区遮罩后再开流，避免把半透明蒙层录进去。
+        try? await Task.sleep(nanoseconds: 80_000_000)
+        guard isBusy, recordGeneration == generation else { return }
+
+        do {
+            try await regionRecorder.start(appKitRect: appKitRect)
+            guard isBusy, recordGeneration == generation else {
+                await regionRecorder.cancel()
+                return
+            }
+            isRecording = true
+            installRecordKeyMonitors()
+            // 选区结束穿透可关；录屏中仍要能点岛上「结束」。
+            IslandController.shared?.endExternalPointerTool(reason: "screenRecordSelectingDone")
+            AppLog.warn("ScreenCapture", "区域录屏进行中", [
+                "w": Int(appKitRect.width),
+                "h": Int(appKitRect.height)
+            ])
+        } catch {
+            AppLog.error("ScreenCapture", "区域录屏启动失败", ["error": "\(error)"])
+            finishRecordingSession(reason: "startFailed", savedURL: nil)
+        }
     }
 
     func stopRecordingFromIsland() {
-        cancelRecording(reason: "islandStop")
+        guard isBusy else { return }
+        if isRecording {
+            Task { @MainActor in
+                await stopActiveRecording(reason: "islandStop")
+            }
+        } else {
+            // 仍在选区：等同取消。
+            ScreenshotSelectionController.shared.abortSilently()
+            finishRecordingSession(reason: "islandStopSelecting", savedURL: nil)
+        }
+    }
+
+    func cancelRecording(reason: String) {
+        guard isBusy else { return }
+        if isRecording {
+            Task { @MainActor in
+                await regionRecorder.cancel()
+                finishRecordingSession(reason: reason, savedURL: nil)
+            }
+        } else {
+            ScreenshotSelectionController.shared.abortSilently()
+            finishRecordingSession(reason: reason, savedURL: nil)
+        }
+    }
+
+    private func stopActiveRecording(reason: String) async {
+        guard isBusy, isRecording else {
+            finishRecordingSession(reason: reason, savedURL: nil)
+            return
+        }
+        do {
+            let url = try await regionRecorder.stop()
+            finishRecordingSession(reason: reason, savedURL: url)
+        } catch {
+            AppLog.error("ScreenCapture", "停止录屏失败", ["error": "\(error)", "reason": reason])
+            await regionRecorder.cancel()
+            finishRecordingSession(reason: "stopFailed:\(reason)", savedURL: nil)
+        }
+    }
+
+    private func finishRecordingSession(reason: String, savedURL: URL?) {
+        removeRecordKeyMonitors()
+        recordGeneration += 1
+        isBusy = false
+        isRecording = false
+        forceDismissRecordGuide(reason: reason)
+        IslandController.shared?.endExternalPointerTool(reason: "screenRecord:\(reason)")
+
+        if let savedURL {
+            NSWorkspace.shared.activateFileViewerSelecting([savedURL])
+            IslandNoticeCenter.shared.present(
+                .clipboardCaptureHint(
+                    id: "record.saved.\(UUID().uuidString)",
+                    text: L10n.ControlCenter.screenRecordSaved,
+                    symbol: "record.circle"
+                )
+            )
+            AppLog.warn("ScreenCapture", "录屏完成已保存", [
+                "reason": reason,
+                "path": savedURL.path
+            ])
+        } else {
+            if IslandController.shared?.isHoveringIsland != true {
+                IslandController.shared?.collapse(reason: "screenRecord:\(reason)")
+            }
+            AppLog.warn("ScreenCapture", "录屏结束（无成片）", ["reason": reason])
+        }
+    }
+
+    private func forceDismissRecordGuide(reason: String) {
+        let tipID = IslandNoticePayload.screenRecordTipID
+        IslandNoticeCenter.shared.dismiss(id: tipID)
+        if IslandNoticeCenter.shared.slots.contains(id: tipID)
+            || IslandNoticeCenter.shared.current?.id == tipID
+        {
+            IslandNoticeCenter.shared.dismiss(id: tipID)
+        }
+        AppLog.warn("ScreenCapture", "录屏引导 dismiss", [
+            "reason": reason,
+            "tipGone": !IslandNoticeCenter.shared.slots.contains(id: tipID)
+        ])
+    }
+
+    private func installRecordKeyMonitors() {
+        removeRecordKeyMonitors()
+        recordKeyLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 53 else { return event }
+            AppLog.info("ScreenCapture", "录屏 Esc 停止", ["source": "local"])
+            DispatchQueue.main.async {
+                self?.stopRecordingFromIsland()
+            }
+            return nil
+        }
+        recordKeyGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 53 else { return }
+            AppLog.info("ScreenCapture", "录屏 Esc 停止", ["source": "global"])
+            DispatchQueue.main.async {
+                self?.stopRecordingFromIsland()
+            }
+        }
+    }
+
+    private func removeRecordKeyMonitors() {
+        if let recordKeyLocalMonitor {
+            NSEvent.removeMonitor(recordKeyLocalMonitor)
+            self.recordKeyLocalMonitor = nil
+        }
+        if let recordKeyGlobalMonitor {
+            NSEvent.removeMonitor(recordKeyGlobalMonitor)
+            self.recordKeyGlobalMonitor = nil
+        }
     }
 }
