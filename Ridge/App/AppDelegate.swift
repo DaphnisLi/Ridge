@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 开发 relaunch：`OPEN_SETTINGS` / `OPEN_WIDGET` → UserDefaults → 启动后打开对应设置页。
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             Self.consumeDebugOpenSettingsRequest()
+            Self.consumeDebugControlCenterRequest()
         }
         #endif
     }
@@ -91,6 +92,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         AppLog.warn("Settings", "调试启动：打开设置分区（不抢前台）", ["section": raw])
         SettingsNavigator.shared.open(section, activateApp: false)
+    }
+
+    /// `ridge.debug.openControlCenter` / `ridge.debug.openBottomSheet`。
+    private static func consumeDebugControlCenterRequest() {
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "ridge.debug.controlCenterEditing") {
+            ControlCenterLayoutStore.shared.setEditing(true)
+        }
+        if defaults.bool(forKey: "ridge.debug.openControlCenter") {
+            defaults.set(false, forKey: "ridge.debug.openControlCenter")
+            AppLog.warn("Settings", "调试启动：打开控制中心")
+            ControlCenterPanelController.shared.present(from: nil)
+        }
+        if let raw = defaults.string(forKey: "ridge.debug.openBottomSheet"),
+           let sheet = ControlCenterActions.BottomSheet(rawValue: raw) {
+            defaults.removeObject(forKey: "ridge.debug.openBottomSheet")
+            AppLog.warn("Settings", "调试启动：打开底栏", ["sheet": raw])
+            ControlCenterPanelController.shared.presentBottomSheet(sheet)
+        }
     }
     #endif
 

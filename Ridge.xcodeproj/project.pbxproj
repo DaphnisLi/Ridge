@@ -189,6 +189,7 @@
 		98C8EA076814CA437DFDD3DC /* SettingsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6887EE1DEDE357B154C52B12 /* SettingsUI.swift */; };
 		991EEB9BF00F942F3D5BE346 /* ShelfSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3F3C289C20C8FE9C5C25ED /* ShelfSettings.swift */; };
 		9AF1E3C18D777D77A5B4B465 /* RidgeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1266F73AC4146FF0C01385 /* RidgeApp.swift */; };
+		9B04F1545DE7419392CB9ADF /* SettingsVisualVerify.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A94876F8051BE7EAB8D1FB7 /* SettingsVisualVerify.swift */; };
 		9B26C663744628D461A931A4 /* Legal in Resources */ = {isa = PBXBuildFile; fileRef = B9E71E8C9C4E7B9E09E7C5D8 /* Legal */; };
 		9C726E71C4AE6AF7CC2959AC /* ScreenRegionOCRController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8238AE010AEFFF72F8F2351 /* ScreenRegionOCRController.swift */; };
 		9C938FBBA3EA2F69B25F19E4 /* OCRSelectWidgetConfigSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AD1CC844DF9536D4305FE23 /* OCRSelectWidgetConfigSection.swift */; };
@@ -506,6 +507,7 @@
 		8A050E8B86C4C1A0EECE7EDB /* EmptyIslandWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyIslandWidget.swift; sourceTree = "<group>"; };
 		8A1266F73AC4146FF0C01385 /* RidgeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RidgeApp.swift; sourceTree = "<group>"; };
 		8A1F446438C071BD1E1487B7 /* StockSearchIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockSearchIndex.swift; sourceTree = "<group>"; };
+		8A94876F8051BE7EAB8D1FB7 /* SettingsVisualVerify.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsVisualVerify.swift; sourceTree = "<group>"; };
 		8B37885E316757E08B49442F /* BatteryHIDProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryHIDProbe.swift; sourceTree = "<group>"; };
 		8B7B868652010E80E7A1FACC /* SettingsRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRootView.swift; sourceTree = "<group>"; };
 		8BDC9C8E1A5F9C89280C6CD5 /* DownloadCompleteModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadCompleteModels.swift; sourceTree = "<group>"; };
@@ -669,6 +671,7 @@
 				FB41CF2662A9CC15202945D7 /* IslandTestLabPane.swift */,
 				8CB390E24143EB9389F74596 /* IslandTestLabProcessLauncher.swift */,
 				1BEC48C8703592B7A3A3F681 /* IslandTestLabSettings.swift */,
+				8A94876F8051BE7EAB8D1FB7 /* SettingsVisualVerify.swift */,
 			);
 			path = Debug;
 			sourceTree = "<group>";
@@ -1531,6 +1534,7 @@
 				CF380E47DC26E3B85D023A8F /* SettingsNavigator.swift in Sources */,
 				F28939871C5E2E9CB1970826 /* SettingsRootView.swift in Sources */,
 				98C8EA076814CA437DFDD3DC /* SettingsUI.swift in Sources */,
+				9B04F1545DE7419392CB9ADF /* SettingsVisualVerify.swift in Sources */,
 				383E5DAC9149BC38CF6A1B61 /* ShelfCaptureTools.swift in Sources */,
 				1A5DDC7CD5AFE9DFE1664F76 /* ShelfClipboardDeckView.swift in Sources */,
 				396CF5315110559E027779D1 /* ShelfClipboardSearchField.swift in Sources */,

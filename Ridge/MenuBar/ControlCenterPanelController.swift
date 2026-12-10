@@ -119,6 +119,13 @@ final class ControlCenterPanelController {
             "fogHardShape": ControlCenterChrome.panelFogUsesHardShape ? 1 : 0,
             "absorbClicks": ControlCenterChrome.panelAbsorbsClicksInBounds ? 1 : 0
         ])
+        #if DEBUG
+        SettingsVisualVerify.dumpWindowIfRequested(
+            panel,
+            flagKey: "ridge.debug.dumpControlCenter",
+            path: "/tmp/ridge-shot-control-center.png"
+        )
+        #endif
     }
 
     /// 关主面板，打开倒计时二级同款弹窗。
@@ -170,14 +177,7 @@ final class ControlCenterPanelController {
         hosting.view.wantsLayer = true
 
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let visible = screen.visibleFrame
-        let height = ControlCenterChrome.bottomSheetHeight
-        let frame = NSRect(
-            x: visible.minX,
-            y: visible.minY,
-            width: visible.width,
-            height: height
-        )
+        let frame = ControlCenterChrome.bottomSheetFrame(visibleFrame: screen.visibleFrame)
         let panel = NSPanel(
             contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -197,9 +197,19 @@ final class ControlCenterPanelController {
         installSheetClickOutsideMonitors()
         AppLog.info("ControlCenter", "底栏弹层已打开", [
             "sheet": sheet.rawValue,
+            "x": Int(frame.minX),
+            "y": Int(frame.minY),
             "w": Int(frame.width),
-            "h": Int(height)
+            "h": Int(frame.height),
+            "aboveDock": Int(ControlCenterChrome.bottomSheetDockClearance)
         ])
+        #if DEBUG
+        SettingsVisualVerify.dumpWindowIfRequested(
+            panel,
+            flagKey: "ridge.debug.dumpBottomSheet",
+            path: "/tmp/ridge-shot-bottom-\(sheet.rawValue).png"
+        )
+        #endif
     }
 
     func dismissBottomSheet(reason: String) {

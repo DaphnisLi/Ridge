@@ -227,6 +227,9 @@ final class MenuBarController: NSObject, NSWindowDelegate {
                 "leftGap": Int(frame.minX - visible.minX),
                 "rightGap": Int(visible.maxX - frame.maxX)
             ])
+            #if DEBUG
+            SettingsVisualVerify.runIfRequested(window: window)
+            #endif
         }
     }
 

@@ -18,6 +18,20 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(ControlCenterChrome.bottomSheetHeight, 200, accuracy: 0.1)
     }
 
+    func test_controlCenter_bottomSheetClearsDock() {
+        let visible = CGRect(x: 0, y: 98, width: 1470, height: 825)
+        let frame = ControlCenterChrome.bottomSheetFrame(visibleFrame: visible)
+        XCTAssertEqual(frame.height, 200, accuracy: 0.1)
+        XCTAssertEqual(frame.width, visible.width, accuracy: 0.1)
+        XCTAssertEqual(frame.minX, visible.minX, accuracy: 0.1)
+        XCTAssertEqual(
+            frame.minY,
+            visible.minY + ControlCenterChrome.bottomSheetDockClearance,
+            accuracy: 0.1
+        )
+        XCTAssertGreaterThan(ControlCenterChrome.bottomSheetDockClearance, 8)
+    }
+
     func test_controlCenter_panelLayout_keepsTopAnchoredWhenTall() {
         // 内容过高时限高，顶边不变，禁止整板上推导致上半被盖。
         let visible = CGRect(x: 0, y: 0, width: 1400, height: 900)

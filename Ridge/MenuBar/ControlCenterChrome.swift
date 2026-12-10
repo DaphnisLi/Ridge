@@ -22,6 +22,18 @@ enum ControlCenterChrome {
     static let sectionSpacing: CGFloat = 10
     static let contentInset: CGFloat = 12
     static let bottomSheetHeight: CGFloat = 200
+    /// 底栏底边离程序坞上沿的空隙。贴齐 `visibleFrame` 时坞图标仍会盖住底边内容。
+    static let bottomSheetDockClearance: CGFloat = 16
+
+    /// 屏底弹层外框：贴可见区（已去掉程序坞占位），再上移 `bottomSheetDockClearance`。
+    static func bottomSheetFrame(visibleFrame: CGRect, height: CGFloat = bottomSheetHeight) -> NSRect {
+        NSRect(
+            x: visibleFrame.minX,
+            y: visibleFrame.minY + bottomSheetDockClearance,
+            width: visibleFrame.width,
+            height: height
+        )
+    }
 
     // MARK: - 面板雾蒙黑（极淡朦胧；禁卡片外形 / 硬圆角）
 
