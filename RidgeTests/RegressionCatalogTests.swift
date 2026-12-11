@@ -1441,9 +1441,10 @@ final class RegressionCatalogTests: XCTestCase {
 
         XCTAssertEqual(expanded.bottom, IslandChrome.contentBottom)
         XCTAssertEqual(notice.bottom, IslandChrome.contentBottom)
-        // 翼 tip / 短 tip 底距必须用紧凑令牌，禁止误退回 contentBottom（会议 tip 曾叠大底距）。
-        XCTAssertEqual(wing.bottom, IslandChrome.compactTipBottom)
+        // 翼 tip 真岛底距 0（高=音乐收起）；compactTipBottom 仅样张等遗留，禁叠进真岛。
+        XCTAssertEqual(wing.bottom, 0, accuracy: 0.01)
         XCTAssertEqual(wing.top, IslandChrome.compactTipTopInset)
+        XCTAssertEqual(IslandChrome.compactTipBottom, 4, accuracy: 0.01)
         XCTAssertEqual(shortTip.bottom, IslandChrome.shortTipBottom)
         XCTAssertNotEqual(wing.bottom, IslandChrome.contentBottom)
         XCTAssertNotEqual(shortTip.bottom, IslandChrome.contentBottom)
@@ -1931,9 +1932,15 @@ final class RegressionCatalogTests: XCTestCase {
             notchWidth: notchW,
             notchHeight: notchH
         )
-        // 误缩成刘海宽时，可点区仍须抬回双翼预备宽（否则右翼 +10m 点穿）。
+        XCTAssertEqual(
+            prepared.height,
+            NotchGeometry.compactPanelHeight(notchHeight: notchH),
+            accuracy: 0.5,
+            "久坐翼 tip 预备高须跟音乐全岛"
+        )
+        // 误缩成刘海宽/矮壳时，可点区仍须抬回双翼预备（否则右翼点穿）。
         let floored = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
-            current: CGSize(width: notchW - 7, height: notchH),
+            current: CGSize(width: notchW - 7, height: prepared.height - 5),
             notchWidth: notchW,
             notchHeight: notchH,
             usesNotchWingChrome: true
@@ -1987,13 +1994,20 @@ final class RegressionCatalogTests: XCTestCase {
             accuracy: 0.5,
             "终局双翼半岛高须等于刘海齐平（不加全岛 +1pt）"
         )
-        XCTAssertLessThan(
+        let wingTipH = IslandChrome.preparedWingTipPanelSize(
+            notchWidth: notchW,
+            notchHeight: notchH
+        ).height
+        XCTAssertEqual(
+            wingTipH,
+            NotchGeometry.compactPanelHeight(notchHeight: notchH),
+            accuracy: 0.5,
+            "翼 tip 全岛预备高须等于音乐收起高，禁止再叠 compactTipBottom"
+        )
+        XCTAssertGreaterThan(
             completed.height,
-            IslandChrome.preparedWingTipPanelSize(
-                notchWidth: notchW,
-                notchHeight: notchH
-            ).height - 0.5,
-            "终局不得再用会议翼 tip 的 +compactTipBottom 高度"
+            wingTipH - 0.5,
+            "半岛终局与全岛 tip 均刘海齐平，终局高不得矮于全岛 tip"
         )
         XCTAssertLessThan(
             completed.height,
@@ -3013,6 +3027,7 @@ final class RegressionCatalogTests: XCTestCase {
             "builtin.macBatteryTip",
             "builtin.networkLinkTip",
             "builtin.systemFocusTip",
+            "builtin.moveReminder",
             "builtin.meeting",
             "builtin.downloadComplete",
         ] as [WidgetID] {
@@ -3920,18 +3935,28 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(SettingsIslandPreviewWidth.tip, 360)
     }
 
-    /// 全岛收起 = 刘海 +1；半岛 = 刘海齐平；禁止再随意加大。
+    /// 全岛 / 半岛收起均与刘海齐平；翼 tip 预备高跟音乐全岛；禁止再 −1 / +1。
     func test_compactIsland_heightMatchesNotchBottomAlignment() {
-        XCTAssertEqual(NotchGeometry.compactHeightExtra, 1, accuracy: 0.001)
+        XCTAssertEqual(NotchGeometry.compactHeightExtra, 0, accuracy: 0.001)
         XCTAssertEqual(NotchGeometry.compactPeninsulaHeightExtra, 0, accuracy: 0.001)
         for notchH: CGFloat in [30, 32, 33, 37] {
             let full = NotchGeometry.compactPanelHeight(notchHeight: notchH)
             let peninsula = NotchGeometry.compactPeninsulaPanelHeight(notchHeight: notchH)
+            let wingTip = IslandChrome.preparedWingTipPanelSize(
+                notchWidth: 160,
+                notchHeight: notchH
+            ).height
             XCTAssertEqual(
                 full,
                 notchH + NotchGeometry.compactHeightExtra,
                 accuracy: 0.5,
                 "full notchH=\(notchH)"
+            )
+            XCTAssertEqual(
+                wingTip,
+                full,
+                accuracy: 0.5,
+                "翼 tip 须与音乐全岛同高，禁叠 compactTipBottom；notchH=\(notchH)"
             )
             XCTAssertEqual(
                 peninsula,

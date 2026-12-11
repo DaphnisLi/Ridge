@@ -131,15 +131,14 @@ enum IslandChrome {
 
     /// 翼 tip 上岛前强制面板尺寸。外设满岛用更窄 `preparedPeripheralWingWidth`。
     /// 外接胶囊：无假刘海中空，单 tip 一颗居中。
+    /// 高=音乐全岛收起高（`compactPanelHeight`）；禁止再叠 `compactTipBottom` 把壳抬高。
     static func preparedWingTipPanelSize(
         notchWidth: CGFloat,
         notchHeight: CGFloat,
         wingWidth: CGFloat = preparedWingWidth,
         isCapsulePresentation: Bool = false
     ) -> CGSize {
-        let height = compactTipTopInset
-            + max(notchHeight, 32)
-            + compactTipBottom
+        let height = NotchGeometry.compactPanelHeight(notchHeight: notchHeight)
         let width = wingTipContentWidth(
             wingWidth: wingWidth,
             notchWidth: notchWidth,
@@ -271,9 +270,10 @@ enum IslandChrome {
     static func insets(for surface: Surface, notchHeight: CGFloat) -> Insets {
         switch surface {
         case .notchWingTip:
+            // 高=compactPanelHeight（与音乐收起同）；底距 0，禁叠 compactTipBottom 把真岛抬出刘海。
             return Insets(
                 top: compactTipTopInset,
-                bottom: compactTipBottom,
+                bottom: 0,
                 horizontal: contentHorizontal
             )
         case .dualFlush:

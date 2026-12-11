@@ -622,12 +622,32 @@ struct IslandContentView: View {
                 && !viewModel.isHiddenForFullscreen
                 && viewModel.isVisibleOnDisplay
         )
-        .onPreferenceChange(IslandPanelSizeKey.self) { size in
+            .onPreferenceChange(IslandPanelSizeKey.self) { size in
             // 收起待命宽高只认 compactSize（syncCompactPanelSizeIfNeeded）；
             // Preference 若缩窄，窗框会裁掉正计时左侧时分与右侧结束钮。
             guard isExpandedHere else { return }
             guard size.width > 1, size.height > 1 else { return }
             var resolved = size
+            // A / 翼 tip：高度锁死音乐收起高，Preference 不得因旧底距叠层把岛抬出刘海。
+            let focusCompletedWing =
+                runtime.activeID == FocusTimerWidget.manifest.id
+                && focusTimer.phase == .completed
+            if noticeCenter.slots.anyUsesNotchWingChrome, !focusCompletedWing {
+                let prepared = IslandChrome.preparedWingTipPanelSize(
+                    notchWidth: overlayNotchWidth,
+                    notchHeight: overlayNotchHeight,
+                    wingWidth: noticeCenter.slots.wingTipPreparedWingWidth,
+                    isCapsulePresentation: overlayUsesCapsule
+                )
+                if resolved.height > prepared.height + 0.5 {
+                    AppLog.warn("Island", "翼 tip Preference 已按音乐收起高钳制", [
+                        "prefH": Int(resolved.height),
+                        "capH": Int(prepared.height),
+                        "notchH": Int(overlayNotchHeight)
+                    ])
+                    resolved = CGSize(width: resolved.width, height: prepared.height)
+                }
+            }
             // 番茄：高度始终不低于态下限；宽度仅终局抬升（选时等由内容测量，避免右侧虚空）。
             if runtime.activeID == FocusTimerWidget.manifest.id {
                 let floor = FocusTimerContentSize.panelSize(
@@ -1286,8 +1306,8 @@ private struct IslandBody: View {
     }
 
     private var contentBottomInset: CGFloat {
-        // 专注终局：高贴齐刘海，禁止 notchWingTip 的 compactTipBottom 把底边顶出刘海。
-        if usesFocusCompletedWingTip { return 0 }
+        // 翼 tip / 专注终局：高贴齐刘海（=音乐收起），禁止 compactTipBottom 把底边顶出刘海。
+        if usesNotchWingTip { return 0 }
         if usesCapsuleExpandedInsets {
             return IslandCapsulePresentation.expandedContentInset
         }

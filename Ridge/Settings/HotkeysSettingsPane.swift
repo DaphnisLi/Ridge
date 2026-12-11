@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 侧栏「快捷键」：全局热键统一录制（PRODUCT §7）。
+/// 侧栏贴底「快捷键」（通用下方）：全局热键统一录制（PRODUCT §7）。
 struct HotkeysSettingsPane: View {
     @ObservedObject private var colorPick = ColorPickSettings.shared
     @ObservedObject private var ocrSelect = OCRSelectSettings.shared
@@ -16,8 +16,7 @@ struct HotkeysSettingsPane: View {
                         .foregroundStyle(SettingsChrome.onSurfaceVariant)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    captureCard
-                    downloadCard
+                    hotkeysCard
                 }
                 .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
                 .padding(.top, SettingsChrome.Spacing.pageHorizontal)
@@ -33,6 +32,10 @@ struct HotkeysSettingsPane: View {
         .background(SettingsChrome.pageBackground)
         .onAppear {
             CaptureHotKeyCoordinator.shared.start()
+            // 页内已无「快捷键直达」开关：保证完成态热键可用。
+            if !downloadComplete.keyboardShortcutEnabled {
+                downloadComplete.keyboardShortcutEnabled = true
+            }
             AppLog.info("Settings", "快捷键页已显示", [
                 "color": colorPick.hotKey.displayString,
                 "ocr": ocrSelect.hotKey.displayString,
@@ -44,85 +47,44 @@ struct HotkeysSettingsPane: View {
         }
     }
 
-    private var captureCard: some View {
+    private var hotkeysCard: some View {
         SettingsCard {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L10n.Settings.hotkeysCaptureSection)
-                    .font(SettingsChrome.Font.cardTitle)
-                    .foregroundStyle(SettingsChrome.onSurface)
-                    .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
-                    .padding(.top, SettingsChrome.Spacing.cardPadding)
-                    .padding(.bottom, 8)
-
-                SettingsFormRows {
-                    recorder(
-                        chord: $colorPick.hotKey,
-                        owner: .colorPick,
-                        title: L10n.ColorPick.hotKeyTitle,
-                        subtitle: L10n.ColorPick.hotKeySubtitle
-                    )
-                    SettingsHairline()
-                    recorder(
-                        chord: $ocrSelect.hotKey,
-                        owner: .ocrSelect,
-                        title: L10n.OCRSelect.hotKeyTitle,
-                        subtitle: L10n.OCRSelect.hotKeySubtitle
-                    )
-                    SettingsHairline()
-                    recorder(
-                        chord: $screenCapture.screenshotHotKey,
-                        owner: .screenshot,
-                        title: L10n.Screenshot.shortHotKeyTitle,
-                        subtitle: L10n.Screenshot.shortHotKeySubtitle
-                    )
-                    SettingsHairline()
-                    recorder(
-                        chord: $screenCapture.longScreenshotHotKey,
-                        owner: .screenshotLong,
-                        title: L10n.Screenshot.longHotKeyTitle,
-                        subtitle: L10n.Screenshot.longHotKeySubtitle
-                    )
-                    SettingsHairline()
-                    recorder(
-                        chord: $screenCapture.screenRecordHotKey,
-                        owner: .screenRecord,
-                        title: L10n.ScreenRecord.hotKeyTitle,
-                        subtitle: L10n.ScreenRecord.hotKeySubtitle
-                    )
-                }
-            }
-        }
-    }
-
-    private var downloadCard: some View {
-        SettingsCard {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L10n.Settings.hotkeysDownloadSection)
-                    .font(SettingsChrome.Font.cardTitle)
-                    .foregroundStyle(SettingsChrome.onSurface)
-                    .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
-                    .padding(.top, SettingsChrome.Spacing.cardPadding)
-                    .padding(.bottom, 4)
-
-                SettingsSwitchRow(
-                    title: L10n.DownloadComplete.shortcutTitle,
-                    subtitle: L10n.DownloadComplete.shortcutSubtitle,
-                    isOn: $downloadComplete.keyboardShortcutEnabled
+            SettingsFormRows {
+                recorder(
+                    chord: $colorPick.hotKey,
+                    owner: .colorPick,
+                    title: L10n.ColorPick.hotKeyTitle
                 )
-
-                SettingsHairline.flush
-                    .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
-
-                SettingsHotKeyRecorder(
+                SettingsHairline()
+                recorder(
+                    chord: $ocrSelect.hotKey,
+                    owner: .ocrSelect,
+                    title: L10n.OCRSelect.hotKeyTitle
+                )
+                SettingsHairline()
+                recorder(
+                    chord: $screenCapture.screenshotHotKey,
+                    owner: .screenshot,
+                    title: L10n.Screenshot.shortHotKeyTitle
+                )
+                SettingsHairline()
+                recorder(
+                    chord: $screenCapture.longScreenshotHotKey,
+                    owner: .screenshotLong,
+                    title: L10n.Screenshot.longHotKeyTitle
+                )
+                SettingsHairline()
+                recorder(
+                    chord: $screenCapture.screenRecordHotKey,
+                    owner: .screenRecord,
+                    title: L10n.ScreenRecord.hotKeyTitle
+                )
+                SettingsHairline()
+                recorder(
                     chord: $downloadComplete.hotKey,
                     owner: .downloadComplete,
-                    title: L10n.DownloadComplete.shortcutChordTitle,
-                    subtitle: L10n.DownloadComplete.shortcutChordSubtitle
+                    title: L10n.DownloadComplete.hotKeyTitle
                 )
-                .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
-                .padding(.vertical, 8)
-                .disabled(!downloadComplete.keyboardShortcutEnabled)
-                .opacity(downloadComplete.keyboardShortcutEnabled ? 1 : 0.45)
             }
         }
     }
@@ -131,21 +93,19 @@ struct HotkeysSettingsPane: View {
     private func recorder(
         chord: Binding<HotKeyChord>,
         owner: HotKeyOwnerID,
-        title: String,
-        subtitle: String
+        title: String
     ) -> some View {
         SettingsHotKeyRecorder(
             chord: chord,
             owner: owner,
-            title: title,
-            subtitle: subtitle
+            title: title
         )
         .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
         .padding(.vertical, 8)
     }
 
     private func restoreAllDefaults() {
-        // 只复位热键与下载快捷键开关，不碰各 tip 页其它选项。
+        // 只复位热键，不碰各 tip 页其它选项。
         colorPick.hotKey = .colorPickDefault
         ocrSelect.hotKey = .ocrSelectDefault
         screenCapture.restoreDefaults()

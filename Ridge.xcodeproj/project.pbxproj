@@ -64,6 +64,7 @@
 		2D703DBC9FDC665D7049F26F /* HotkeysSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24D6A32D788087A0ADBFD211 /* HotkeysSettingsPane.swift */; };
 		2E38DE11FA974BC2FAD59FA7 /* DiagnosticsExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87802C0729680940D587DA92 /* DiagnosticsExporter.swift */; };
 		3015458F02E4F9FB0DA5E2A3 /* IslandChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF925D8FB9DFE6C1E3D55A1 /* IslandChrome.swift */; };
+		313436FB83D6AD37A35CC532 /* HotKeySystemReserved.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77C67B0EA4A4E4E32896D7FD /* HotKeySystemReserved.swift */; };
 		3136C0A85242C51768D85490 /* MacBatteryTipWidgetConfigSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8E4CDA8B73EF2B82C1C283B /* MacBatteryTipWidgetConfigSection.swift */; };
 		31BA601698C7254D9D844E7E /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 97506CC2D911A4F21E95FDC7 /* InfoPlist.xcstrings */; };
 		3224FD5F78ADC744FF364248 /* StockModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7794C7F4789BBAAB698182 /* StockModels.swift */; };
@@ -478,6 +479,7 @@
 		7275994200B058F14535994C /* IslandNoticeDismissPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandNoticeDismissPolicy.swift; sourceTree = "<group>"; };
 		75F00F4B122F586E980C2B2F /* StockWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockWidget.swift; sourceTree = "<group>"; };
 		7694C35719C53E4F238252E3 /* IslandSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSettings.swift; sourceTree = "<group>"; };
+		77C67B0EA4A4E4E32896D7FD /* HotKeySystemReserved.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeySystemReserved.swift; sourceTree = "<group>"; };
 		77D0B9C84F7346F4A021B1F2 /* SettingsNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsNavigator.swift; sourceTree = "<group>"; };
 		7A27A6C65A9BBEFCD11F9F89 /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
 		7B93B5CC32A1A1FD6BEFBF53 /* MediaIslandSheetGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaIslandSheetGlass.swift; sourceTree = "<group>"; };
@@ -849,6 +851,7 @@
 				98015AF857E81F37003D7B64 /* GlobalHotKeyCenter.swift */,
 				45BDD3FD3EEAF28093A962D7 /* HotKeyChord.swift */,
 				BD3B8FFAAB032AC98A4B6B28 /* HotKeyConflict.swift */,
+				77C67B0EA4A4E4E32896D7FD /* HotKeySystemReserved.swift */,
 				A2ED8E8814C24BCB80AA5347 /* OCRSelectSettings.swift */,
 				6AC46FD42F8A011930661306 /* OCRSelectWidget.swift */,
 				5AD1CC844DF9536D4305FE23 /* OCRSelectWidgetConfigSection.swift */,
@@ -1399,6 +1402,7 @@
 				46543EB57A64C3055AEE5217 /* GlobalHotKeyCenter.swift in Sources */,
 				27B8EED1C6766CB59C6FEE5E /* HotKeyChord.swift in Sources */,
 				D563D2FFC57D226D6206CC82 /* HotKeyConflict.swift in Sources */,
+				313436FB83D6AD37A35CC532 /* HotKeySystemReserved.swift in Sources */,
 				2D703DBC9FDC665D7049F26F /* HotkeysSettingsPane.swift in Sources */,
 				22A879A99AECF905D1BF2946 /* IslandCapsulePresentation.swift in Sources */,
 				3015458F02E4F9FB0DA5E2A3 /* IslandChrome.swift in Sources */,

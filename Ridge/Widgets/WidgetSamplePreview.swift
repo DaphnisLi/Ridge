@@ -588,17 +588,28 @@ enum WidgetSamplePreview {
             .frame(minHeight: compact ? 30 : 34)
     }
 
+    @ViewBuilder
     private static func moveReminderSample(compact: Bool) -> some View {
         let settings = MoveReminderSettings.shared
-        // 与会议 tip 同款翼布局预览边距。
-        return MoveReminderNoticeCard.previewSample(
-            activeMinutes: settings.activeTriggerMinutes,
-            restMinutes: settings.suggestedRestMinutes,
-            compact: true
-        )
-        .padding(.horizontal, IslandChrome.contentHorizontal)
-        .padding(.bottom, IslandChrome.compactTipBottom)
-        .frame(minHeight: compact ? 30 : 34)
+        // 库卡：与会议 tip 同 290×30 chrome，避免窄翼 tip 同比放大后黑岛虚高。
+        if compact {
+            meetingMatchedCompactChrome {
+                MoveReminderNoticeCard.previewSample(
+                    activeMinutes: settings.activeTriggerMinutes,
+                    restMinutes: settings.suggestedRestMinutes,
+                    compact: true
+                )
+            }
+        } else {
+            MoveReminderNoticeCard.previewSample(
+                activeMinutes: settings.activeTriggerMinutes,
+                restMinutes: settings.suggestedRestMinutes,
+                compact: true
+            )
+            .padding(.horizontal, IslandChrome.contentHorizontal)
+            .padding(.bottom, IslandChrome.compactTipBottom)
+            .frame(minHeight: SettingsIslandPreviewWidth.tipDetailMinHeight)
+        }
     }
 
     private static func worldClockSample(compact: Bool) -> some View {

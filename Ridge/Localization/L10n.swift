@@ -36,7 +36,7 @@ enum L10n {
         static var hotkeysPageSubtitle: String {
             tr(
                 "settings.hotkeys.page_subtitle",
-                "统一配置取色、框选、截屏与下载等全局热键；冲突组合无法保存"
+                "全局热键；冲突组合无法保存。须含 ⌘ / ⌥ / ⌃ / ⇧ 之一。"
             )
         }
         static var hotkeysCaptureSection: String {
@@ -1703,11 +1703,15 @@ enum L10n {
         static var recording: String { tr("hotkey.recording", "按下快捷键…") }
         static var recordingHelp: String { tr("hotkey.recording_help", "再点取消，或按 Esc") }
         static var recordHelp: String { tr("hotkey.record_help", "点击后按下新的快捷键组合") }
-        /// 当前已存组合与其它功能冲突（持久提示）。
+        /// 录制时按了无修饰键的组合（日志 / 旧调用；UI 只闪红不展示）。
+        static var needModifiers: String {
+            tr("hotkey.need_modifiers", "须含 ⌘ / ⌥ / ⌃ / ⇧ 之一，未保存")
+        }
+        /// 当前已存组合与其它功能冲突（日志 / 旧调用；UI 只闪红不展示）。
         static func conflictWith(_ feature: String) -> String {
             String(format: tr("hotkey.conflict_with", "与「%@」快捷键冲突，请更换"), feature)
         }
-        /// 刚录到的组合已被占用（拒绝落盘）。
+        /// 刚录到的组合已被占用（日志 / 旧调用；UI 只闪红不展示）。
         static func conflictRejected(_ feature: String) -> String {
             String(format: tr("hotkey.conflict_rejected", "与「%@」冲突，未保存，请换一组"), feature)
         }
@@ -1728,7 +1732,7 @@ enum L10n {
         static func librarySummary(chord: String) -> String {
             "\(librarySummaryPrefix)\(chord) · \(librarySummaryTrailing)"
         }
-        static var hotKeyTitle: String { tr("color_pick.hotkey_title", "唤醒快捷键") }
+        static var hotKeyTitle: String { tr("color_pick.hotkey_title", "取色") }
         static var hotKeySubtitle: String {
             tr("color_pick.hotkey_subtitle", "全局生效；需至少包含 ⌘ / ⌥ / ⌃ / ⇧ 之一")
         }
@@ -1760,7 +1764,7 @@ enum L10n {
         }
         static var previewStageTitle: String { tr("ocr_select.preview_stage_title", "框选") }
         static var previewStageBadge: String { tr("ocr_select.preview_stage_badge", "引导") }
-        static var hotKeyTitle: String { tr("ocr_select.hotkey_title", "唤醒快捷键") }
+        static var hotKeyTitle: String { tr("ocr_select.hotkey_title", "框选文字") }
         static var hotKeySubtitle: String {
             tr("ocr_select.hotkey_subtitle", "全局生效；需至少包含 ⌘ / ⌥ / ⌃ / ⇧ 之一")
         }
@@ -1804,7 +1808,7 @@ enum L10n {
     enum ScreenRecord {
         static var widgetName: String { tr("screen_record.widget_name", "录屏") }
         static var widgetSummary: String {
-            tr("screen_record.widget_summary", "快捷键唤起选区录屏，成片写入影片")
+            tr("screen_record.widget_summary", "快捷键唤起选区录屏，成片写入下载")
         }
         static var librarySummaryPrefix: String {
             tr("screen_record.library_summary_prefix", "使用快捷键")
@@ -2669,13 +2673,17 @@ enum L10n {
         static var revealInFinder: String {
             tr("download_complete.settings.reveal_finder", "在 Finder 中显示")
         }
+        /// 快捷键页行标题（无分区、无开关）。
+        static var hotKeyTitle: String {
+            tr("download_complete.hotkey_title", "打开下载")
+        }
         static var shortcutTitle: String {
             tr("download_complete.settings.shortcut_title", "快捷键直达")
         }
         static var shortcutSubtitle: String {
             tr(
                 "download_complete.settings.shortcut_subtitle",
-                "下载就绪驻留期间全局生效（其它 App 前台也可）；无需移光标即可执行点按动作"
+                "下载完成 tip 驻留时可全局触发打开"
             )
         }
         static var shortcutChordTitle: String {
@@ -4162,7 +4170,7 @@ enum L10n {
         static var screenRecordTipLeft: String { tr("control_center.screen_record_tip_left", "录屏") }
         static var screenRecordTipStop: String { tr("control_center.screen_record_tip_stop", "结束") }
         static var screenRecordSaved: String {
-            tr("control_center.screen_record_saved", "录屏已保存到影片")
+            tr("control_center.screen_record_saved", "录屏已保存到下载")
         }
         static func minutesLabel(_ minutes: Int) -> String {
             String(format: tr("control_center.minutes_format", "%d 分钟"), minutes)

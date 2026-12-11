@@ -6,11 +6,11 @@ enum SettingsChrome {
     /// 设置窗默认 / 最小内容尺寸（菜单栏与 App「设置…」共用，禁止另开一套）。
     static let windowDefaultSize = NSSize(width: 1200, height: 620)
     static let windowMinSize = NSSize(width: 1080, height: 520)
-    /// 侧栏贴底「设置」区高度（分区标题 + 通用 / 关于；DEBUG 另含测试台一行）。
+    /// 侧栏贴底「设置」区高度（分区标题 + 通用 / 快捷键 / 关于；DEBUG 另含测试台一行）。
     #if DEBUG
-    static let sidebarPinnedFooterHeight: CGFloat = 148
+    static let sidebarPinnedFooterHeight: CGFloat = 184
     #else
-    static let sidebarPinnedFooterHeight: CGFloat = 112
+    static let sidebarPinnedFooterHeight: CGFloat = 148
     #endif
 
     // MARK: Color
@@ -124,12 +124,12 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     /// 功能：上方。
     case island
     case widgets
-    /// 紧挨小组件：全局热键统一页。
-    case hotkeys
     case focusInsights
     case resourceMonitor
     /// 设置（含关于）：贴侧栏底。
     case general
+    /// 紧挨通用：全局热键统一页。
+    case hotkeys
     case about
     #if DEBUG
     /// 仅本地 DEBUG：岛测试台；Release 无此 case。
@@ -185,12 +185,12 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         var sections: [SettingsSection] {
             switch self {
             case .features:
-                return [.island, .widgets, .hotkeys, .focusInsights, .resourceMonitor]
+                return [.island, .widgets, .focusInsights, .resourceMonitor]
             case .preferences:
                 #if DEBUG
-                return [.general, .about, .islandTestLab]
+                return [.general, .hotkeys, .about, .islandTestLab]
                 #else
-                return [.general, .about]
+                return [.general, .hotkeys, .about]
                 #endif
             }
         }

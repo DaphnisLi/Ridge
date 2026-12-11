@@ -6,7 +6,7 @@ import ScreenCaptureKit
 
 /// Ridge 本机截屏 / 录屏（PRODUCT §5.5.1，**A**）。
 /// 截屏：自研选区（悬停吸窗 / 拖拽框选）；短=单帧，长=自动滚动拼接。
-/// 录屏：同款选区开录（禁 Screenshot.app）；成片写入「影片 / Ridge」。
+/// 录屏：同款选区开录（禁 Screenshot.app）；成片写入「下载」根目录。
 @MainActor
 final class ScreenCaptureSession: ObservableObject {
     static let shared = ScreenCaptureSession()
@@ -15,6 +15,8 @@ final class ScreenCaptureSession: ObservableObject {
     @Published private(set) var isCapturing = false
     /// 区域流已在写盘（选区结束后）。
     @Published private(set) var isRecording = false
+    /// 已录时长（秒）；岛上红点旁显示。
+    @Published private(set) var recordingElapsedSeconds: Int = 0
 
     private var isBusy = false
     private var captureGeneration = 0
@@ -23,9 +25,23 @@ final class ScreenCaptureSession: ObservableObject {
     private var sessionKeyGlobalMonitor: Any?
     private var recordKeyLocalMonitor: Any?
     private var recordKeyGlobalMonitor: Any?
+    private var recordingStartedAt: Date?
+    private var recordingTick: AnyCancellable?
     private let regionRecorder = ScreenRegionRecorder()
 
     private init() {}
+
+    /// 岛上 / 样张：`0:05` / `1:02:03`。
+    static func formatRecordingElapsed(_ seconds: Int) -> String {
+        let s = max(0, seconds)
+        let h = s / 3600
+        let m = (s % 3600) / 60
+        let sec = s % 60
+        if h > 0 {
+            return String(format: "%d:%02d:%02d", h, m, sec)
+        }
+        return String(format: "%d:%02d", m, sec)
+    }
 
     // MARK: - Screenshot
 
@@ -437,6 +453,7 @@ final class ScreenCaptureSession: ObservableObject {
                 return
             }
             isRecording = true
+            beginRecordingElapsedClock()
             installRecordKeyMonitors()
             // 选区结束穿透可关；录屏中仍要能点岛上「结束」。
             IslandController.shared?.endExternalPointerTool(reason: "screenRecordSelectingDone")
@@ -448,6 +465,25 @@ final class ScreenCaptureSession: ObservableObject {
             AppLog.error("ScreenCapture", "区域录屏启动失败", ["error": "\(error)"])
             finishRecordingSession(reason: "startFailed", savedURL: nil)
         }
+    }
+
+    private func beginRecordingElapsedClock() {
+        recordingTick?.cancel()
+        recordingStartedAt = Date()
+        recordingElapsedSeconds = 0
+        recordingTick = Timer.publish(every: 1.0, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] now in
+                guard let self, let start = self.recordingStartedAt else { return }
+                self.recordingElapsedSeconds = max(0, Int(now.timeIntervalSince(start)))
+            }
+    }
+
+    private func endRecordingElapsedClock() {
+        recordingTick?.cancel()
+        recordingTick = nil
+        recordingStartedAt = nil
+        recordingElapsedSeconds = 0
     }
 
     func stopRecordingFromIsland() {
@@ -494,6 +530,7 @@ final class ScreenCaptureSession: ObservableObject {
     private func finishRecordingSession(reason: String, savedURL: URL?) {
         ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "record:\(reason)")
         removeRecordKeyMonitors()
+        endRecordingElapsedClock()
         recordGeneration += 1
         isBusy = false
         isRecording = false

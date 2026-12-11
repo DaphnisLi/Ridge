@@ -6,7 +6,7 @@ import Foundation
 import ScreenCaptureKit
 
 /// 指定 AppKit 全局矩形的区域录屏（ScreenCaptureKit + AVAssetWriter）。
-/// 成片默认写入「影片 / Ridge」。
+/// 成片默认写入「下载」根目录（不建子文件夹）。
 @MainActor
 final class ScreenRegionRecorder: NSObject {
     enum RecorderError: Error {
@@ -161,21 +161,24 @@ final class ScreenRegionRecorder: NSObject {
     }
 
     static func makeOutputURL() throws -> URL {
-        let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        let dir = movies.appendingPathComponent("Ridge", isDirectory: true)
+        let dir = recordingsDirectory
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
         let name = "Ridge Recording \(formatter.string(from: Date())).mov"
-        return dir.appendingPathComponent(name, isDirectory: false)
+        let url = dir.appendingPathComponent(name, isDirectory: false)
+        AppLog.info("ScreenCapture", "录屏成片路径", [
+            "dir": dir.path,
+            "file": name
+        ])
+        return url
     }
 
+    /// 「下载」根目录（PRODUCT：不建 Ridge 子文件夹）。
     nonisolated static var recordingsDirectory: URL {
-        let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
+        FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return movies.appendingPathComponent("Ridge", isDirectory: true)
     }
 }
 

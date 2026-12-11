@@ -20,7 +20,8 @@ enum ControlCenterChrome {
     static let tileRowMinHeight: CGFloat = 56
     static let gridSpacing: CGFloat = 10
     static let sectionSpacing: CGFloat = 10
-    static let contentInset: CGFloat = 12
+    /// 内容相对雾框内边：0 = 雾宽仅包按钮列，禁左右再留空边外延。
+    static let contentInset: CGFloat = 0
     static let bottomSheetHeight: CGFloat = 200
     /// 底栏底边离程序坞上沿的空隙。贴齐 `visibleFrame` 时坞图标仍会盖住底边内容。
     static let bottomSheetDockClearance: CGFloat = 16
@@ -35,22 +36,26 @@ enum ControlCenterChrome {
         )
     }
 
-    // MARK: - 面板雾蒙黑（极淡朦胧；禁卡片外形 / 硬圆角）
+    // MARK: - 面板雾（仅模糊；软圆角矩形；宽=按钮列；禁着色 / 椭圆 / 外延）
 
-    /// 禁止整板磨砂块、圆角裁切等可辨外形。
+    /// 禁止整板磨砂块、硬圆角裁切等可辨卡片外形（仍靠羽化收尽）。
     static let panelFogUsesHardShape = false
-    /// 窗外缘透明羽化余量，避免模糊被窗框裁成硬边。
-    static let panelFogBleed: CGFloat = 40
-    /// 雾：淡黑底罩（只负责一点点压暗，朦胧靠模糊层）。
-    static let panelFogOpacity: CGFloat = 0.10
+    /// 雾形用软圆角矩形，禁止 Ellipse（高面板会掐成蛋形）。
+    static let panelFogUsesEllipse = false
+    /// 雾遮罩圆角（跟面板观感同档；再经 blur 变软边）。
+    static var panelFogCornerRadius: CGFloat { panelCorner }
+    /// 窗外透明点穿余量（雾本身不画进此处；禁再当雾外延）。
+    static let panelFogBleed: CGFloat = 12
+    /// 面板底着色：必须为 0（只要模糊，禁淡黑/灰罩）。
+    static let panelFogOpacity: CGFloat = 0
     /// 桌面模糊层强度：要朦胧但背后的文字仍可辨（过高会糊到全看不见）。
     static let panelFogBackdropAlpha: CGFloat = 0.65
-    /// 雾边羽化模糊（须 < 窗缘余量，禁在窗缘被裁出直边）。
-    static let panelFogBlur: CGFloat = 40
-    /// 雾形相对内容区内缩（配合模糊，保证在窗内收尽成软雾，禁铺满成实心长方块）。
-    static let panelFogMaskInset: CGFloat = 24
-    /// 雾遮罩实际 padding = bleed + inset（相对整窗）；勿改成仅 inset，否则雾几乎铺满窗体看起来像实体卡片。
-    static var panelFogShapePadding: CGFloat { panelFogBleed + panelFogMaskInset }
+    /// 雾边在内容框内的软羽化（须小于内容半宽；禁借此把雾画出按钮列）。
+    static let panelFogBlur: CGFloat = 10
+    /// 雾形相对内容框内缩（仅软边；雾挂在内容框上，不含 bleed）。
+    static let panelFogMaskInset: CGFloat = 4
+    /// 雾遮罩 padding（相对内容框）；禁止再加 bleed，否则雾宽超出按钮。
+    static var panelFogShapePadding: CGFloat { panelFogMaskInset }
     /// 内容框内吞点击（含磁贴缝隙）；羽化余量必须点穿（勿挡菜单栏）。
     static let panelAbsorbsClicksInBounds = true
     /// 命中区相对整窗内缩羽化余量（与 `panelFogBleed` 一致）。
@@ -194,35 +199,38 @@ final class ControlCenterHitAbsorbingView: NSView {
     }
 }
 
-/// 面板背后：淡淡的雾蒙黑（很淡，但看得出来；只有雾化羽化，禁任何形状/边界）。
+/// 面板背后：仅桌面模糊（软圆角矩形）；无着色；宽贴内容/按钮列，禁画出框外。
 struct ControlCenterPanelWashBackground: View {
     var body: some View {
         GeometryReader { geo in
             let shapePadding = ControlCenterChrome.panelFogShapePadding
-            ZStack {
-                // 雾 = 桌面模糊（朦胧）+ 淡黑罩，整体套内缩椭圆羽化：
-                // 没有直边、也不会碰到窗缘被裁切；禁小 inset 铺满成实心长方。
-                ControlCenterPanelFogBackdropView()
-                    .allowsHitTesting(false)
-                Color.black.opacity(ControlCenterChrome.panelFogOpacity)
-                    .allowsHitTesting(false)
-            }
-            .mask {
-                Ellipse()
-                    .padding(shapePadding)
-                    .blur(radius: ControlCenterChrome.panelFogBlur)
-            }
-            .allowsHitTesting(false)
-            .onAppear {
-                AppLog.warn("ControlCenter", "雾底遮罩", [
-                    "shapePad": Int(shapePadding),
-                    "bleed": Int(ControlCenterChrome.panelFogBleed),
-                    "inset": Int(ControlCenterChrome.panelFogMaskInset),
-                    "blur": Int(ControlCenterChrome.panelFogBlur),
-                    "w": Int(geo.size.width),
-                    "h": Int(geo.size.height)
-                ])
-            }
+            let shape = RoundedRectangle(
+                cornerRadius: ControlCenterChrome.panelFogCornerRadius,
+                style: .continuous
+            )
+            ControlCenterPanelFogBackdropView()
+                .mask {
+                    shape
+                        .padding(shapePadding)
+                        .blur(radius: ControlCenterChrome.panelFogBlur)
+                }
+                // 裁在内容框内，模糊不得渗出按钮列外缘。
+                .clipShape(shape)
+                .allowsHitTesting(false)
+                .onAppear {
+                    AppLog.warn("ControlCenter", "雾底遮罩", [
+                        "shapePad": Int(shapePadding),
+                        "bleed": Int(ControlCenterChrome.panelFogBleed),
+                        "inset": Int(ControlCenterChrome.panelFogMaskInset),
+                        "blur": Int(ControlCenterChrome.panelFogBlur),
+                        "tint": ControlCenterChrome.panelFogOpacity,
+                        "ellipse": ControlCenterChrome.panelFogUsesEllipse ? 1 : 0,
+                        "corner": Int(ControlCenterChrome.panelFogCornerRadius),
+                        "hugTiles": 1,
+                        "w": Int(geo.size.width),
+                        "h": Int(geo.size.height)
+                    ])
+                }
         }
     }
 }

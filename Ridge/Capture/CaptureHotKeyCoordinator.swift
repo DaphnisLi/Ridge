@@ -25,8 +25,41 @@ final class CaptureHotKeyCoordinator {
     private var lastScreenshotChord: HotKeyChord?
     private var lastLongScreenshotChord: HotKeyChord?
     private var lastScreenRecordChord: HotKeyChord?
+    /// 设置页正在录制快捷键：暂停全部 Ridge 全局热键，避免 Carbon 抢走 keyDown。
+    private(set) var pausedForSettingsRecording = false
 
     private init() {}
+
+    /// 开始录制前调用：卸掉全部已注册全局热键（含下载完成打开）。
+    func pauseForSettingsRecording() {
+        guard !pausedForSettingsRecording else { return }
+        pausedForSettingsRecording = true
+        clearRegistrationCache()
+        GlobalHotKeyCenter.shared.unregisterAll()
+        TransferCompleteOpenHotKey.refresh()
+        AppLog.warn("HotKey", "设置录制中：已暂停全部全局热键")
+    }
+
+    /// 结束录制后调用：按当前设置重新注册。
+    func resumeAfterSettingsRecording() {
+        guard pausedForSettingsRecording else { return }
+        pausedForSettingsRecording = false
+        sync(reason: "resumeAfterSettingsRecording")
+        TransferCompleteOpenHotKey.refresh()
+        AppLog.warn("HotKey", "设置录制结束：已恢复全局热键")
+    }
+
+    private func clearRegistrationCache() {
+        lastColorEnabled = false
+        lastOCREnabled = false
+        lastScreenshotEnabled = false
+        lastScreenRecordEnabled = false
+        lastColorChord = nil
+        lastOCRChord = nil
+        lastScreenshotChord = nil
+        lastLongScreenshotChord = nil
+        lastScreenRecordChord = nil
+    }
 
     func start() {
         guard !started else { return }
@@ -85,6 +118,10 @@ final class CaptureHotKeyCoordinator {
     }
 
     func sync(reason: String) {
+        if pausedForSettingsRecording {
+            AppLog.debug("HotKey", "设置录制中，跳过同步注册", ["reason": reason])
+            return
+        }
         let widgets = WidgetSettings.shared
         let hotKeys = GlobalHotKeyCenter.shared
         let capture = ScreenCaptureSettings.shared

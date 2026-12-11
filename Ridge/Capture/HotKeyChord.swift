@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import CoreGraphics
 import Foundation
 
 /// 可持久化的全局快捷键和弦（Carbon keyCode + modifiers）。
@@ -90,6 +91,28 @@ struct HotKeyChord: Codable, Equatable, Hashable {
         if flags.contains(.command) { carbon |= UInt32(cmdKey) }
 
         return HotKeyChord(keyCode: UInt32(event.keyCode), carbonModifiers: carbon)
+    }
+
+    /// 从 CGEvent 解析（录制时 HID tap 用，可看见系统保留键如 ⌃⌘D）。
+    static func from(cgEvent event: CGEvent) -> HotKeyChord? {
+        let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+        let pureModifiers: Set<UInt16> = [
+            UInt16(kVK_Shift), UInt16(kVK_RightShift),
+            UInt16(kVK_Control), UInt16(kVK_RightControl),
+            UInt16(kVK_Option), UInt16(kVK_RightOption),
+            UInt16(kVK_Command), UInt16(kVK_RightCommand),
+            UInt16(kVK_Function)
+        ]
+        guard !pureModifiers.contains(keyCode) else { return nil }
+
+        var carbon: UInt32 = 0
+        let flags = event.flags
+        if flags.contains(.maskControl) { carbon |= UInt32(controlKey) }
+        if flags.contains(.maskAlternate) { carbon |= UInt32(optionKey) }
+        if flags.contains(.maskShift) { carbon |= UInt32(shiftKey) }
+        if flags.contains(.maskCommand) { carbon |= UInt32(cmdKey) }
+
+        return HotKeyChord(keyCode: UInt32(keyCode), carbonModifiers: carbon)
     }
 
     private static func keyLabel(keyCode: UInt32) -> String {

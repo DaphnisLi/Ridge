@@ -542,9 +542,29 @@
 - **occurrences:** 1（2026-12-10：笔记本有内置电池、tip 可投递，控制中心底部「本机」钮像没了）  
 - **症状:** 菜单栏控制中心看不到本机电量%；外设「暂无」时整行像空  
 - **根因倾向:** 雾底遮罩用 `padding(bleed + maskInset)`，椭圆再缩进内容区，底部本机/外设钮与世界时钟落在羽化带被抹掉；测高/会话本身正常  
-- **防护:** 控制中心**不展示本机电量**（仅外设）；本机电池走 tip。雾底 soft 椭圆（`shapePadding = bleed + inset`）。
+- **防护:** 控制中心**不展示本机电量**（仅外设）；本机电池走 tip。雾底 soft 椭圆（`shapePadding = bleed + inset`）；bleed 收紧后仍须保证内容列不被羽化抹掉。
 - **相关代码:** `ControlCenterPanelWashBackground`、`ControlCenterChrome.panelFogShapePadding`、`ControlCenterRootView.batteryDevicesRow`
 - **自动化:** occurrences=1 不强制；洗底断言已进 `ControlCenterPanelTests`（随 recurring 套件跑）
+
+### control-center-fog-wider-than-tiles — 控制中心雾底远宽于磁贴 / 误成椭圆 / 多余底色
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-11：① 雾洗左右外延；② Ellipse 蛋形；③ 淡黑罩多余，只要模糊；雾须仅包按钮）  
+- **症状:** 朦胧底远宽于按钮；或呈椭圆；或带灰/黑罩  
+- **根因倾向:** `.padding(bleed).background` 把雾画进窗外余量；`Ellipse`；`panelFogOpacity>0`  
+- **防护:** 雾挂内容框再垫 bleed；`opacity=0` 只留模糊；圆角矩形+clip；`contentInset=0`；测试钉死  
+- **相关代码:** `ControlCenterChrome.panelFog*`、`ControlCenterPanelWashBackground`、`ControlCenterRootView`  
+- **自动化:** occurrences=1；令牌断言随 `ControlCenterPanelTests` 跑
+
+### screen-record-tip-taller-than-music — 录屏 tip 高于音乐收起 / 超出刘海
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-11：录屏进行中岛底明显低于音乐收起、超出刘海下沿）  
+- **症状:** A 档录屏（及同路径翼 tip）壳高大于 `compactPanelHeight`  
+- **根因倾向:** `notchWingTip` 底距叠 `compactTipBottom`（4），Preference 把预备刘海高再抬一截  
+- **防护:** `IslandChrome.insets(.notchWingTip).bottom = 0`；`contentBottomInset` 翼 tip 为 0；Preference 高度钳制；`ScreenCaptureTipIslandView.barHeight` = `compactPanelHeight`  
+- **相关代码:** `IslandChrome`、`IslandContentView`、`ScreenCaptureTipIslandView`  
+- **自动化:** occurrences=1；`test_islandChromeDoublePadding_surfaceInsetsLockHorizontalAndBottom` + `test_compactIsland_heightMatchesNotchBottomAlignment`
 
 ### screen-record-system-app-instead-of-region — 录屏误开系统 Screenshot.app
 
@@ -552,7 +572,7 @@
 - **occurrences:** 1（2026-12-10：产品要求对齐自研截屏选区，旧实现仍 `openApplication(Screenshot.app)`）  
 - **症状:** 点控制中心「录屏」弹出系统截屏工具，无法悬停吸窗/拖选范围后直接开录  
 - **根因倾向:** `beginRecording` 只拉起系统 App，无自研选区与 SCStream  
-- **防护:** 复用 `ScreenshotSelectionController`（`Options.screenRecord` 关 Tab）；`ScreenRegionRecorder` 区域录屏；成片「影片/Ridge」；岛上结束 / Esc 停录  
+- **防护:** 复用 `ScreenshotSelectionController`（`Options.screenRecord` 关 Tab）；`ScreenRegionRecorder` 区域录屏；成片直接进「下载」根目录；岛上呼吸红点+时长 / 结束 / Esc 停录  
 - **相关代码:** `ScreenCaptureSession.beginRecording`、`ScreenRegionRecorder`  
 - **自动化:** `test_screenRecord_selectionOptionsDisableTab`（occurrences=1，随截屏套件）
 
@@ -915,9 +935,15 @@
 | 2026-12-10 | 截屏 tip 改左右双 pill（当前高亮；对侧 Tab 键帽） |
 | 2026-12-10 | 控制中心本机/外设钮跳系统设置；可跳转钮悬停右箭头 |
 | 2026-12-10 | 截屏/长截屏/录屏全局快捷键（⌥⌘S/L/R）；HotKeyOwner 互斥 |
-| 2026-12-10 | 录屏改自研选区+SCStream，禁 Screenshot.app；成片影片/Ridge |
+| 2026-12-11 | 录屏 tip 呼吸红点+时长、成片改下载/Ridge；全岛收起高 −1pt |
+| 2026-12-11 | 全岛收起高改回刘海齐平（`compactHeightExtra`=0） |
+| 2026-12-11 | 录屏 A tip 叠 compactTipBottom 超出刘海；notchWingTip 底距改 0 |
+| 2026-12-11 | 录屏成片改下载根目录；翼 tip 预备高统一 `compactPanelHeight`（跟音乐） |
+| 2026-12-10 | 录屏改自研选区+SCStream，禁 Screenshot.app；成片原影片/Ridge |
 | 2026-12-10 | 录入 color-pick-guide-lingers-after-done；取色/OCR 结束先撤 A 再投已复制 |
 | 2026-12-10 | 录入 control-center-mac-battery-fog-eaten；雾遮罩禁 bleed+inset 叠吃内容 |
+| 2026-12-11 | 录入 control-center-fog-wider-than-tiles；雾 bleed/blur 收紧贴齐磁贴 |
+| 2026-12-11 | 雾底遮罩改软圆角矩形（禁 Ellipse 蛋形） |
 | 2026-11-08 | 初版：收录悬停热区、边距叠层、预览真数据为重复出现；录入复制提示缺失等 |
 | 2026-11-08 | 录入 AI 额度账号作用域提示问题，并修换号嗅探 / 换回再弹 |
 | 2026-11-09 | 录入取色后岛永久穿透假死；修 tip expand 抢前台 + Esc/超时退出 |

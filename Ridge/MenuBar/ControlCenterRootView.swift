@@ -12,11 +12,11 @@ struct ControlCenterScrollHost<Content: View>: View {
             content()
         }
         .frame(width: ControlCenterChrome.panelWidth, height: maxHeight, alignment: .top)
-        // 羽化余量：雾在窗缘前收尽；底罩铺满含余量，缝隙/空白禁穿透。
-        .padding(ControlCenterChrome.panelFogBleed)
+        // 雾只铺内容框（按钮列）；bleed 在雾外，仅透明点穿。
         .background {
             ControlCenterPanelWashBackground()
         }
+        .padding(ControlCenterChrome.panelFogBleed)
         // 命中由 HitAbsorbingView 按内容框裁；勿把羽化区 contentShape 成整块可点。
     }
 }
@@ -53,12 +53,13 @@ struct ControlCenterRootView: View {
         .frame(width: ControlCenterChrome.panelWidth)
         // 高度随内容收束；禁止在测高时被无限高提案撑满屏。
         .fixedSize(horizontal: false, vertical: true)
-        .padding(drawsPanelBackground ? ControlCenterChrome.panelFogBleed : 0)
+        // 雾贴按钮列；bleed 垫在雾外，禁止 `.padding(bleed).background` 把雾拖宽。
         .background {
             if drawsPanelBackground {
                 ControlCenterPanelWashBackground()
             }
         }
+        .padding(drawsPanelBackground ? ControlCenterChrome.panelFogBleed : 0)
         // 命中由 HitAbsorbingView 按内容框裁；勿把羽化区扩成可点矩形。
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.ControlCenter.panelAccessibility)

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 截屏 / 录屏进行中引导（产品 **A** 满岛独占）。
 /// 截屏：左右双 pill「截屏 | 长截屏」；当前态高亮无 Tab，对侧灰字 + Tab 键帽。
-/// 录屏：左文案 | 右结束。根视图禁止外圈 padding。
+/// 录屏：左呼吸红点 + 时长 | 右结束（禁「录屏」文案）。根视图禁止外圈 padding。
 struct ScreenCaptureTipIslandView: View {
     enum Kind {
         case screenshot
@@ -12,6 +12,8 @@ struct ScreenCaptureTipIslandView: View {
     var kind: Kind
     var compact: Bool = false
     var previewNotchWidth: CGFloat = 110
+    /// 样张用假时长；真岛跟 `session.recordingElapsedSeconds`。
+    var previewElapsedSeconds: Int = 12
 
     @ObservedObject private var session = ScreenCaptureSession.shared
 
@@ -25,7 +27,8 @@ struct ScreenCaptureTipIslandView: View {
 
     private var barHeight: CGFloat {
         if compact { return 30 }
-        return max(envNotchHeight, 32)
+        // 与音乐收起全岛同高（刘海齐平）；禁再用裸 notchHeight 或叠 tip 底距。
+        return NotchGeometry.compactPanelHeight(notchHeight: max(envNotchHeight, 1))
     }
 
     private var wingWidth: CGFloat { compact ? 100 : 112 }
@@ -41,6 +44,11 @@ struct ScreenCaptureTipIslandView: View {
     /// 预览样张：当作「截屏」模式，右侧出 Tab。
     private var effectiveMode: ScreenshotMode {
         compact ? .short : session.mode
+    }
+
+    private var recordingElapsedDisplay: String {
+        let seconds = compact ? previewElapsedSeconds : session.recordingElapsedSeconds
+        return ScreenCaptureSession.formatRecordingElapsed(seconds)
     }
 
     var body: some View {
@@ -66,11 +74,10 @@ struct ScreenCaptureTipIslandView: View {
                 }
             case .screenRecord:
                 HStack(spacing: 6) {
-                    Image(systemName: "record.circle")
-                        .font(.system(size: compact ? 12 : 13, weight: .semibold))
-                        .foregroundStyle(Color.red)
-                    Text(L10n.ControlCenter.screenRecordTipLeft)
-                        .font(.system(size: 12.5, weight: .semibold))
+                    ScreenRecordBreathingDot(diameter: compact ? 8 : 9)
+                    Text(recordingElapsedDisplay)
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
                         .foregroundStyle(Color.white.opacity(0.95))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -117,7 +124,37 @@ struct ScreenCaptureTipIslandView: View {
                 ? L10n.ControlCenter.screenshotModeLong
                 : L10n.ControlCenter.screenshotModeShort
         case .screenRecord:
-            return L10n.ControlCenter.screenRecordTipLeft
+            return "\(L10n.ScreenRecord.widgetName) \(recordingElapsedDisplay)"
+        }
+    }
+
+    /// 录屏左翼红点：约 1s 周期呼吸。
+    private struct ScreenRecordBreathingDot: View {
+        var diameter: CGFloat
+        private let period: TimeInterval = 1.0
+        @State private var phase: CGFloat = 0
+
+        var body: some View {
+            let ringScale = 1 + 1.15 * phase
+            let ringOpacity = 0.8 * (1 - phase)
+            ZStack {
+                Circle()
+                    .fill(Color.red.opacity(0.55))
+                    .frame(width: diameter, height: diameter)
+                    .scaleEffect(ringScale)
+                    .opacity(ringOpacity)
+                Circle()
+                    .fill(Color.red)
+                    .frame(width: diameter, height: diameter)
+            }
+            .frame(width: diameter * 1.6, height: diameter * 1.6)
+            .onReceive(
+                Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()
+            ) { date in
+                let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
+                phase = CGFloat(t / period)
+            }
+            .accessibilityHidden(true)
         }
     }
 

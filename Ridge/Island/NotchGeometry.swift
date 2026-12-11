@@ -24,8 +24,8 @@ struct NotchGeometry: Equatable {
     /// 无真刘海时的预览 / 测试参考高（≈典型 `safeAreaInsets.top`，不含收起加高）。
     /// 全岛收起用 `compactPanelHeight`；半岛双翼用 `compactPeninsulaPanelHeight`。
     static let compactIslandHeight: CGFloat = 32
-    /// 全岛收起相对刘海再加高（PRODUCT）。
-    static let compactHeightExtra: CGFloat = 1
+    /// 全岛收起相对刘海再加高（PRODUCT：0 = 与刘海齐平；禁再 −1 / +1）。
+    static let compactHeightExtra: CGFloat = 0
     /// 半岛收起相对刘海再加高（0 = 齐平；PRODUCT）。
     static let compactPeninsulaHeightExtra: CGFloat = 0
     /// 番茄倒计时收起待命（+5m 档）最小宽度（含左右内边距、进度环、暂停/结束，躲开下圆角裁切）。

@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import XCTest
 @testable import Ridge
 
@@ -42,8 +43,19 @@ final class ScreenshotCaptureTests: XCTestCase {
         XCTAssertTrue(ScreenshotSelectionController.Options.screenshot.handlesModeToggle)
         XCTAssertFalse(ScreenshotSelectionController.Options.screenRecord.handlesModeToggle)
         XCTAssertEqual(IslandNoticePayload.screenRecordTipID, "capture.screenRecordTip")
-        XCTAssertEqual(L10n.ControlCenter.screenRecordSaved, "录屏已保存到影片")
-        XCTAssertEqual(
+        XCTAssertEqual(L10n.ControlCenter.screenRecordSaved, "录屏已保存到下载")
+        XCTAssertEqual(ScreenCaptureSession.formatRecordingElapsed(0), "0:00")
+        XCTAssertEqual(ScreenCaptureSession.formatRecordingElapsed(65), "1:05")
+        XCTAssertEqual(ScreenCaptureSession.formatRecordingElapsed(3723), "1:02:03")
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        if let downloads {
+            XCTAssertEqual(
+                ScreenRegionRecorder.recordingsDirectory.path,
+                downloads.path,
+                "成片须直接进下载根目录，禁止再套 Ridge 子文件夹"
+            )
+        }
+        XCTAssertNotEqual(
             ScreenRegionRecorder.recordingsDirectory.lastPathComponent,
             "Ridge"
         )
@@ -54,6 +66,19 @@ final class ScreenshotCaptureTests: XCTestCase {
         XCTAssertEqual(HotKeyChord.screenshotShortDefault.displayString, "⌥⌘S")
         XCTAssertEqual(HotKeyChord.screenshotLongDefault.displayString, "⌥⌘L")
         XCTAssertEqual(HotKeyChord.screenRecordDefault.displayString, "⌥⌘R")
+        // ⌃⌘D 系统查词保留；⌃⌘S 可录（与用户反馈一致）。
+        let controlCommandD = HotKeyChord(
+            keyCode: UInt32(kVK_ANSI_D),
+            carbonModifiers: UInt32(controlKey | cmdKey)
+        )
+        let controlCommandS = HotKeyChord(
+            keyCode: UInt32(kVK_ANSI_S),
+            carbonModifiers: UInt32(controlKey | cmdKey)
+        )
+        XCTAssertEqual(controlCommandD.displayString, "⌃⌘D")
+        XCTAssertEqual(controlCommandS.displayString, "⌃⌘S")
+        XCTAssertTrue(HotKeySystemReserved.isReserved(controlCommandD))
+        XCTAssertFalse(HotKeySystemReserved.isReserved(controlCommandS))
         XCTAssertEqual(HotKeyOwnerID.screenshot.rawValue, CaptureHotKeyCoordinator.screenshotHotKeyID)
         XCTAssertEqual(HotKeyOwnerID.screenshotLong.rawValue, CaptureHotKeyCoordinator.screenshotLongHotKeyID)
         XCTAssertEqual(HotKeyOwnerID.screenRecord.rawValue, CaptureHotKeyCoordinator.screenRecordHotKeyID)

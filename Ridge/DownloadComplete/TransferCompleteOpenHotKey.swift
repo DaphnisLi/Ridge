@@ -7,11 +7,18 @@ enum TransferCompleteOpenHotKey {
     private static var registeredChord: HotKeyChord?
 
     static func refresh() {
+        // 设置页录制中：禁止再挂全局热键，否则会抢 keyDown。
+        if CaptureHotKeyCoordinator.shared.pausedForSettingsRecording {
+            uninstall()
+            return
+        }
         let settings = DownloadCompleteSettings.shared
         let downloadReady = DownloadCompleteSession.shared.pending?.phase == .completed
             && DownloadCompleteSession.shared.showsCompactStandby
 
-        guard settings.keyboardShortcutEnabled, downloadReady else {
+        // 快捷键页已无单独开关：完成态驻留期间始终可注册（PRODUCT §5 / §7）。
+        _ = settings.keyboardShortcutEnabled
+        guard downloadReady else {
             uninstall()
             return
         }

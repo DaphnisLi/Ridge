@@ -1459,7 +1459,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "唤醒快捷键"
+            "value": "取色"
           }
         }
       }
@@ -4892,7 +4892,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "唤醒快捷键"
+            "value": "框选文字"
           }
         }
       }
@@ -13064,7 +13064,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下载就绪驻留期间全局生效（其它 App 前台也可）；无需移光标即可执行点按动作"
+            "value": "下载完成 tip 驻留时可全局触发打开"
           }
         }
       }
@@ -13218,7 +13218,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "录屏已保存到影片"
+            "value": "录屏已保存到下载"
           }
         }
       }
@@ -13471,7 +13471,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "快捷键唤起选区录屏，成片写入影片"
+            "value": "快捷键唤起选区录屏，成片写入下载"
           }
         }
       }
@@ -13538,6 +13538,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "默认 ⌥⌘R；进入录屏选区"
+          }
+        }
+      }
+    },
+    "download_complete.hotkey_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开下载"
+          }
+        }
+      }
+    },
+    "hotkey.need_modifiers": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "须含 ⌘ / ⌥ / ⌃ / ⇧ 之一，未保存"
+          }
+        }
+      }
+    },
+    "hotkey.system_reserved_lookup": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⌃⌘D 为系统「查词」保留，无法录制"
           }
         }
       }

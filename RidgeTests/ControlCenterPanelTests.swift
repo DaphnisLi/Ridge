@@ -74,26 +74,33 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(hit.maxX, windowBounds.width - ControlCenterChrome.panelFogBleed, accuracy: 0.01)
         XCTAssertEqual(hit.minY, ControlCenterChrome.panelFogBleed, accuracy: 0.01)
         XCTAssertEqual(hit.maxY, windowBounds.height - ControlCenterChrome.panelFogBleed, accuracy: 0.01)
-        XCTAssertGreaterThan(ControlCenterChrome.panelFogBleed, 20)
-        XCTAssertGreaterThan(ControlCenterChrome.panelFogBlur, 20)
-        XCTAssertEqual(ControlCenterChrome.panelFogOpacity, 0.10, accuracy: 0.02)
+        // 雾宽=按钮列：bleed 只作窗外点穿，禁再当雾外延；禁着色底。
+        XCTAssertEqual(ControlCenterChrome.panelFogBleed, 12, accuracy: 0.01)
+        XCTAssertEqual(ControlCenterChrome.panelFogBlur, 10, accuracy: 0.01)
+        XCTAssertLessThan(ControlCenterChrome.panelFogBleed, 24)
+        XCTAssertEqual(ControlCenterChrome.panelFogOpacity, 0, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.contentInset, 0, accuracy: 0.01)
         // 模糊层要朦胧但不能糊死：满强度会完全看不见背后的文字。
         XCTAssertGreaterThan(ControlCenterChrome.panelFogBackdropAlpha, 0.4)
         XCTAssertLessThan(ControlCenterChrome.panelFogBackdropAlpha, 0.85)
-        // 软雾：padding = bleed + inset，禁小 inset 铺满成实心长方。
-        XCTAssertEqual(ControlCenterChrome.panelFogMaskInset, 24, accuracy: 0.01)
+        // 软雾：圆角矩形贴内容框；禁 Ellipse；shapePadding 不含 bleed。
+        XCTAssertFalse(ControlCenterChrome.panelFogUsesEllipse)
+        XCTAssertEqual(
+            ControlCenterChrome.panelFogCornerRadius,
+            ControlCenterChrome.panelCorner,
+            accuracy: 0.01
+        )
+        XCTAssertEqual(ControlCenterChrome.panelFogMaskInset, 4, accuracy: 0.01)
         XCTAssertEqual(
             ControlCenterChrome.panelFogShapePadding,
-            ControlCenterChrome.panelFogBleed + ControlCenterChrome.panelFogMaskInset,
+            ControlCenterChrome.panelFogMaskInset,
             accuracy: 0.01,
-            "雾椭圆须 bleed+inset，禁仅 inset 铺满窗体"
+            "雾挂内容框，padding 不得再加 bleed 外延"
         )
-        XCTAssertLessThan(
+        XCTAssertGreaterThan(
             ControlCenterChrome.panelFogBlur,
-            ControlCenterChrome.panelFogShapePadding
+            ControlCenterChrome.panelFogMaskInset
         )
-        XCTAssertLessThan(ControlCenterChrome.panelFogMaskInset, ControlCenterChrome.panelFogBleed)
-        XCTAssertLessThan(ControlCenterChrome.panelFogOpacity, 0.2)
         XCTAssertEqual(ControlCenterChrome.panelGlassTintAlpha, 0, accuracy: 0.001)
         XCTAssertLessThan(
             ControlCenterChrome.estimatedPanelHeight,

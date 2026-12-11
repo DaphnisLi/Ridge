@@ -43,12 +43,12 @@ struct ControlCenterCountdownPanelView: View {
         .padding(ControlCenterChrome.contentInset)
         .frame(width: ControlCenterChrome.panelWidth)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(drawsPanelBackground ? ControlCenterChrome.panelFogBleed : 0)
         .background {
             if drawsPanelBackground {
                 ControlCenterPanelWashBackground()
             }
         }
+        .padding(drawsPanelBackground ? ControlCenterChrome.panelFogBleed : 0)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.ControlCenter.countdown)
         .onAppear {
