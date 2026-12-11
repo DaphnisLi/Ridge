@@ -3351,7 +3351,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.shelf"))
         XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.volume"))
         XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.projects"))
-        XCTAssertTrue(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.battery"))
+        XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.battery"))
         XCTAssertTrue(WidgetLibraryLayout.showsInWidgetLibrary("builtin.meeting"))
         XCTAssertEqual(
             WidgetLibraryLayout.defaultContentOrder,
@@ -3396,7 +3396,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.downloadComplete"), .tip)
         XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.copiedNotice"), .tip)
         XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.media"), .live)
-        XCTAssertEqual(WidgetLibraryFamily.family(for: "system.controlDeck.battery"), .live)
+        XCTAssertEqual(WidgetLibraryFamily.family(for: "system.controlDeck.battery"), .panel)
         XCTAssertEqual(WidgetLibraryFamily.family(for: "system.controlDeck.volume"), .panel)
         XCTAssertEqual(WidgetLibraryFamily.family(for: "builtin.focusTimer"), .panel)
         XCTAssertNil(WidgetLibraryFamily.family(for: "system.empty"))
@@ -3783,8 +3783,9 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage(LiveIslandGate.mediaID))
         LiveIslandGate.shared.admit(LiveIslandGate.mediaID, reason: "test")
         XCTAssertTrue(WidgetLibraryFamily.allowsIslandContentPage(LiveIslandGate.mediaID))
+        // 电量已改控制中心：admit 无效，仍不上岛分页。
         LiveIslandGate.shared.admit(LiveIslandGate.batteryID, reason: "test")
-        XCTAssertTrue(WidgetLibraryFamily.allowsIslandContentPage(LiveIslandGate.batteryID))
+        XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage(LiveIslandGate.batteryID))
         LiveIslandGate.shared.close(LiveIslandGate.mediaID, reason: "testReset")
         LiveIslandGate.shared.close(LiveIslandGate.batteryID, reason: "testReset")
     }

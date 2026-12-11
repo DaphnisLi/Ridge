@@ -809,14 +809,13 @@ struct PeripheralBatteryNoticeCard: View {
     }
 
     private func openBatteryLive(reason: String) {
-        guard ControlDeckSettings.shared.isModuleEnabled("battery") else { return }
-        AppLog.info("IslandNotice", "电量提示点进实况", [
+        AppLog.info("IslandNotice", "电量提示改开控制中心", [
             "reason": reason,
             "device": notice.deviceID,
             "style": "\(style)"
         ])
         IslandNoticeCenter.shared.dismiss(id: notice.id)
-        LiveIslandGate.shared.open(LiveIslandGate.batteryID, reason: reason)
+        ControlCenterPanelController.shared.present(from: nil)
     }
 
     /// 去掉名称尾部 `0x…` / `(0x…)` 一类产品代码。

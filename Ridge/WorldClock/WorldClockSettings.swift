@@ -6,7 +6,8 @@ import Foundation
 final class WorldClockSettings: ObservableObject {
     static let shared = WorldClockSettings()
 
-    static let maxCities = 4
+    /// 设置可固钉的软上限（控制中心摘要另用 `ControlCenterChrome.worldClockSummaryMaxCities`=4）。
+    static let maxCities = 24
 
     private enum Key {
         /// v3：默认展示 3 城（别名为空）。

@@ -1,9 +1,13 @@
 import SwiftUI
 
-/// 世界时钟岛上展开：最多四列城市卡（根视图无外圈 padding）。
+/// 世界时钟底栏弹层：全部固钉城市等分；≤4 均分行宽，>4 按约 4 格宽横滑（根视图无外圈 padding）。
 struct WorldClockIslandView: View {
     @ObservedObject var session: WorldClockSession
     @ObservedObject var settings: WorldClockSettings
+
+    private static let columnSpacing: CGFloat = 8
+    /// 与控制中心摘要「最多 4 城」对齐：多于 4 时按 4 格可视等分宽度。
+    private static let equalSplitVisibleSlots = ControlCenterChrome.worldClockSummaryMaxCities
 
     var body: some View {
         let items = session.snapshots
@@ -11,23 +15,42 @@ struct WorldClockIslandView: View {
             if items.isEmpty {
                 emptyState
             } else {
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(items) { snap in
-                        cityCard(snap)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                GeometryReader { geo in
+                    let cardW = Self.equalCardWidth(count: items.count, containerWidth: geo.size.width)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: Self.columnSpacing) {
+                            ForEach(items) { snap in
+                                cityCard(snap)
+                                    .frame(width: cardW, alignment: .center)
+                            }
+                        }
                     }
                 }
             }
         }
-        .frame(minWidth: items.isEmpty ? 220 : CGFloat(max(items.count, 1)) * 118)
-        .fixedSize(horizontal: true, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: items.isEmpty ? 44 : 110)
         .accessibilityElement(children: .contain)
+        .onAppear {
+            AppLog.debug("WorldClock", "底栏弹层城市", [
+                "count": items.count,
+                "equalSlots": Self.equalSplitVisibleSlots
+            ])
+        }
+    }
+
+    /// ≤4：均分整行；>4：每城宽度 = 行宽按 4 格等分（同宽横滑）。
+    static func equalCardWidth(count: Int, containerWidth: CGFloat) -> CGFloat {
+        let n = max(count, 1)
+        let slots = min(n, equalSplitVisibleSlots)
+        let gaps = Self.columnSpacing * CGFloat(max(slots - 1, 0))
+        return max(1, (containerWidth - gaps) / CGFloat(slots))
     }
 
     private var emptyState: some View {
         Text(L10n.WorldClock.emptyIsland)
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(.white.opacity(0.55))
+            .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
     }
 
@@ -37,8 +60,8 @@ struct WorldClockIslandView: View {
             green: snap.dayPhase.tint.1,
             blue: snap.dayPhase.tint.2
         )
-        return VStack(alignment: .leading, spacing: 4) {
-            WorldClockCityTitleBlock(snap: snap)
+        return VStack(alignment: .center, spacing: 4) {
+            WorldClockCityTitleBlock(snap: snap, centered: true)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(snap.timeText)
                     .font(.system(size: 16, weight: .bold, design: .monospaced))
@@ -59,7 +82,6 @@ struct WorldClockIslandView: View {
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
                 }
-                Spacer(minLength: 0)
                 if settings.showDayNightIcons {
                     Image(systemName: snap.dayPhase.symbolName)
                         .font(.system(size: 12, weight: .semibold))
@@ -68,6 +90,7 @@ struct WorldClockIslandView: View {
             }
         }
         .padding(10)
+        .frame(maxWidth: .infinity, alignment: .center)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.white.opacity(0.06))
@@ -121,15 +144,24 @@ struct WorldClockIslandStaticView: View {
     var showOffset: Bool = true
     var showDayNight: Bool = true
 
+    private static let columnSpacing: CGFloat = 8
+
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            ForEach(snapshots) { snap in
-                card(snap)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        GeometryReader { geo in
+            let cardW = WorldClockIslandView.equalCardWidth(
+                count: max(snapshots.count, 1),
+                containerWidth: geo.size.width
+            )
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: Self.columnSpacing) {
+                    ForEach(snapshots) { snap in
+                        card(snap)
+                            .frame(width: cardW, alignment: .center)
+                    }
+                }
             }
         }
-        .frame(minWidth: CGFloat(max(snapshots.count, 1)) * 118)
-        .fixedSize(horizontal: true, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: snapshots.isEmpty ? 44 : 110)
     }
 
     private func card(_ snap: WorldClockCitySnapshot) -> some View {
@@ -138,8 +170,8 @@ struct WorldClockIslandStaticView: View {
             green: snap.dayPhase.tint.1,
             blue: snap.dayPhase.tint.2
         )
-        return VStack(alignment: .leading, spacing: 4) {
-            WorldClockCityTitleBlock(snap: snap)
+        return VStack(alignment: .center, spacing: 4) {
+            WorldClockCityTitleBlock(snap: snap, centered: true)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(snap.timeText)
                     .font(.system(size: 16, weight: .bold, design: .monospaced))
@@ -149,13 +181,12 @@ struct WorldClockIslandStaticView: View {
                     .foregroundStyle(.white.opacity(0.45))
                     .textCase(.uppercase)
             }
-            HStack {
+            HStack(spacing: 4) {
                 if showOffset, !snap.offsetBadge.isEmpty {
                     Text(snap.offsetBadge)
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.55))
                 }
-                Spacer(minLength: 0)
                 if showDayNight {
                     Image(systemName: snap.dayPhase.symbolName)
                         .font(.system(size: 12, weight: .semibold))
@@ -164,6 +195,7 @@ struct WorldClockIslandStaticView: View {
             }
         }
         .padding(10)
+        .frame(maxWidth: .infinity, alignment: .center)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.white.opacity(0.06))
@@ -174,9 +206,10 @@ struct WorldClockIslandStaticView: View {
 /// 城市标题 / 地名：展不开横向滚动（PRODUCT §2.3）。
 private struct WorldClockCityTitleBlock: View {
     let snap: WorldClockCitySnapshot
+    var centered: Bool = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: centered ? .center : .leading, spacing: 4) {
             HStack(spacing: 4) {
                 GeometryReader { geo in
                     IslandCompactTitleMarquee(

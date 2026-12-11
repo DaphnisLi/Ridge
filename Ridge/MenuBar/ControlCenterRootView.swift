@@ -33,14 +33,27 @@ struct ControlCenterRootView: View {
         VStack(alignment: .leading, spacing: ControlCenterChrome.sectionSpacing) {
             tileSection(rows: layout.visibleRows, zone: .visible)
 
-            if layout.isEditing {
-                editZoneDivider
-                tileSection(rows: layout.hiddenRows, zone: .hidden)
+            if layout.showsPeripherals || layout.showsWorldClock {
+                VStack(alignment: .leading, spacing: ControlCenterChrome.sectionSpacing) {
+                    if layout.showsPeripherals {
+                        residentVisibleChrome(.peripherals) { batteryDevicesRow }
+                    }
+                    if layout.showsWorldClock {
+                        residentVisibleChrome(.worldClock) { worldClockFooter }
+                    }
+                }
+                .padding(.top, ControlCenterChrome.tileToResidentSpacing - ControlCenterChrome.sectionSpacing)
             }
 
-            if !layout.isEditing {
-                batteryDevicesRow
-                worldClockFooter
+            if layout.isEditing, layout.hasHiddenItems {
+                editZoneDivider
+                tileSection(rows: layout.hiddenRows, zone: .hidden)
+                if !layout.showsPeripherals {
+                    residentHiddenCard(.peripherals)
+                }
+                if !layout.showsWorldClock {
+                    residentHiddenCard(.worldClock)
+                }
             }
 
             editControlsButton
@@ -70,18 +83,9 @@ struct ControlCenterRootView: View {
 
     @ViewBuilder
     private func tileSection(rows: [[MenuControlCenterTileID]], zone: ControlCenterTileZone) -> some View {
-        if rows.isEmpty {
-            if layout.isEditing, zone == .hidden {
-                Text(L10n.ControlCenter.editHiddenEmpty)
-                    .font(.system(size: 11))
-                    .foregroundStyle(ControlCenterChrome.onTileSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 4)
-            }
-        } else {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                tileRow(row, zone: zone)
-            }
+        // 未显示区为空时整块不渲染（见 body）；此处不再画空态文案。
+        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            tileRow(row, zone: zone)
         }
     }
 
@@ -127,8 +131,9 @@ struct ControlCenterRootView: View {
         let chrome = tileChrome(id)
             .overlay(alignment: .topTrailing) {
                 if editing {
+                    // 贴磁贴内角，勿外探；否则贴面板右/上缘会被裁切。
                     editBadge(for: zone, id: id)
-                        .offset(x: 4, y: -4)
+                        .padding(ControlCenterChrome.editBadgeEdgeInset)
                 }
             }
 
@@ -166,13 +171,29 @@ struct ControlCenterRootView: View {
 
     private func editBadge(for zone: ControlCenterTileZone, id: MenuControlCenterTileID) -> some View {
         let isMinus = zone == .visible
-        return Button {
+        return editBadgeButton(isMinus: isMinus) {
+            if isMinus {
+                layout.hide(id)
+            } else {
+                layout.show(id)
+            }
+        }
+    }
+
+    private func residentEditBadge(_ id: ControlCenterResidentID, isMinus: Bool) -> some View {
+        editBadgeButton(isMinus: isMinus) {
+            if isMinus {
+                layout.hideResident(id)
+            } else {
+                layout.showResident(id)
+            }
+        }
+    }
+
+    private func editBadgeButton(isMinus: Bool, action: @escaping () -> Void) -> some View {
+        Button {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                if isMinus {
-                    layout.hide(id)
-                } else {
-                    layout.show(id)
-                }
+                action()
             }
         } label: {
             Image(systemName: isMinus ? "minus.circle.fill" : "plus.circle.fill")
@@ -183,6 +204,53 @@ struct ControlCenterRootView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isMinus ? L10n.ControlCenter.editHideTile : L10n.ControlCenter.editShowTile)
+    }
+
+    /// 编辑态仍展示常驻；− 贴内角。编辑中禁用内容点按，只留 ±。
+    private func residentVisibleChrome<Content: View>(
+        _ id: ControlCenterResidentID,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .allowsHitTesting(!layout.isEditing)
+            .overlay(alignment: .topTrailing) {
+                if layout.isEditing {
+                    residentEditBadge(id, isMinus: true)
+                        .padding(ControlCenterChrome.editBadgeEdgeInset)
+                }
+            }
+    }
+
+    private func residentHiddenCard(_ id: ControlCenterResidentID) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: id.symbolName)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(ControlCenterChrome.onTile)
+            Text(residentTitle(id))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(ControlCenterChrome.onTileSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { ControlCenterClearGlassBackground() }
+        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+        .contentShape(Capsule())
+        .overlay(alignment: .topTrailing) {
+            residentEditBadge(id, isMinus: false)
+                .padding(ControlCenterChrome.editBadgeEdgeInset)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(residentTitle(id))
+    }
+
+    private func residentTitle(_ id: ControlCenterResidentID) -> String {
+        switch id {
+        case .peripherals: return L10n.ControlCenter.peripheralsSection
+        case .worldClock: return L10n.ControlCenter.worldClockSection
+        }
     }
 
     /// 可跳转钮：悬停时右侧才出右箭头（倒计时 / 屏底弹层 / 设备设置同款）。
@@ -243,7 +311,7 @@ struct ControlCenterRootView: View {
                 ForEach(batterySession.devices.prefix(3)) { device in
                     deviceButton(
                         navigateID: "peripheral.\(device.id)",
-                        symbol: "headphones",
+                        symbol: device.kind.systemSymbol,
                         title: device.name,
                         value: device.percent.map { "\($0)%" } ?? "—",
                         showsNavigateChevron: peripheralNavigates
@@ -264,18 +332,23 @@ struct ControlCenterRootView: View {
         showsNavigateChevron: Bool,
         onTap: @escaping () -> Void
     ) -> some View {
+        // 两行：上行图标+电量；下行设备名（PRODUCT §6.1）。
         let chrome = VStack(spacing: 4) {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(ControlCenterChrome.onTile)
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(ControlCenterChrome.onTile)
+                Text(value)
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(ControlCenterChrome.onTile)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
             Text(title)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(ControlCenterChrome.onTileSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-            Text(value)
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .foregroundStyle(ControlCenterChrome.onTile)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
@@ -298,28 +371,34 @@ struct ControlCenterRootView: View {
     }
 
     private var worldClockFooter: some View {
-        let body = VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.ControlCenter.worldClockSection)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(ControlCenterChrome.onTileSecondary)
-
-            if worldClockSettings.cities.isEmpty {
+        let cities = Array(
+            worldClockSettings.cities.prefix(ControlCenterChrome.worldClockSummaryMaxCities)
+        )
+        let body = Group {
+            if cities.isEmpty {
                 Text(L10n.ControlCenter.noWorldClocks)
                     .font(.system(size: 11))
                     .foregroundStyle(ControlCenterChrome.onTileSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
+                // 无「世界时钟」标题；1～4 城均分整卡，每一等分内居中。
                 HStack(spacing: 8) {
-                    ForEach(worldClockSettings.cities.prefix(3)) { city in
-                        VStack(alignment: .leading, spacing: 2) {
+                    ForEach(cities) { city in
+                        VStack(alignment: .center, spacing: 2) {
                             Text(city.displayTitle)
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(ControlCenterChrome.onTileSecondary)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .multilineTextAlignment(.center)
                             Text(worldClockTime(city))
                                 .font(.system(size: 13, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(ControlCenterChrome.onTile)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                                .multilineTextAlignment(.center)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                     }
                 }
             }
@@ -328,7 +407,7 @@ struct ControlCenterRootView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { ControlCenterClearGlassBackground() }
         .overlay { ControlCenterTileEdgeHairlinesOverlay() }
-        .contentShape(Rectangle())
+        .contentShape(Capsule())
 
         return navigateChrome(id: "worldClock") { body }
             .onTapGesture {
@@ -336,6 +415,13 @@ struct ControlCenterRootView: View {
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(L10n.ControlCenter.worldClockSection)
+            .onAppear {
+                AppLog.debug("ControlCenter", "世界时钟摘要", [
+                    "shown": cities.count,
+                    "pinned": worldClockSettings.cities.count,
+                    "max": ControlCenterChrome.worldClockSummaryMaxCities
+                ])
+            }
     }
 
     /// 极小纯文字：宽高贴合文案，无大卡。

@@ -56,6 +56,8 @@ final class ControlDeckSettings: ObservableObject {
         static let activePane = "controlDeck.activePane.v1"
         /// 磁贴默认全关（升 v 号会再强制关一次；v1 曾只写标记未关模块）。
         static let modulesDefaultOffMigrated = "controlDeck.modulesDefaultOff.v2"
+        /// 电量实况页已撤：强制关 battery 模块、撤 LiveGate。
+        static let batteryIslandRetiredMigrated = "controlDeck.batteryIslandRetired.v1"
     }
 
     /// 岛上是否展示控制台页（任一已落地模块开启即显示）。
@@ -104,12 +106,7 @@ final class ControlDeckSettings: ObservableObject {
                 symbol: "hammer.fill",
                 isLive: true
             ),
-            .init(
-                id: "battery",
-                title: L10n.ControlDeck.moduleBattery,
-                symbol: "battery.100.bolt",
-                isLive: true
-            ),
+            // battery 已撤库卡 / 岛页（PRODUCT §6）；保留 Pane 枚举兼容旧 id，不再进 planned 列表。
             .init(
                 id: "focus",
                 title: L10n.ControlDeck.moduleFocus,
@@ -172,6 +169,18 @@ final class ControlDeckSettings: ObservableObject {
             ])
         }
 
+        // 电量实况页已撤：关掉遗留开关，避免仍占岛分页。
+        if !defaults.bool(forKey: Key.batteryIslandRetiredMigrated) {
+            modules["battery"] = false
+            defaults.set(modules, forKey: Key.modules)
+            defaults.set(true, forKey: Key.batteryIslandRetiredMigrated)
+            AppLog.info("ControlDeck", "已迁移：电量实况页退役", [
+                "version": Key.batteryIslandRetiredMigrated
+            ])
+        } else {
+            modules["battery"] = false
+        }
+
         // 首次引导完成前：控制台磁贴也压回全关（推荐清单不含磁贴）。
         if !defaults.bool(forKey: AppIdentity.onboardingCompletedKey) {
             for id in Self.liveModuleIDs {
@@ -204,6 +213,7 @@ final class ControlDeckSettings: ObservableObject {
         Task { @MainActor in
             ShelfSettings.shared.migrateCopiedNoticeWidgetGateIfNeeded()
             ClipboardCopiedNoticeGate.syncClipboardMonitoring(reason: "controlDeckInit")
+            LiveIslandGate.shared.close(LiveIslandGate.batteryID, reason: "controlDeckInitRetired")
             AppLog.debug("ControlDeck", "启动后未拉起需权限的模块会话", [
                 "copiedTip": ClipboardCopiedNoticeGate.isTipEnabled,
                 "anyModule": isEnabled
@@ -217,10 +227,23 @@ final class ControlDeckSettings: ObservableObject {
 
     func setModuleEnabled(_ id: String, _ enabled: Bool) {
         guard isModuleEnabled(id) != enabled else { return }
+        // 电量实况页已撤：禁止再开，只保证 LiveGate 关闭。
+        if id == "battery" {
+            moduleEnabled["battery"] = false
+            LiveIslandGate.shared.close(LiveIslandGate.batteryID, reason: "batteryRetired")
+            let anyOn = Self.anyLiveModuleEnabled(moduleEnabled)
+            setEnabled(anyOn)
+            WidgetRuntime.shared.recompute(reason: "batteryRetired")
+            if enabled {
+                AppLog.warn("ControlDeck", "电量实况已退役，忽略开启", ["id": id])
+            }
+            return
+        }
+
         moduleEnabled[id] = enabled
         AppLog.info("ControlDeck", "模块开关变更", ["id": id, "enabled": enabled])
 
-        // 每次打开磁贴都校验并申请权限（音量→屏幕录制，电量→蓝牙）。
+        // 每次打开磁贴都校验并申请权限（音量→屏幕录制等）。
         if enabled {
             Task { @MainActor in
                 await WidgetPermissionGate.ensureOnEnable(deckModule: id)
@@ -240,15 +263,6 @@ final class ControlDeckSettings: ObservableObject {
                 ProjectReleaseSession.shared.start()
             } else {
                 ProjectReleaseSession.shared.stop()
-            }
-        }
-        if id == "battery" {
-            if enabled {
-                BatterySession.shared.start()
-                BatterySession.shared.refreshLiveInvite(reason: "moduleEnabled")
-            } else {
-                LiveIslandGate.shared.close(LiveIslandGate.batteryID, reason: "moduleDisabled")
-                BatterySession.shared.stop()
             }
         }
 

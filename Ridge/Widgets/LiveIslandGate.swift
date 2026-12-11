@@ -19,6 +19,10 @@ final class LiveIslandGate: ObservableObject {
 
     /// 有内容时直接准入分页。
     func admit(_ id: WidgetID, reason: String) {
+        if id == Self.batteryID {
+            AppLog.warn("LiveGate", "admit 跳过：电量已改控制中心", ["reason": reason])
+            return
+        }
         guard WidgetLibraryFamily.family(for: id) == .live else {
             AppLog.warn("LiveGate", "admit 跳过：非实况组件", ["id": id, "reason": reason])
             return
@@ -42,8 +46,11 @@ final class LiveIslandGate: ObservableObject {
 
         switch id {
         case Self.batteryID:
-            ControlDeckSettings.shared.activePane = .battery
-            WidgetRuntime.shared.focusControlDeck(pane: .battery)
+            // 电量已改控制中心（PRODUCT §6），不再开岛分页。
+            openedIDs.remove(id)
+            ControlCenterPanelController.shared.present(from: nil)
+            AppLog.info("LiveGate", "电量改开控制中心", ["reason": reason])
+            return
         case Self.mediaID:
             WidgetRuntime.shared.revealPage(id, reason: "liveOpen:\(reason)", remember: false)
         default:

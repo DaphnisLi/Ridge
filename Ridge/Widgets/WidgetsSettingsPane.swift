@@ -755,7 +755,13 @@ private struct WidgetPreviewPane: View {
     private func deckConfig(for pane: ControlDeckSettings.Pane) -> some View {
         switch pane {
         case .battery:
-            BatteryWidgetConfigSection()
+            // 电量已撤库卡 / 配置页（PRODUCT §6）；深链仅说明。
+            SettingsCard {
+                Text(L10n.ControlDeck.batterySettingsRetired)
+                    .font(SettingsChrome.Font.body)
+                    .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         case .volume:
             VolumeWidgetConfigSection()
         case .projects:

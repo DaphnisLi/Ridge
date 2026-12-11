@@ -448,19 +448,10 @@ final class BatterySession: ObservableObject {
         }
     }
 
-    /// 有外设且模块开启 → 直接准入电量页；无设备则撤常驻。不再投「打开」邀请 tip。
+    /// 外设电量已改走控制中心（PRODUCT §6）；不再准入岛分页。
     func refreshLivePresence(reason: String) {
         let batteryID = LiveIslandGate.batteryID
-        // 勿在 ControlDeckSettings 尚处 static init 时同步回访 shared（会 dispatch_once 重入崩）。
-        guard ControlDeckSettings.shared.isModuleEnabled("battery") else {
-            LiveIslandGate.shared.close(batteryID, reason: "moduleOff:\(reason)")
-            return
-        }
-        guard !devices.isEmpty else {
-            LiveIslandGate.shared.close(batteryID, reason: "noDevices:\(reason)")
-            return
-        }
-        LiveIslandGate.shared.admit(batteryID, reason: reason)
+        LiveIslandGate.shared.close(batteryID, reason: "bottomOnly:\(reason)")
     }
 
     /// 兼容旧调用名。

@@ -30,6 +30,17 @@ final class ControlCenterPanelTests: XCTestCase {
             accuracy: 0.1
         )
         XCTAssertGreaterThan(ControlCenterChrome.bottomSheetDockClearance, 8)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetTopCornerRadius, 16, accuracy: 0.1)
+        // 自屏幕最底边之下滑入，落位在程序坞上方。
+        let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let start = ControlCenterChrome.bottomSheetOffscreenFrame(
+            screenFrame: screen,
+            restingFrame: frame
+        )
+        XCTAssertEqual(start.minY, screen.minY - frame.height, accuracy: 0.1)
+        XCTAssertLessThan(start.maxY, visible.minY)
+        XCTAssertGreaterThan(frame.minY, visible.minY)
+        XCTAssertGreaterThan(ControlCenterChrome.bottomSheetSlideDuration, 0)
     }
 
     func test_controlCenter_panelLayout_keepsTopAnchoredWhenTall() {
@@ -82,6 +93,29 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertFalse(ControlCenterChrome.panelFogForcesAquaAppearance)
         XCTAssertFalse(ControlCenterChrome.panelFogUsesEllipse)
         XCTAssertEqual(ControlCenterChrome.panelGlassTintAlpha, 0, accuracy: 0.001)
+        // 磁贴↔外设间距；世界时钟摘要最多 4 城均分。
+        XCTAssertEqual(ControlCenterChrome.tileToResidentSpacing, 20, accuracy: 0.01)
+        XCTAssertGreaterThan(
+            ControlCenterChrome.tileToResidentSpacing,
+            ControlCenterChrome.sectionSpacing
+        )
+        XCTAssertEqual(ControlCenterChrome.worldClockSummaryMaxCities, 4)
+        // 摘要上限 ≠ 固钉上限：弹层可展示更多城市。
+        XCTAssertGreaterThan(
+            WorldClockSettings.maxCities,
+            ControlCenterChrome.worldClockSummaryMaxCities
+        )
+        XCTAssertEqual(BatteryDeviceKind.phone.systemSymbol, "iphone")
+        XCTAssertEqual(BatteryDeviceKind.tablet.systemSymbol, "ipad")
+        XCTAssertEqual(BatteryDeviceKind.headphones.systemSymbol, "headphones")
+        // 底栏弹层等分：3 城均分整行；5 城按 4 格宽（同宽横滑）。
+        let sheetW: CGFloat = 400
+        let three = WorldClockIslandView.equalCardWidth(count: 3, containerWidth: sheetW)
+        XCTAssertEqual(three * 3 + 8 * 2, sheetW, accuracy: 0.5)
+        let five = WorldClockIslandView.equalCardWidth(count: 5, containerWidth: sheetW)
+        let fourSlot = WorldClockIslandView.equalCardWidth(count: 4, containerWidth: sheetW)
+        XCTAssertEqual(five, fourSlot, accuracy: 0.01)
+        XCTAssertGreaterThan(five * 5 + 8 * 4, sheetW)
         XCTAssertLessThan(
             ControlCenterChrome.estimatedPanelHeight,
             ControlCenterChrome.panelMeasureInflateThreshold
@@ -92,6 +126,8 @@ final class ControlCenterPanelTests: XCTestCase {
             accuracy: 0.1,
             "快捷行定高，面板随行数收束"
         )
+        XCTAssertEqual(ControlCenterChrome.editBadgeEdgeInset, 3, accuracy: 0.1)
+        XCTAssertGreaterThan(ControlCenterChrome.editBadgeEdgeInset, 0)
         XCTAssertEqual(ControlCenterChrome.onTileSecondaryOpacity, 0.92, accuracy: 0.01)
         // 磁贴淡黑罩：淡淡黑玻璃（上略深下略淡，禁发白 / 禁过黑）。
         XCTAssertGreaterThan(ControlCenterChrome.tileGlassTintTopOpacity, 0.2)
@@ -209,10 +245,14 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(store.visibleOrder, ControlCenterLayoutStore.defaultVisibleOrder)
         XCTAssertTrue(store.hiddenOrder.isEmpty)
         XCTAssertEqual(store.visibleRows.count, 5)
+        XCTAssertTrue(store.showsPeripherals)
+        XCTAssertTrue(store.showsWorldClock)
+        XCTAssertFalse(store.hasHiddenItems)
 
         store.hide(.projects)
         XCTAssertFalse(store.visibleOrder.contains(.projects))
         XCTAssertEqual(store.hiddenOrder, [.projects])
+        XCTAssertTrue(store.hasHiddenItems)
 
         store.show(.projects)
         XCTAssertEqual(store.visibleOrder.last, .projects)
@@ -223,7 +263,17 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertTrue(store.move(dragged: .projects, onto: .volume))
         XCTAssertEqual(store.hiddenOrder, [.projects, .volume])
 
+        store.hideResident(.peripherals)
+        store.hideResident(.worldClock)
+        XCTAssertFalse(store.showsPeripherals)
+        XCTAssertFalse(store.showsWorldClock)
+        XCTAssertTrue(store.hasHiddenItems)
+        store.showResident(.worldClock)
+        XCTAssertTrue(store.showsWorldClock)
+
         store.restoreDefaults()
+        XCTAssertTrue(store.showsPeripherals)
+        XCTAssertTrue(store.showsWorldClock)
         XCTAssertTrue(ControlCenterLayoutStore.chunk([], size: 2).isEmpty)
         XCTAssertEqual(
             ControlCenterLayoutStore.chunk([.ocrSelect, .colorPick, .shelf], size: 2),

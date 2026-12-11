@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
 /// 菜单栏控制中心面板 + 倒计时二级面板 + 屏底弹层（PRODUCT §6.1）。
@@ -169,17 +170,22 @@ final class ControlCenterPanelController {
     }
 
     func presentBottomSheet(_ sheet: ControlCenterActions.BottomSheet) {
-        dismissBottomSheet(reason: "replace")
+        dismissBottomSheet(reason: "replace", animated: false)
         let root = ControlCenterBottomSheetRoot(sheet: sheet) { [weak self] in
             self?.dismissBottomSheet(reason: "userClose")
         }
         let hosting = NSHostingController(rootView: root)
         hosting.view.wantsLayer = true
+        hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
 
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let frame = ControlCenterChrome.bottomSheetFrame(visibleFrame: screen.visibleFrame)
+        let resting = ControlCenterChrome.bottomSheetFrame(visibleFrame: screen.visibleFrame)
+        let start = ControlCenterChrome.bottomSheetOffscreenFrame(
+            screenFrame: screen.frame,
+            restingFrame: resting
+        )
         let panel = NSPanel(
-            contentRect: frame,
+            contentRect: start,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -191,17 +197,24 @@ final class ControlCenterPanelController {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.contentViewController = hosting
-        panel.setFrame(frame, display: true)
+        panel.setFrame(start, display: true)
         panel.orderFrontRegardless()
         sheetPanel = panel
         installSheetClickOutsideMonitors()
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = ControlCenterChrome.bottomSheetSlideDuration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(resting, display: true)
+        }
         AppLog.info("ControlCenter", "底栏弹层已打开", [
             "sheet": sheet.rawValue,
-            "x": Int(frame.minX),
-            "y": Int(frame.minY),
-            "w": Int(frame.width),
-            "h": Int(frame.height),
-            "aboveDock": Int(ControlCenterChrome.bottomSheetDockClearance)
+            "x": Int(resting.minX),
+            "y": Int(resting.minY),
+            "w": Int(resting.width),
+            "h": Int(resting.height),
+            "fromScreenBottom": 1,
+            "aboveDock": Int(ControlCenterChrome.bottomSheetDockClearance),
+            "topCorner": Int(ControlCenterChrome.bottomSheetTopCornerRadius)
         ])
         #if DEBUG
         SettingsVisualVerify.dumpWindowIfRequested(
@@ -212,13 +225,28 @@ final class ControlCenterPanelController {
         #endif
     }
 
-    func dismissBottomSheet(reason: String) {
+    func dismissBottomSheet(reason: String, animated: Bool = true) {
         removeSheetClickOutsideMonitors()
-        guard let sheetPanel else { return }
-        sheetPanel.orderOut(nil)
-        sheetPanel.contentViewController = nil
-        self.sheetPanel = nil
-        AppLog.debug("ControlCenter", "底栏弹层已关闭", ["reason": reason])
+        guard let panel = sheetPanel else { return }
+        sheetPanel = nil
+        let finish: () -> Void = {
+            panel.orderOut(nil)
+            panel.contentViewController = nil
+            AppLog.debug("ControlCenter", "底栏弹层已关闭", ["reason": reason])
+        }
+        guard animated, let screen = panel.screen ?? NSScreen.main else {
+            finish()
+            return
+        }
+        let out = ControlCenterChrome.bottomSheetOffscreenFrame(
+            screenFrame: screen.frame,
+            restingFrame: panel.frame
+        )
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = ControlCenterChrome.bottomSheetSlideDuration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().setFrame(out, display: true)
+        }, completionHandler: finish)
     }
 
     // MARK: - Panel factory

@@ -18,21 +18,44 @@ enum ControlCenterChrome {
     static let tileMinHeight: CGFloat = 48
     /// 快捷磁贴行最低高（略含内边，整体偏矮）。
     static let tileRowMinHeight: CGFloat = 56
+    /// 编辑态 ± 钮相对磁贴右上角的内缩（须完整可见，禁外探出窗）。
+    static let editBadgeEdgeInset: CGFloat = 3
     static let gridSpacing: CGFloat = 10
     static let sectionSpacing: CGFloat = 10
+    /// 快捷磁贴区与下方外设 / 世界时钟常驻区间距（大于行距）。
+    static let tileToResidentSpacing: CGFloat = 20
+    /// 控制中心世界时钟摘要最多展示城市数（底栏弹层 / 设置固钉可更多）。
+    static let worldClockSummaryMaxCities: Int = 4
     /// 内容相对雾框内边：0 = 雾宽仅包按钮列，禁左右再留空边外延。
     static let contentInset: CGFloat = 0
     static let bottomSheetHeight: CGFloat = 200
     /// 底栏底边离程序坞上沿的空隙。贴齐 `visibleFrame` 时坞图标仍会盖住底边内容。
     static let bottomSheetDockClearance: CGFloat = 16
+    /// 屏底弹层左上 / 右上圆角（底边直角）。
+    static let bottomSheetTopCornerRadius: CGFloat = 16
+    /// 自屏幕最底边滑入 / 滑出时长。
+    static let bottomSheetSlideDuration: TimeInterval = 0.32
 
-    /// 屏底弹层外框：贴可见区（已去掉程序坞占位），再上移 `bottomSheetDockClearance`。
+    /// 屏底弹层落位框：贴可见区（已去掉程序坞占位），再上移 `bottomSheetDockClearance`。
     static func bottomSheetFrame(visibleFrame: CGRect, height: CGFloat = bottomSheetHeight) -> NSRect {
         NSRect(
             x: visibleFrame.minX,
             y: visibleFrame.minY + bottomSheetDockClearance,
             width: visibleFrame.width,
             height: height
+        )
+    }
+
+    /// 弹出起点：整块在屏幕最底边之下（再滑入落位框）。
+    static func bottomSheetOffscreenFrame(
+        screenFrame: CGRect,
+        restingFrame: NSRect
+    ) -> NSRect {
+        NSRect(
+            x: restingFrame.minX,
+            y: screenFrame.minY - restingFrame.height,
+            width: restingFrame.width,
+            height: restingFrame.height
         )
     }
 

@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 控制中心快捷磁贴：可见顺序 + 隐藏顺序（PRODUCT §6.1 编辑控制）。
+/// 控制中心快捷磁贴 + 底栏常驻显隐（PRODUCT §6.1 编辑控制）。
 @MainActor
 final class ControlCenterLayoutStore: ObservableObject {
     static let shared = ControlCenterLayoutStore()
@@ -17,10 +17,16 @@ final class ControlCenterLayoutStore: ObservableObject {
     private enum Key {
         static let visible = "controlCenter.tileVisibleOrder.v1"
         static let hidden = "controlCenter.tileHiddenOrder.v1"
+        static let showsPeripherals = "controlCenter.showsPeripherals.v1"
+        static let showsWorldClock = "controlCenter.showsWorldClock.v1"
     }
 
     @Published private(set) var visibleOrder: [MenuControlCenterTileID]
     @Published private(set) var hiddenOrder: [MenuControlCenterTileID]
+    /// 底栏外设电量区是否显示（默认开）。
+    @Published private(set) var showsPeripherals: Bool
+    /// 底栏世界时钟摘要是否显示（默认开）。
+    @Published private(set) var showsWorldClock: Bool
     /// 编辑态：显示加减号与隐藏区；关面板不保留。
     @Published private(set) var isEditing = false
 
@@ -28,9 +34,13 @@ final class ControlCenterLayoutStore: ObservableObject {
         let loaded = Self.load()
         visibleOrder = loaded.visible
         hiddenOrder = loaded.hidden
+        showsPeripherals = loaded.showsPeripherals
+        showsWorldClock = loaded.showsWorldClock
         AppLog.debug("ControlCenter", "磁贴布局已加载", [
             "visible": visibleOrder.count,
-            "hidden": hiddenOrder.count
+            "hidden": hiddenOrder.count,
+            "peripherals": showsPeripherals ? 1 : 0,
+            "worldClock": showsWorldClock ? 1 : 0
         ])
     }
 
@@ -41,6 +51,18 @@ final class ControlCenterLayoutStore: ObservableObject {
 
     var hiddenRows: [[MenuControlCenterTileID]] {
         Self.chunk(hiddenOrder, size: 2)
+    }
+
+    /// 未显示区是否有内容（磁贴或常驻）。
+    var hasHiddenItems: Bool {
+        !hiddenOrder.isEmpty || !showsPeripherals || !showsWorldClock
+    }
+
+    func isResidentVisible(_ id: ControlCenterResidentID) -> Bool {
+        switch id {
+        case .peripherals: return showsPeripherals
+        case .worldClock: return showsWorldClock
+        }
     }
 
     func setEditing(_ editing: Bool) {
@@ -81,6 +103,34 @@ final class ControlCenterLayoutStore: ObservableObject {
         ControlCenterPanelController.shared.relayoutMainIfPresented(reason: "showTile")
     }
 
+    func hideResident(_ id: ControlCenterResidentID) {
+        switch id {
+        case .peripherals:
+            guard showsPeripherals else { return }
+            showsPeripherals = false
+        case .worldClock:
+            guard showsWorldClock else { return }
+            showsWorldClock = false
+        }
+        persist()
+        AppLog.info("ControlCenter", "常驻隐藏", ["id": id.rawValue])
+        ControlCenterPanelController.shared.relayoutMainIfPresented(reason: "hideResident")
+    }
+
+    func showResident(_ id: ControlCenterResidentID) {
+        switch id {
+        case .peripherals:
+            guard !showsPeripherals else { return }
+            showsPeripherals = true
+        case .worldClock:
+            guard !showsWorldClock else { return }
+            showsWorldClock = true
+        }
+        persist()
+        AppLog.info("ControlCenter", "常驻显示", ["id": id.rawValue])
+        ControlCenterPanelController.shared.relayoutMainIfPresented(reason: "showResident")
+    }
+
     /// 同区拖排：把 `dragged` 移到 `target` 位置。
     @discardableResult
     func move(dragged: MenuControlCenterTileID, onto target: MenuControlCenterTileID) -> Bool {
@@ -114,6 +164,8 @@ final class ControlCenterLayoutStore: ObservableObject {
     func restoreDefaults() {
         visibleOrder = Self.defaultVisibleOrder
         hiddenOrder = []
+        showsPeripherals = true
+        showsWorldClock = true
         persist()
         AppLog.info("ControlCenter", "磁贴布局已恢复默认")
         ControlCenterPanelController.shared.relayoutMainIfPresented(reason: "restoreDefaults")
@@ -124,15 +176,31 @@ final class ControlCenterLayoutStore: ObservableObject {
     private func persist() {
         UserDefaults.standard.set(visibleOrder.map(\.rawValue), forKey: Key.visible)
         UserDefaults.standard.set(hiddenOrder.map(\.rawValue), forKey: Key.hidden)
+        UserDefaults.standard.set(showsPeripherals, forKey: Key.showsPeripherals)
+        UserDefaults.standard.set(showsWorldClock, forKey: Key.showsWorldClock)
     }
 
-    private static func load() -> (visible: [MenuControlCenterTileID], hidden: [MenuControlCenterTileID]) {
+    private static func load() -> (
+        visible: [MenuControlCenterTileID],
+        hidden: [MenuControlCenterTileID],
+        showsPeripherals: Bool,
+        showsWorldClock: Bool
+    ) {
         let all = Set(MenuControlCenterTileID.allCases)
         let storedVisible = (UserDefaults.standard.array(forKey: Key.visible) as? [String]) ?? []
         let storedHidden = (UserDefaults.standard.array(forKey: Key.hidden) as? [String]) ?? []
+        // 缺省 key → 默认显示（首次升级兼容）。
+        let peripherals: Bool = {
+            guard UserDefaults.standard.object(forKey: Key.showsPeripherals) != nil else { return true }
+            return UserDefaults.standard.bool(forKey: Key.showsPeripherals)
+        }()
+        let worldClock: Bool = {
+            guard UserDefaults.standard.object(forKey: Key.showsWorldClock) != nil else { return true }
+            return UserDefaults.standard.bool(forKey: Key.showsWorldClock)
+        }()
 
         if storedVisible.isEmpty, storedHidden.isEmpty {
-            return (defaultVisibleOrder, [])
+            return (defaultVisibleOrder, [], peripherals, worldClock)
         }
 
         var visible = storedVisible.compactMap(MenuControlCenterTileID.init(rawValue:))
@@ -149,7 +217,7 @@ final class ControlCenterLayoutStore: ObservableObject {
         // 剔除已废弃 id。
         visible = visible.filter { all.contains($0) }
         hidden = hidden.filter { all.contains($0) }
-        return (visible, hidden)
+        return (visible, hidden, peripherals, worldClock)
     }
 
     static func chunk(_ ids: [MenuControlCenterTileID], size: Int) -> [[MenuControlCenterTileID]] {

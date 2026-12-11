@@ -1,9 +1,19 @@
 import SwiftUI
 
-/// 屏底弹层：宽=屏宽，高约 200（PRODUCT §6.1）；右上角设置钮深链配置页。
+/// 屏底弹层：宽=屏宽，高约 200；左上/右上圆角；右上角设置钮深链配置页（PRODUCT §6.1）。
 struct ControlCenterBottomSheetRoot: View {
     let sheet: ControlCenterActions.BottomSheet
     var onClose: () -> Void
+
+    private var sheetShape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            topLeadingRadius: ControlCenterChrome.bottomSheetTopCornerRadius,
+            bottomLeadingRadius: 0,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: ControlCenterChrome.bottomSheetTopCornerRadius,
+            style: .continuous
+        )
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -63,10 +73,11 @@ struct ControlCenterBottomSheetRoot: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(.dark)
         .background {
-            Rectangle()
+            sheetShape
                 .fill(.ultraThinMaterial)
                 .shadow(color: .black.opacity(0.2), radius: 16, y: -4)
         }
+        .clipShape(sheetShape)
         .onAppear {
             AppLog.debug("ControlCenter", "底栏内容出现", ["sheet": sheet.rawValue])
             switch sheet {

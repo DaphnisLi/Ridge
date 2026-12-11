@@ -744,6 +744,12 @@ enum L10n {
         static var moduleBatterySummary: String {
             tr("control_deck.module.battery_summary", "有外设时先提示，点进后查看电量；低电与满电亦经瞬时通知")
         }
+        static var batterySettingsRetired: String {
+            tr(
+                "control_deck.battery_settings_retired",
+                "外设电量已改到菜单栏控制中心展示，不再需要单独设置页。"
+            )
+        }
         static var moduleVolume: String { tr("control_deck.module.volume", "输出音量") }
         static var moduleProjects: String { tr("control_deck.module.projects", "项目释放") }
         static var moduleShelf: String { tr("control_deck.module.shelf", "货架与剪贴板") }
@@ -890,7 +896,7 @@ enum L10n {
         static var pinnedSubtitle: String {
             tr(
                 "world_clock.pinned.subtitle",
-                "拖拽左侧手柄调整顺序，可修改别名；建议固钉 3～4 个"
+                "拖拽左侧手柄调整顺序，可修改别名；控制中心摘要最多显示前 4 个，其余在底栏弹层左右滑动查看"
             )
         }
         static var pinnedEmpty: String {
@@ -4125,6 +4131,9 @@ enum L10n {
         static var volume: String { tr("control_center.volume", "输出音量") }
         static var projects: String { tr("control_center.projects", "项目释放") }
         static var worldClockSection: String { tr("control_center.world_clock_section", "世界时钟") }
+        static var peripheralsSection: String {
+            tr("control_center.peripherals_section", "外设电量")
+        }
         static var macBattery: String { tr("control_center.mac_battery", "本机") }
         static var noPeripherals: String { tr("control_center.no_peripherals", "暂无外设") }
         static var noWorldClocks: String { tr("control_center.no_world_clocks", "未添加城市") }

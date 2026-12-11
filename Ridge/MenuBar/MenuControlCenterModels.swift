@@ -44,6 +44,21 @@ enum MenuControlCenterTileID: String, CaseIterable, Identifiable {
     }
 }
 
+/// 控制中心底栏常驻模块（编辑控制可显隐；不参与磁贴拖排）。
+enum ControlCenterResidentID: String, CaseIterable, Identifiable {
+    case peripherals
+    case worldClock
+
+    var id: String { rawValue }
+
+    var symbolName: String {
+        switch self {
+        case .peripherals: return "battery.100"
+        case .worldClock: return "globe"
+        }
+    }
+}
+
 enum MenuControlCenterSheetKind: String, Identifiable {
     case shelf
     case stocks

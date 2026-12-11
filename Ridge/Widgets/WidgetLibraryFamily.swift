@@ -17,13 +17,14 @@ enum WidgetLibraryLayout {
         "builtin.screenRecord",
     ]
 
-    /// 控制中心底栏专属：不进小组件库、日常不上岛（§5.4）。
+    /// 控制中心底栏专属：不进小组件库、日常不上岛（§5.4 / §6）。
     static let bottomPresentationOnlyIDs: Set<WidgetID> = [
         "builtin.worldClock",
         "builtin.stocks",
         "system.controlDeck.shelf",
         "system.controlDeck.volume",
         "system.controlDeck.projects",
+        "system.controlDeck.battery",
     ]
 
     static func isDeveloperWidget(_ widgetID: WidgetID) -> Bool {
@@ -113,12 +114,12 @@ enum WidgetLibraryFamily: String, CaseIterable, Identifiable, Hashable {
              "builtin.downloadComplete",
              "builtin.copiedNotice":
             return .tip
-        case "system.controlDeck.battery",
-             "builtin.media":
+        case "builtin.media":
             return .live
         case "system.controlDeck.volume",
              "system.controlDeck.projects",
              "system.controlDeck.shelf",
+             "system.controlDeck.battery",
              "builtin.focusTimer",
              "builtin.worldClock",
              "builtin.stocks":
