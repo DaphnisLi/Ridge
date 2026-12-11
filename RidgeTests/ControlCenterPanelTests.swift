@@ -74,6 +74,30 @@ final class ControlCenterPanelTests: XCTestCase {
             ControlCenterChrome.bottomSheetWindowLevel.rawValue,
             Int(CGWindowLevelForKey(.dockWindow))
         )
+        // 可 key 弹层禁 transient，否则失焦被系统秒收（召唤打不开）。
+        XCTAssertFalse(
+            ControlCenterChrome.bottomSheetCollectionBehavior.contains(.transient),
+            "bottom sheet must not use .transient"
+        )
+        XCTAssertTrue(
+            ControlCenterChrome.bottomSheetCollectionBehavior.contains(.canJoinAllSpaces)
+        )
+        XCTAssertTrue(
+            ControlCenterChrome.bottomSheetCollectionBehavior.contains(.fullScreenAuxiliary)
+        )
+        // 无边框 NSPanel 默认不能 key；屏底须用可 key 子类，否则搜索无法输入。
+        let sheetPanel = ControlCenterBottomSheetPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 100, height: 80),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        XCTAssertTrue(sheetPanel.canBecomeKey, "bottom sheet panel must become key for search")
+        XCTAssertFalse(sheetPanel.canBecomeMain)
+        XCTAssertFalse(
+            sheetPanel.becomesKeyOnlyIfNeeded,
+            "becomesKeyOnlyIfNeeded must be false or keyboard/IME never reaches search"
+        )
         XCTAssertEqual(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.3744, accuracy: 0.001)
         XCTAssertGreaterThan(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.08)
         XCTAssertLessThan(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.55)
@@ -94,6 +118,10 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterTipOpacity, 0.72, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY, -16, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardToolbarTopPadding, 28, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardBounceInset, 10, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardPageHorizontalPadding, 10, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardTapScale, 1.02, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardTapLiftY, -1, accuracy: 0.1)
         // tip 上移量 + 约半高气泡 < 顶留白，避免裁切。
         XCTAssertLessThan(
             abs(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY) + 12,

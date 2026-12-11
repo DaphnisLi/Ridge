@@ -77,7 +77,7 @@ enum ControlCenterActions {
     }
 
     static func presentBottomSheet(_ sheet: BottomSheet) {
-        AppLog.info("ControlCenter", "打开底栏弹层", ["sheet": sheet.rawValue])
+        AppLog.warn("ControlCenter", "打开底栏弹层", ["sheet": sheet.rawValue])
         ControlCenterPanelController.shared.dismiss(reason: "sheet:\(sheet.rawValue)")
         ControlCenterPanelController.shared.presentBottomSheet(sheet)
     }

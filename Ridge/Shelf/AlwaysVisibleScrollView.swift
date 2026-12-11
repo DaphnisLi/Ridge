@@ -126,46 +126,65 @@ final class WheelScrollMonitor {
     private var monitor: Any?
     private var models: [UUID: ManualScrollModel] = [:]
 
+    private var globalMonitor: Any?
+
     func acquire(_ model: ManualScrollModel) {
         models[model.id] = model
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self else { return event }
-            // 有注册滚动区就处理（控制台 + 媒体路由/列表）；勿再限 isControlDeckPage。
-            guard !self.models.isEmpty else { return event }
-
-            let dx: CGFloat
-            let dy: CGFloat
-            if event.hasPreciseScrollingDeltas {
-                dx = event.scrollingDeltaX
-                dy = event.scrollingDeltaY
-            } else {
-                dx = event.deltaX * 10
-                dy = event.deltaY * 10
+        if monitor == nil {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                guard let self else { return event }
+                return self.handleWheel(event, consume: true) ? nil : event
             }
-            guard abs(dy) >= abs(dx), abs(dy) > 0.05 else { return event }
-
-            let mouse = NSEvent.mouseLocation
-            // 优先滚指针下方那一栏，避免左右两栏一起动。
-            let hit = self.models.values.first {
-                $0.maxOffset > 1 && $0.screenFrame.insetBy(dx: -6, dy: -6).contains(mouse)
-            }
-            if let hit {
-                hit.applyWheel(deltaY: dy)
-                // 纵滑无左键：通知岛刷新保展开宽限，避免滚一半误收。
-                IslandController.shared?.noteContentScrollActivity(reason: "listWheel")
-                return nil
-            }
-            return event
         }
-        AppLog.info("Scroll", "滚轮监视已启动", ["regions": models.count])
+        // 非激活浮层上 local 常收不到滚轮；global 作备份（不能吞事件，只驱动 offset）。
+        if globalMonitor == nil {
+            globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                _ = self?.handleWheel(event, consume: false)
+            }
+        }
+        AppLog.info("Scroll", "滚轮监视已启动", [
+            "regions": models.count,
+            "global": globalMonitor != nil
+        ])
+    }
+
+    @discardableResult
+    private func handleWheel(_ event: NSEvent, consume: Bool) -> Bool {
+        guard !models.isEmpty else { return false }
+        let dx: CGFloat
+        let dy: CGFloat
+        if event.hasPreciseScrollingDeltas {
+            dx = event.scrollingDeltaX
+            dy = event.scrollingDeltaY
+        } else {
+            dx = event.deltaX * 10
+            dy = event.deltaY * 10
+        }
+        guard abs(dy) >= abs(dx), abs(dy) > 0.05 else { return false }
+
+        let mouse = NSEvent.mouseLocation
+        let hit = models.values.first {
+            $0.maxOffset > 1 && $0.screenFrame.insetBy(dx: -6, dy: -6).contains(mouse)
+        }
+        guard let hit else { return false }
+        hit.applyWheel(deltaY: dy)
+        if consume {
+            IslandController.shared?.noteContentScrollActivity(reason: "listWheel")
+        }
+        return true
     }
 
     func release(_ model: ManualScrollModel) {
         models.removeValue(forKey: model.id)
-        guard models.isEmpty, let monitor else { return }
-        NSEvent.removeMonitor(monitor)
-        self.monitor = nil
+        guard models.isEmpty else { return }
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+        if let globalMonitor {
+            NSEvent.removeMonitor(globalMonitor)
+            self.globalMonitor = nil
+        }
         AppLog.info("Scroll", "滚轮监视已停止")
     }
 }

@@ -46,7 +46,6 @@ struct ShelfClipboardDeckView: View {
                 .frame(height: 1)
 
             let rows = filteredClipboardRows
-            let hasQuery = !clipboardSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             if clipboard.items.isEmpty {
                 Text(L10n.Shelf.clipboardEmpty)
                     .font(.system(size: 11))
@@ -58,12 +57,16 @@ struct ShelfClipboardDeckView: View {
                     .foregroundStyle(secondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else {
-                // 非 Lazy：AlwaysVisibleScrollView 靠内容固有高测 maxOffset；LazyVGrid 常只报视口高导致滚不动。
-                AlwaysVisibleScrollView(viewportFill: nil, usesCompositingGroup: false) {
+                // 屏底可 key 面板用系统 ScrollView（岛内 AlwaysVisible 依赖 local 滚轮，底栏常丢事件）。
+                ScrollView(.vertical, showsIndicators: true) {
                     clipboardGrid(rows)
+                        // 左右内留给 scale 回弹；禁贴视口硬边被裁成「左边界」。
+                        .padding(.horizontal, ControlCenterChrome.bottomSheetClipboardBounceInset)
+                        .padding(.bottom, 4)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .id("\(clipboardCategory.rawValue):\(hasQuery ? clipboardSearch : "browse")")
+                // 勿把搜索文案写进 id：中文上屏后 id 一变整表重建 → 搜索框失焦。
+                .id(clipboardCategory.rawValue)
             }
         }
         .onChange(of: clipboardSearch) { _, query in
@@ -81,7 +84,7 @@ struct ShelfClipboardDeckView: View {
                 "matches": filteredClipboardRows.count
             ])
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, ControlCenterChrome.bottomSheetClipboardPageHorizontalPadding)
         // 顶留白给筛选 tip（气泡贴近钮，但仍须完整露出）。
         .padding(.top, ControlCenterChrome.bottomSheetClipboardToolbarTopPadding)
         .padding(.bottom, 8)
@@ -172,27 +175,29 @@ struct ShelfClipboardDeckView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(secondaryText)
                 .allowsHitTesting(false)
+            // AppKit 字段：点击时主动升 key + firstResponder（SwiftUI TextField 在浮层上常丢焦）。
             ShelfClipboardSearchField(
                 text: $clipboardSearch,
                 placeholder: L10n.Shelf.clipboardSearchPlaceholder,
                 lightChrome: false
             )
             .frame(maxWidth: .infinity, minHeight: 16, maxHeight: 18)
-            if !clipboardSearch.isEmpty {
-                Button {
-                    clipboardSearch = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 10))
-                        .foregroundStyle(tertiaryText)
-                }
-                .buttonStyle(.plain)
-                .help(L10n.Shelf.clipboardSearchClear)
+            // 清除钮始终占位：有字才显示；条件插入会改 HStack 结构 → 中文上屏后搜索框失焦。
+            Button {
+                clipboardSearch = ""
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(tertiaryText)
             }
+            .buttonStyle(.plain)
+            .opacity(clipboardSearch.isEmpty ? 0 : 1)
+            .allowsHitTesting(!clipboardSearch.isEmpty)
+            .accessibilityHidden(clipboardSearch.isEmpty)
+            .help(L10n.Shelf.clipboardSearchClear)
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // 玻璃仅装饰；勿 contentShape 整卡抢 NSTextField 命中。
         .background { ControlCenterClearGlassBackground() }
         .overlay { ControlCenterTileEdgeHairlinesOverlay().allowsHitTesting(false) }
         .accessibilityLabel(L10n.Shelf.clipboardSearchPlaceholder)
@@ -307,9 +312,17 @@ struct ShelfClipboardDeckView: View {
         .background { ControlCenterClearGlassBackground() }
         .overlay { ControlCenterTileEdgeHairlinesOverlay() }
         .contentShape(Capsule())
-        .scaleEffect(bouncingClipboardID == item.id ? 1.045 : 1)
-        .offset(y: bouncingClipboardID == item.id ? -2.5 : 0)
-        .animation(.spring(response: 0.22, dampingFraction: 0.42), value: bouncingClipboardID == item.id)
+        .scaleEffect(
+            bouncingClipboardID == item.id
+                ? ControlCenterChrome.bottomSheetClipboardTapScale
+                : 1
+        )
+        .offset(
+            y: bouncingClipboardID == item.id
+                ? ControlCenterChrome.bottomSheetClipboardTapLiftY
+                : 0
+        )
+        .animation(.spring(response: 0.20, dampingFraction: 0.55), value: bouncingClipboardID == item.id)
         .contentShape(Rectangle())
         .onTapGesture {
             playBounce(id: item.id) {

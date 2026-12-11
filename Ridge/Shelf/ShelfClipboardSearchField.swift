@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// 剪贴板搜索：AppKit 字段热区严格钳在宿主 bounds 内。
-/// SwiftUI `TextField` 在浮层 NSPanel 上常把可点区域扩到宿主外。
+/// 剪贴板搜索：`NSTextField` + 岛上同款获焦（`IslandInteractionFocus.prepare`）。
+/// 编辑时把弹层临时降到 `statusBar`（仍高于坞），避免 `popUpMenu` 挡输入法/击键。
 struct ShelfClipboardSearchField: NSViewRepresentable {
     @Binding var text: String
     var placeholder: String
@@ -13,121 +13,218 @@ struct ShelfClipboardSearchField: NSViewRepresentable {
         Coordinator(self)
     }
 
-    func makeNSView(context: Context) -> ShelfClipboardSearchHost {
-        let host = ShelfClipboardSearchHost()
-        host.applyChrome(light: lightChrome)
-        host.searchField.placeholderAttributedString = Self.placeholderAttrs(placeholder, light: lightChrome)
-        host.searchField.stringValue = text
-        host.searchField.delegate = context.coordinator
-        context.coordinator.field = host.searchField
-        return host
-    }
-
-    func updateNSView(_ host: ShelfClipboardSearchHost, context: Context) {
-        context.coordinator.parent = self
-        host.applyChrome(light: lightChrome)
-        if host.searchField.stringValue != text {
-            host.searchField.stringValue = text
-        }
-        host.searchField.placeholderAttributedString = Self.placeholderAttrs(placeholder, light: lightChrome)
-    }
-
-    private static func placeholderAttrs(_ text: String, light: Bool) -> NSAttributedString {
-        NSAttributedString(
-            string: text,
-            attributes: [
-                .foregroundColor: light
-                    ? NSColor.black.withAlphaComponent(0.35)
-                    : NSColor.white.withAlphaComponent(0.35),
-                .font: NSFont.systemFont(ofSize: 10)
-            ]
-        )
-    }
-
-    final class Coordinator: NSObject, NSTextFieldDelegate {
-        var parent: ShelfClipboardSearchField
-        weak var field: NSTextField?
-
-        init(_ parent: ShelfClipboardSearchField) {
-            self.parent = parent
-        }
-
-        func controlTextDidChange(_ obj: Notification) {
-            let value = (obj.object as? NSTextField)?.stringValue ?? ""
-            if parent.text != value {
-                parent.text = value
-            }
-        }
-
-        func controlTextDidBeginEditing(_ obj: Notification) {
-            AppLog.info("Clipboard", "搜索框已获焦")
-        }
-    }
-}
-
-/// 宿主自己做 hitTest 钳制；内部字段不得超出 bounds 抢点击。
-final class ShelfClipboardSearchHost: NSView {
-    let searchField: NSTextField = {
-        let field = NSTextField(string: "")
+    func makeNSView(context: Context) -> ShelfClipboardSearchTextField {
+        let field = ShelfClipboardSearchTextField(string: text)
         field.isBordered = false
         field.isBezeled = false
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = .systemFont(ofSize: 10)
-        field.textColor = NSColor.white.withAlphaComponent(0.88)
-        field.backgroundColor = .clear
-        field.lineBreakMode = .byClipping
-        field.cell?.wraps = false
+        field.delegate = context.coordinator
+        field.maximumNumberOfLines = 1
         field.cell?.isScrollable = true
-        field.cell?.usesSingleLineMode = true
+        field.cell?.wraps = false
+        field.refusesFirstResponder = false
         field.isEditable = true
         field.isSelectable = true
+        field.placeholderString = placeholder
+        field.applyChrome(light: lightChrome)
+        context.coordinator.field = field
         return field
-    }()
+    }
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        layer?.backgroundColor = NSColor.clear.cgColor
-        addSubview(searchField)
-        searchField.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            searchField.leadingAnchor.constraint(equalTo: leadingAnchor),
-            searchField.trailingAnchor.constraint(equalTo: trailingAnchor),
-            searchField.centerYAnchor.constraint(equalTo: centerYAnchor)
+    func updateNSView(_ field: ShelfClipboardSearchTextField, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.field = field
+        field.applyChrome(light: lightChrome)
+        if field.placeholderString != placeholder {
+            field.placeholderString = placeholder
+        }
+        // 编辑中（含中文组字）禁止回写，否则掐 field editor / IME。
+        if field.currentEditor() == nil, field.stringValue != text {
+            field.stringValue = text
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: ShelfClipboardSearchField
+        weak var field: ShelfClipboardSearchTextField?
+
+        init(_ parent: ShelfClipboardSearchField) {
+            self.parent = parent
+        }
+
+        func controlTextDidBeginEditing(_ obj: Notification) {
+            guard let field = obj.object as? ShelfClipboardSearchTextField else { return }
+            ShelfClipboardSearchFocus.enterEditing(window: field.window)
+            IslandInteractionFocus.prepare(window: field.window, reason: "clipboardSearch.begin")
+            let editor = field.currentEditor() as? NSTextView
+            AppLog.warn("Clipboard", "搜索框已获焦", [
+                "isKey": field.window?.isKeyWindow ?? false,
+                "editor": editor != nil,
+                "editorInputContext": editor?.inputContext != nil,
+                "fieldInputContext": field.inputContext != nil,
+                "level": field.window?.level.rawValue ?? -1
+            ])
+        }
+
+        func controlTextDidEndEditing(_ obj: Notification) {
+            guard let field = obj.object as? ShelfClipboardSearchTextField else { return }
+            parent.text = field.stringValue
+            ShelfClipboardSearchFocus.leaveEditing(window: field.window)
+            AppLog.warn("Clipboard", "搜索框结束编辑", [
+                "len": field.stringValue.count,
+                "level": field.window?.level.rawValue ?? -1
+            ])
+        }
+
+        func controlTextDidChange(_ obj: Notification) {
+            guard let field = obj.object as? ShelfClipboardSearchTextField else { return }
+            // 组字期 field.stringValue 可能仍是旧串；以 editor 为准，有 marked 则不推绑定。
+            if let editor = field.currentEditor() as? NSTextView, editor.hasMarkedText() {
+                return
+            }
+            let value = field.stringValue
+            if parent.text != value {
+                parent.text = value
+            }
+        }
+    }
+}
+
+/// 编辑期临时降窗级：默认 `popUpMenu` 压坞，但经常导致击键/IME 进不了搜索。
+enum ShelfClipboardSearchFocus {
+    private static var isEditing = false
+
+    static func enterEditing(window: NSWindow?) {
+        guard !isEditing else { return }
+        isEditing = true
+        guard let window else { return }
+        let previous = window.level
+        window.level = .statusBar
+        AppLog.warn("Clipboard", "搜索编辑降窗级", [
+            "from": previous.rawValue,
+            "to": window.level.rawValue,
+            "isKey": window.isKeyWindow
         ])
     }
 
-    func applyChrome(light: Bool) {
-        searchField.textColor = light
-            ? NSColor.black.withAlphaComponent(0.88)
-            : NSColor.white.withAlphaComponent(0.88)
+    static func leaveEditing(window: NSWindow?) {
+        guard isEditing else { return }
+        isEditing = false
+        guard let window else { return }
+        window.level = ControlCenterChrome.bottomSheetWindowLevel
+        AppLog.warn("Clipboard", "搜索结束恢复窗级", [
+            "level": window.level.rawValue
+        ])
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: 16)
+    /// 关弹层时复位，避免下次开层仍停在 statusBar。
+    static func resetIfNeeded(window: NSWindow?) {
+        isEditing = false
+        guard let window else { return }
+        if window.level != ControlCenterChrome.bottomSheetWindowLevel {
+            window.level = ControlCenterChrome.bottomSheetWindowLevel
+        }
     }
+}
+
+/// 单行搜索：首击即 prepare + firstResponder（对齐 `FocusTimerIslandTextField`）。
+final class ShelfClipboardSearchTextField: NSTextField {
+    private var lightChrome = false
 
     override var acceptsFirstResponder: Bool { true }
 
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        // 点击钳在宿主内，避免字段热区外溢盖住右侧工具按钮。
-        guard !isHidden, alphaValue > 0.01, bounds.contains(point) else { return nil }
-        return searchField
-    }
-
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    override func mouseDown(with event: NSEvent) {
-        // 屏底弹层是 nonactivatingPanel：点搜索须主动升 key，否则无法打字。
-        if let window, !window.isKeyWindow {
-            window.makeKeyAndOrderFront(nil)
-            AppLog.debug("Clipboard", "搜索框点击，弹层升 key")
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .iBeam)
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.iBeam.set()
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok {
+            applyCaretColor()
+            if let editor = currentEditor() as? NSTextView {
+                editor.insertionPointColor = insertionPointColorForChrome()
+                let end = (stringValue as NSString).length
+                editor.setSelectedRange(NSRange(location: end, length: 0))
+            }
         }
-        window?.makeFirstResponder(searchField)
-        searchField.mouseDown(with: event)
+        return ok
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        ShelfClipboardSearchFocus.enterEditing(window: window)
+        IslandInteractionFocus.prepare(window: window, reason: "clipboardSearch.mouseDown")
+        let became = window?.makeFirstResponder(self) ?? false
+        AppLog.warn("Clipboard", "搜索框请求获焦", [
+            "reason": "mouseDown",
+            "ok": became,
+            "isKey": window?.isKeyWindow ?? false,
+            "appActive": NSApp.isActive,
+            "policy": NSApp.activationPolicy() == .regular ? "regular" : "other",
+            "first": window?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil",
+            "hasEditor": currentEditor() != nil,
+            "editorInputContext": (currentEditor() as? NSTextView)?.inputContext != nil,
+            "level": window?.level.rawValue ?? -1
+        ])
+        applyCaretColor()
+        super.mouseDown(with: event)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let fr = self.window?.firstResponder
+            if fr !== self, fr !== self.currentEditor() {
+                IslandInteractionFocus.prepare(window: self.window, reason: "clipboardSearch.retry")
+                _ = self.window?.makeFirstResponder(self)
+            }
+            self.applyCaretColor()
+            if let editor = self.currentEditor() as? NSTextView {
+                editor.inputContext?.activate()
+                let end = (self.stringValue as NSString).length
+                editor.setSelectedRange(NSRange(location: end, length: 0))
+                AppLog.warn("Clipboard", "搜索框异步补聚焦", [
+                    "isKey": self.window?.isKeyWindow ?? false,
+                    "editorInputContext": editor.inputContext != nil,
+                    "level": self.window?.level.rawValue ?? -1
+                ])
+            }
+        }
+    }
+
+    func applyChrome(light: Bool) {
+        lightChrome = light
+        textColor = light
+            ? NSColor.black.withAlphaComponent(0.88)
+            : NSColor.white.withAlphaComponent(0.88)
+        applyCaretColor()
+        let placeholderColor = light
+            ? NSColor.black.withAlphaComponent(0.35)
+            : NSColor.white.withAlphaComponent(0.35)
+        if let raw = placeholderString, !raw.isEmpty {
+            placeholderAttributedString = NSAttributedString(
+                string: raw,
+                attributes: [
+                    .foregroundColor: placeholderColor,
+                    .font: font ?? .systemFont(ofSize: 10)
+                ]
+            )
+        }
+    }
+
+    private func insertionPointColorForChrome() -> NSColor {
+        lightChrome
+            ? NSColor.black.withAlphaComponent(0.9)
+            : NSColor.white.withAlphaComponent(0.9)
+    }
+
+    private func applyCaretColor() {
+        if let editor = currentEditor() as? NSTextView {
+            editor.insertionPointColor = insertionPointColorForChrome()
+        }
     }
 }

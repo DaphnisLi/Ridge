@@ -147,6 +147,12 @@ enum RecurringRegressionManifest {
             testNamePrefixes: [
                 "test_downloadPeninsulaProgress_"
             ]
+        ),
+        Entry(
+            id: "bottom-sheet-instant-dismiss-on-open",
+            testNamePrefixes: [
+                "test_controlCenter_bottomSheet"
+            ]
         )
     ]
 
@@ -176,6 +182,7 @@ enum RecurringRegressionManifest {
         names.append(contentsOf: testMethodNames(in: IslandNoticeLayoutMatrixTests.self))
         names.append(contentsOf: testMethodNames(in: IslandNoticeBehaviorTests.self))
         names.append(contentsOf: testMethodNames(in: IslandDisplayPolicyTests.self))
+        names.append(contentsOf: testMethodNames(in: ControlCenterPanelTests.self))
         return names
     }
 

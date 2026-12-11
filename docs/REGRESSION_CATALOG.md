@@ -40,6 +40,7 @@
 | `media-capsule-expanded-clipped` | 媒体展开裁切底栏 / 角钮缺失 | 5 | 底栏裁切；底空黑；开路由晃；顶距/虚高下限 | 禁无 chrome report；顶上探公式；`bottomInset` 2；进度↔钮 0；`idealContentHeight`；禁动 Locked `contentBottom`；`test_uiStyleLock_mediaExpandedPanel` |
 | `launch-quiet-tip-flood` | 冷启动刷环境 tip / 晚到接入 tip | 2 | 启动或十余秒内外设接入连弹 | 12s present 静默 + 30s 接入宽限并入已知；`test_islandNoticeBehavior_launchQuiet*` |
 | `download-peninsula-progress-too-tall` | 下载半岛进度不像边缘线 / 未铺满翼宽 | 2 | 底边粗条偏高；进度跟上行 padding 内缩 | 1.5pt 叠翼壳底 overlay 再 clip；`test_downloadPeninsulaProgress_*` |
+| `bottom-sheet-instant-dismiss-on-open` | 点磁贴召唤屏底弹层秒关 / 闪退 | 3 | 底栏闪一下就没；或一点剪贴板整 App SIGSEGV | 禁 `.transient`；松手后再装点外；武装勿 weak 捕获 panel 参数；`test_controlCenter_bottomSheetClearsDock` |
 
 ---
 
@@ -737,13 +738,13 @@
 
 ### clipboard-bottom-sheet-search-dead — 剪贴板屏底搜索无法输入
 
-- **recurring:** false  
-- **occurrences:** 1（2026-12-11）  
-- **症状:** 剪贴板历史弹层搜索框点不进 / 打不出字  
-- **根因倾向:** 屏底 `NSPanel` 为 `nonactivatingPanel` 且未开 `becomesKeyOnlyIfNeeded`；玻璃底 / `contentShape` 抢 NSTextField 命中  
-- **防护:** `becomesKeyOnlyIfNeeded = true`；搜索宿主点击升 key + `makeFirstResponder`；`ControlCenterClearGlassBackground` 整块 `allowsHitTesting(false)`；搜索条勿整卡 `contentShape`  
-- **相关代码:** `ControlCenterPanelController.presentBottomSheet`、`ShelfClipboardSearchHost`、`ShelfClipboardDeckView`  
-- **自动化:** 不强制（occurrences=1）
+- **recurring:** true  
+- **occurrences:** 9（2026-12-11×9：…；makeKey/demote；**`popUpMenu` 窗级挡击键/IME；误查 field.inputContext（应以 field editor 为准）**）  
+- **症状:** 搜索点不进 / 打不出字 / 无 I 型光标；中文组不出；上屏后再按键失焦；列表滚不动  
+- **根因倾向:** 无边框不能 key；accessory；回写掐组字；清钮/id；becomesKeyOnlyIfNeeded；同帧 makeKey；replace demote；**默认 `popUpMenu` 过高导致键盘/输入法进不了搜索**  
+- **防护:** `canBecomeKey` + **`becomesKeyOnlyIfNeeded=false`**；搜索 **NSTextField**（岛上同款 prepare）；编辑期窗级临时 **`statusBar`**、结束恢复 `popUpMenu`；升 regular + makeKeyAndOrderFront；**`replace` 不 demote**；组字禁回写；清钮常占位；ScrollView id 仅 category  
+- **相关代码:** `ControlCenterBottomSheetPanel`、`ShelfClipboardSearchTextField`、`ShelfClipboardSearchFocus`、`ControlCenterPanelController`  
+- **自动化:** `test_controlCenter_bottomSheetClearsDock` 钉 `canBecomeKey` / `becomesKeyOnlyIfNeeded` / 默认窗级 `popUpMenu`
 
 ### bottom-sheet-content-click-through — 屏底弹层内容区点穿下层
 
@@ -755,12 +756,42 @@
 - **相关代码:** `ControlCenterBottomSheetPassthroughView`、`ControlCenterBottomSheetRoot`  
 - **自动化:** `test_controlCenter_bottomSheetClearsDock` 内钉坞带点穿 / 内容区吞点击
 
+### clipboard-bounce-clip-and-ephemeral — 条目回弹被裁 / 搜索失灵 / 重启丢历史
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-11）  
+- **症状:** 点条目回弹被左边硬裁；搜索仍无法输入；退出 App 再开历史清空  
+- **根因倾向:** 滚动视口 `.clipped()` 贴边；屏底 `nonactivatingPanel` 丢焦；`ClipboardHistoryStore` 仅内存  
+- **防护:** 列表左右 `bottomSheetClipboardBounceInset`；弹层 `becomesKeyOnlyIfNeeded` + SwiftUI `TextField`；落盘 `Application Support/Ridge/ClipboardHistory`  
+- **相关代码:** `ShelfClipboardDeckView`、`ControlCenterPanelController.presentBottomSheet`、`ClipboardHistoryStore`  
+- **自动化:** 令牌钉在 `test_controlCenter_bottomSheetClearsDock`；落盘不强制单测（occurrences=1）
+
+### bottom-sheet-instant-dismiss-on-open — 点磁贴召唤屏底弹层秒关
+
+- **recurring:** true  
+- **occurrences:** 3（2026-12-11：① 滑入未完即装点外；② 可 key + `.transient` 失焦秒收；③ 松手武装闭包对 panel 参数 `[weak panel]` → `EXC_BAD_ACCESS` 整 App 崩）  
+- **症状:** 控制中心点剪贴板等磁贴后弹层召唤不出来 / 闪一下就没；或一点就闪退  
+- **根因倾向:** ① 滑入未完窗框在屏底外却已装点外监视；② 为搜索去掉 nonactivating 后仍用 `.transient`，`makeKey` 后岛/其它窗夺焦 → 系统自动收起；③ `armSheetClickOutsideWhenIdle` 嵌套闭包 weak 捕获 `NSPanel` 参数非法 retain  
+- **防护:** 禁 `.transient` + `hidesOnDeactivate=false`（`bottomSheetCollectionBehavior`）；滑入落定且**鼠标松开**后再装点外；武装逻辑只读 `self.sheetPanel`，**禁止**对 panel 参数做 weak 嵌套闭包；打开/落定/关闭打 warn 日志  
+- **相关代码:** `ControlCenterPanelController.presentBottomSheet`、`ControlCenterChrome.bottomSheetCollectionBehavior`  
+- **自动化:** `test_controlCenter_bottomSheetClearsDock` 钉死 collectionBehavior 不含 transient
+
 ---
 
 ## 变更日志
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-11 | 剪贴板搜索编辑期降 statusBar；NSTextField 对齐岛上；catalog →9 |
+| 2026-12-11 | 剪贴板搜索 makeKeyAndOrderFront + 异步重试；replace 不 demote；catalog →8 |
+| 2026-12-11 | 剪贴板搜索改 NSTextView + becomesKeyOnlyIfNeeded=false；catalog →7 |
+| 2026-12-11 | 剪贴板搜索中文上屏失焦：清钮常占位 + ScrollView id 不含 query；catalog →6 |
+| 2026-12-11 | 剪贴板搜索中文 IME：prepare 升 regular + 组字禁回写；`clipboard-bottom-sheet-search-dead` →5 |
+| 2026-12-11 | 屏底 `ControlCenterBottomSheetPanel.canBecomeKey` + 搜索 I 型光标；`clipboard-bottom-sheet-search-dead` →4 |
+| 2026-12-11 | 屏底松手武装改读 `sheetPanel`，修 weak panel 闭包闪退；catalog occurrences→3 |
+| 2026-12-11 | 屏底弹层禁 `.transient` + 松手后再装点外；`bottom-sheet-instant-dismiss-on-open` → recurring |
+| 2026-12-11 | 屏底弹层滑入后再装点外关闭，修秒关；catalog `bottom-sheet-instant-dismiss-on-open` |
+| 2026-12-11 | 剪贴板回弹裁切 / 搜索 / 持久化；catalog `clipboard-bounce-clip-and-ephemeral` |
 | 2026-12-11 | 屏底弹层内容区吞点击（仅坞带点穿）；catalog `bottom-sheet-content-click-through` |
 | 2026-12-11 | 剪贴板屏底搜索无法输入：`becomesKeyOnlyIfNeeded` + 玻璃不抢击；catalog `clipboard-bottom-sheet-search-dead` |
 | 2026-12-06 | 下载半岛进度铺满整翼 + 1.5pt 边缘线；recurring `download-peninsula-progress-too-tall` |

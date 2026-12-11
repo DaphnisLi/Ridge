@@ -195,21 +195,21 @@ final class ControlCenterPanelController {
             screenFrame: screen.frame,
             travelFrame: resting
         )
-        let panel = NSPanel(
+        // 须可成为 key：无边框默认不能 key → 用 BottomSheetPanel；禁 transient；点外滑入后再装。
+        let panel = ControlCenterBottomSheetPanel(
             contentRect: start,
-            styleMask: [.borderless, .nonactivatingPanel],
+            styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
         panel.isFloatingPanel = true
         // popUpMenu(101) > 程序坞(20)；整窗偏白半透明，坞带点穿。
         panel.level = ControlCenterChrome.bottomSheetWindowLevel
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        panel.collectionBehavior = ControlCenterChrome.bottomSheetCollectionBehavior
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        // nonactivating 仍允许点搜索框时升 key，否则 NSTextField 无法输入。
-        panel.becomesKeyOnlyIfNeeded = true
+        panel.hidesOnDeactivate = false
         // 浅色外观，配合偏白半透明罩。
         panel.appearance = NSAppearance(named: .vibrantLight)
         let pass = ControlCenterBottomSheetPassthroughView(frame: NSRect(origin: .zero, size: resting.size))
@@ -224,18 +224,44 @@ final class ControlCenterPanelController {
         panel.setFrame(start, display: true)
         panel.orderFrontRegardless()
         sheetPanel = panel
-        installSheetClickOutsideMonitors()
+        // 剪贴板搜索要 IME：升 regular 后下一拍再 makeKeyAndOrderFront（同帧 isKey 常假）。
+        if sheet == .shelf {
+            if NSApp.activationPolicy() != .regular {
+                NSApp.setActivationPolicy(.regular)
+                AppLog.warn("ControlCenter", "剪贴板弹层已升 regular（IME）")
+            }
+            Self.assertSheetKeyWindow(panel, reason: "shelfPresent")
+        } else {
+            panel.makeKey()
+            AppLog.warn("ControlCenter", "底栏弹层 makeKey", [
+                "sheet": sheet.rawValue,
+                "isKey": panel.isKeyWindow,
+                "canBecomeKey": panel.canBecomeKey,
+                "becomesKeyOnlyIfNeeded": panel.becomesKeyOnlyIfNeeded,
+                "appActive": NSApp.isActive
+            ])
+        }
 
         let duration = ControlCenterChrome.bottomSheetSlideDuration
+        // 滑入未完成时窗框还在屏底外：若立刻装点外监视，指针仍在菜单栏磁贴处会被当成「点外」秒关。
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = duration
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().setFrame(resting, display: true)
-        }, completionHandler: { [weak panel] in
-            (panel?.contentView as? ControlCenterBottomSheetPassthroughView)?
+        }, completionHandler: { [weak self, weak panel] in
+            guard let self, let panel, self.sheetPanel === panel else { return }
+            (panel.contentView as? ControlCenterBottomSheetPassthroughView)?
                 .allowsDockPassthrough = true
+            if sheet == .shelf {
+                Self.assertSheetKeyWindow(panel, reason: "shelfSettled")
+            } else if !panel.isKeyWindow {
+                panel.makeKey()
+            }
+            // 松手后再装点外：避免召唤那一击的残留按下被当成点外。
+            // 只经 self.sheetPanel 取窗，禁止对 panel 参数做 weak 嵌套闭包（曾 EXC_BAD_ACCESS）。
+            self.armSheetClickOutsideWhenIdle(sheet: sheet)
         })
-        AppLog.info("ControlCenter", "底栏弹层已打开", [
+        AppLog.warn("ControlCenter", "底栏弹层已打开", [
             "sheet": sheet.rawValue,
             "x": Int(resting.minX),
             "y": Int(resting.minY),
@@ -247,7 +273,10 @@ final class ControlCenterPanelController {
             "dockLevel": Int(CGWindowLevelForKey(.dockWindow)),
             "contentBottomInset": Int(place.contentBottomInset),
             "aboveDock": Int(ControlCenterChrome.bottomSheetDockClearance),
-            "topCorner": Int(ControlCenterChrome.bottomSheetTopCornerRadius)
+            "topCorner": Int(ControlCenterChrome.bottomSheetTopCornerRadius),
+            "transient": panel.collectionBehavior.contains(.transient) ? 1 : 0,
+            "hidesOnDeactivate": panel.hidesOnDeactivate ? 1 : 0,
+            "clickOutsideDeferredMs": Int(duration * 1000)
         ])
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "ridge.debug.dumpBottomSheet") {
@@ -299,12 +328,14 @@ final class ControlCenterPanelController {
         removeSheetClickOutsideMonitors()
         guard let panel = sheetPanel else { return }
         sheetPanel = nil
+        ShelfClipboardSearchFocus.resetIfNeeded(window: panel)
         (panel.contentView as? ControlCenterBottomSheetPassthroughView)?
             .allowsDockPassthrough = false
         let finish: () -> Void = {
             panel.orderOut(nil)
             panel.contentView = nil
-            AppLog.debug("ControlCenter", "底栏弹层已关闭", ["reason": reason])
+            Self.demoteActivationAfterSheetIfNeeded(reason: reason)
+            AppLog.warn("ControlCenter", "底栏弹层已关闭", ["reason": reason])
         }
         guard animated, let screen = panel.screen ?? NSScreen.main else {
             finish()
@@ -319,6 +350,73 @@ final class ControlCenterPanelController {
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
             panel.animator().setFrame(out, display: true)
         }, completionHandler: finish)
+    }
+
+    /// 搜索曾升 regular；关弹层后若无设置/引导，降回 accessory。
+    /// `replace` 立刻会再开新弹层：禁止异步 demote 冲掉刚升的 regular（否则搜索无 inputContext）。
+    private static func demoteActivationAfterSheetIfNeeded(reason: String) {
+        if reason == "replace" {
+            AppLog.debug("ControlCenter", "替换弹层跳过降 accessory", ["reason": reason])
+            return
+        }
+        DispatchQueue.main.async {
+            if MenuBarController.shared?.isSettingsPresented == true { return }
+            if OnboardingController.shared.isPresenting { return }
+            // 新弹层已打开且仍要 IME：勿降。
+            if ControlCenterPanelController.shared.sheetPanel != nil { return }
+            guard NSApp.activationPolicy() == .regular else { return }
+            NSApp.setActivationPolicy(.accessory)
+            AppLog.warn("ControlCenter", "底栏关闭后降回 accessory", ["reason": reason])
+        }
+    }
+
+    /// 升 regular → 下一拍 activate + makeKeyAndOrderFront；仍非 key 再重试一次。
+    private static func assertSheetKeyWindow(_ panel: NSPanel, reason: String, attempt: Int = 0) {
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
+        DispatchQueue.main.async {
+            guard ControlCenterPanelController.shared.sheetPanel === panel else { return }
+            NSApp.activate(ignoringOtherApps: true)
+            panel.makeKeyAndOrderFront(nil)
+            AppLog.warn("ControlCenter", "底栏弹层 makeKey", [
+                "sheet": "shelf",
+                "reason": reason,
+                "attempt": attempt,
+                "isKey": panel.isKeyWindow,
+                "canBecomeKey": panel.canBecomeKey,
+                "becomesKeyOnlyIfNeeded": panel.becomesKeyOnlyIfNeeded,
+                "appActive": NSApp.isActive,
+                "policy": NSApp.activationPolicy() == .regular ? "regular" : "other"
+            ])
+            if !panel.isKeyWindow, attempt < 2 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    Self.assertSheetKeyWindow(panel, reason: reason, attempt: attempt + 1)
+                }
+            }
+        }
+    }
+
+    /// 滑入落定后：等鼠标按键松开再装点外监视，避免召唤点击误关。
+    private func armSheetClickOutsideWhenIdle(sheet: ControlCenterActions.BottomSheet) {
+        guard let panel = sheetPanel else { return }
+        if NSEvent.pressedMouseButtons != 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                self?.armSheetClickOutsideWhenIdle(sheet: sheet)
+            }
+            return
+        }
+        installSheetClickOutsideMonitors()
+        if !panel.isKeyWindow {
+            panel.makeKey()
+        }
+        AppLog.warn("ControlCenter", "底栏弹层已落定并启用点外关闭", [
+            "sheet": sheet.rawValue,
+            "y": Int(panel.frame.minY),
+            "isKey": panel.isKeyWindow,
+            "canBecomeKey": panel.canBecomeKey ? 1 : 0,
+            "visible": panel.isVisible ? 1 : 0
+        ])
     }
 
     // MARK: - Panel factory

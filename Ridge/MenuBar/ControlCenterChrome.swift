@@ -40,6 +40,11 @@ enum ControlCenterChrome {
     static let bottomSheetSlideDuration: TimeInterval = 0.32
     /// 高于程序坞（dock≈20）。popUpMenu(101) 才能稳定压在坞绘制之上。
     static var bottomSheetWindowLevel: NSWindow.Level { .popUpMenu }
+    /// 屏底弹层 collectionBehavior：**禁止** `.transient`。
+    /// 弹层须可 key（搜索/滚轮）；带 transient 时失焦会被系统自动收起 → 召唤秒关。
+    static var bottomSheetCollectionBehavior: NSWindow.CollectionBehavior {
+        [.canJoinAllSpaces, .fullScreenAuxiliary]
+    }
     /// 整窗偏白半透明罩（含坞带）；无磨砂，仅透明白（相对 0.2496 再 +50%）。
     static let bottomSheetWhiteTintAlpha: CGFloat = 0.3744
     /// 白罩上缘轻阴影：略提朦胧感（相对 0.156 / 24.96 再 +50%）。
@@ -87,6 +92,13 @@ enum ControlCenterChrome {
     static let bottomSheetClipboardFilterTipOffsetY: CGFloat = -16
     /// 顶栏上内边距：须 ≥ tip 露出高度，避免气泡被裁。
     static let bottomSheetClipboardToolbarTopPadding: CGFloat = 28
+    /// 列表左右内留：给点按 scale 回弹留空，禁被滚动视口硬裁。
+    static let bottomSheetClipboardBounceInset: CGFloat = 10
+    /// 剪贴板页左右外边距（勿过大造成无意义「左边框」感）。
+    static let bottomSheetClipboardPageHorizontalPadding: CGFloat = 10
+    /// 点按条目轻回弹：缩放与上移（幅度宜小）。
+    static let bottomSheetClipboardTapScale: CGFloat = 1.02
+    static let bottomSheetClipboardTapLiftY: CGFloat = -1
 
     /// 屏底弹层几何：窗底贴屏幕最底；玻璃铺满窗；内容在顶部 `contentHeight`。
     struct BottomSheetPlacement: Equatable {
@@ -272,6 +284,18 @@ enum ControlCenterPanelLayout {
 final class ControlCenterGlassPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+}
+
+/// 屏底弹层：无边框 `NSPanel` 默认 `canBecomeKey == false`，搜索/滚轮全废；须显式放开。
+final class ControlCenterBottomSheetPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    /// 必须 false：默认 true 时键盘/中文输入法经常进不了弹层。
+    override var becomesKeyOnlyIfNeeded: Bool {
+        get { false }
+        set { /* ignore */ }
+    }
 }
 
 /// 屏底弹层根视图：白罩由 SwiftUI 绘制；本视图只做坞带点穿。

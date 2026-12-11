@@ -41,6 +41,7 @@ xcodebuild test \
   -only-testing:RidgeTests/IslandNoticeBehaviorTests \
   -only-testing:RidgeTests/LockedInvariantsTests \
   -only-testing:RidgeTests/IslandDisplayPolicyTests \
+  -only-testing:RidgeTests/ControlCenterPanelTests \
   >"$LOG" 2>&1 &
 XCODE_PID=$!
 set -e

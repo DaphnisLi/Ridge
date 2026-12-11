@@ -32,9 +32,20 @@ final class ClipboardHistoryStore: ObservableObject {
     private var lastCopiedNoticeAt: Date = .distantPast
     private static let copiedNoticeDedupInterval = LockedInvariants.CopiedNotice.dedupInterval
 
+    private let persistDirectory: URL
+    private let persistIndexURL: URL
+    private var persistWorkItem: DispatchWorkItem?
+
     private init() {
         previewImageCache.countLimit = Self.maxItems
         previewImageCache.totalCostLimit = 8 * 1024 * 1024
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let dir = support.appendingPathComponent("Ridge/ClipboardHistory", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        persistDirectory = dir
+        persistIndexURL = dir.appendingPathComponent("index.json")
+        loadPersisted()
     }
 
     /// 在已写入系统剪贴板后调用：本笔不进灵动岛历史粘贴板。
@@ -112,6 +123,7 @@ final class ClipboardHistoryStore: ObservableObject {
         items[index].pinnedAt = items[index].isPinned ? Date() : nil
         let pinned = items[index].isPinned
         resort()
+        schedulePersist(reason: pinned ? "pin" : "unpin")
         AppLog.info("Clipboard", pinned ? "已置顶" : "已取消置顶", [
             "id": String(id.uuidString.prefix(8)),
             "category": items.first(where: { $0.id == id })?.category.rawValue ?? "?",
@@ -164,8 +176,10 @@ final class ClipboardHistoryStore: ObservableObject {
     func remove(id: UUID) {
         if let item = items.first(where: { $0.id == id }) {
             previewImageCache.removeObject(forKey: item.fingerprint as NSString)
+            removePersistedImageFiles(for: item.id)
         }
         items.removeAll { $0.id == id }
+        schedulePersist(reason: "remove")
         AppLog.debug("Clipboard", "已删除历史条目", ["total": items.count])
     }
 
@@ -174,11 +188,16 @@ final class ClipboardHistoryStore: ObservableObject {
         guard items.count > pinned.count else { return }
         let removed = items.count - pinned.count
         let removedFingerprints = Set(items.filter { !$0.isPinned }.map(\.fingerprint))
+        for item in items where !item.isPinned {
+            previewImageCache.removeObject(forKey: item.fingerprint as NSString)
+            removePersistedImageFiles(for: item.id)
+        }
         for fp in removedFingerprints {
             previewImageCache.removeObject(forKey: fp as NSString)
         }
         items = pinned
         resort()
+        schedulePersist(reason: "clear")
         AppLog.info("Clipboard", "剪贴板历史已清空（保留置顶）", [
             "removed": removed,
             "pinned": pinned.count
@@ -211,6 +230,7 @@ final class ClipboardHistoryStore: ObservableObject {
 
         // 全表去重：相同内容只保留一条，并提到对应分区顶部。
         if dedupeExisting(matching: captured) {
+            schedulePersist(reason: "dedupe")
             presentCopiedNotice(for: captured)
             return
         }
@@ -218,6 +238,7 @@ final class ClipboardHistoryStore: ObservableObject {
         let insertAt = items.firstIndex(where: { !$0.isPinned }) ?? items.count
         items.insert(captured, at: insertAt)
         trimToMaxItems()
+        schedulePersist(reason: "capture")
         let imageBytes = items.reduce(0) { partial, item in
             switch item.payload {
             case .image(let b), .screenshot(let b):
@@ -335,11 +356,233 @@ final class ClipboardHistoryStore: ObservableObject {
         // 优先丢掉最旧的未置顶项；全部置顶时才截断尾部。
         while items.count > Self.maxItems {
             if let index = items.lastIndex(where: { !$0.isPinned }) {
+                removePersistedImageFiles(for: items[index].id)
                 items.remove(at: index)
-            } else {
+            } else if let last = items.last {
+                removePersistedImageFiles(for: last.id)
                 items.removeLast()
             }
         }
+    }
+
+    // MARK: - Persistence（跨重启；PRODUCT §6）
+
+    private struct PersistedIndex: Codable {
+        var items: [PersistedRecord]
+    }
+
+    private struct PersistedRecord: Codable {
+        var id: UUID
+        var createdAt: Date
+        var category: String
+        var preview: String
+        var fingerprint: String
+        var isPinned: Bool
+        var pinnedAt: Date?
+        var kind: String
+        var text: String?
+        var url: String?
+        var hex: String?
+        var colorRGBA: [Double]?
+    }
+
+    private func schedulePersist(reason: String) {
+        persistWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                self?.persistNow(reason: reason)
+            }
+        }
+        persistWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    private func persistNow(reason: String) {
+        var records: [PersistedRecord] = []
+        records.reserveCapacity(items.count)
+        for item in items {
+            guard let record = makePersistedRecord(item) else { continue }
+            records.append(record)
+        }
+        let index = PersistedIndex(items: records)
+        do {
+            let data = try JSONEncoder().encode(index)
+            try data.write(to: persistIndexURL, options: [.atomic])
+            pruneOrphanImageFiles(keeping: Set(items.map(\.id)))
+            AppLog.info("Clipboard", "历史已落盘", [
+                "reason": reason,
+                "count": records.count,
+                "bytes": data.count
+            ])
+        } catch {
+            AppLog.error("Clipboard", "历史落盘失败", [
+                "reason": reason,
+                "error": error.localizedDescription
+            ])
+        }
+    }
+
+    private func makePersistedRecord(_ item: ClipboardHistoryItem) -> PersistedRecord? {
+        var record = PersistedRecord(
+            id: item.id,
+            createdAt: item.createdAt,
+            category: item.category.rawValue,
+            preview: item.preview,
+            fingerprint: item.fingerprint,
+            isPinned: item.isPinned,
+            pinnedAt: item.pinnedAt,
+            kind: "",
+            text: nil,
+            url: nil,
+            hex: nil,
+            colorRGBA: nil
+        )
+        switch item.payload {
+        case .text(let text):
+            record.kind = "text"
+            record.text = text
+        case .link(let url):
+            record.kind = "link"
+            record.url = url.absoluteString
+        case .color(let color, let hex):
+            record.kind = "color"
+            record.hex = hex
+            let c = color.usingColorSpace(.sRGB) ?? color
+            record.colorRGBA = [
+                Double(c.redComponent),
+                Double(c.greenComponent),
+                Double(c.blueComponent),
+                Double(c.alphaComponent)
+            ]
+        case .image(let bytes):
+            record.kind = "image"
+            writeImageFiles(id: item.id, bytes: bytes)
+        case .screenshot(let bytes):
+            record.kind = "screenshot"
+            writeImageFiles(id: item.id, bytes: bytes)
+        }
+        return record
+    }
+
+    private func writeImageFiles(id: UUID, bytes: ClipboardImageBytes) {
+        let previewURL = imagePreviewURL(for: id)
+        let fullURL = imageFullURL(for: id)
+        try? bytes.previewPNG.write(to: previewURL, options: [.atomic])
+        try? bytes.fullPNG.write(to: fullURL, options: [.atomic])
+    }
+
+    private func imagePreviewURL(for id: UUID) -> URL {
+        persistDirectory.appendingPathComponent("\(id.uuidString)-preview.png")
+    }
+
+    private func imageFullURL(for id: UUID) -> URL {
+        persistDirectory.appendingPathComponent("\(id.uuidString)-full.png")
+    }
+
+    private func removePersistedImageFiles(for id: UUID) {
+        try? FileManager.default.removeItem(at: imagePreviewURL(for: id))
+        try? FileManager.default.removeItem(at: imageFullURL(for: id))
+    }
+
+    private func pruneOrphanImageFiles(keeping ids: Set<UUID>) {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: persistDirectory,
+            includingPropertiesForKeys: nil
+        ) else { return }
+        for file in files {
+            let name = file.lastPathComponent
+            guard name.hasSuffix("-preview.png") || name.hasSuffix("-full.png") else { continue }
+            let uuidPart = name
+                .replacingOccurrences(of: "-preview.png", with: "")
+                .replacingOccurrences(of: "-full.png", with: "")
+            guard let id = UUID(uuidString: uuidPart), !ids.contains(id) else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    private func loadPersisted() {
+        guard let data = try? Data(contentsOf: persistIndexURL) else {
+            AppLog.debug("Clipboard", "无落盘历史（首启或空）")
+            return
+        }
+        do {
+            let index = try JSONDecoder().decode(PersistedIndex.self, from: data)
+            var loaded: [ClipboardHistoryItem] = []
+            loaded.reserveCapacity(index.items.count)
+            for record in index.items {
+                if let item = restoreItem(from: record) {
+                    loaded.append(item)
+                }
+            }
+            items = loaded
+            resort()
+            AppLog.warn("Clipboard", "已恢复落盘历史", [
+                "count": items.count,
+                "bytes": data.count,
+                "path": persistDirectory.path
+            ])
+        } catch {
+            AppLog.warn("Clipboard", "落盘历史解码失败", [
+                "error": error.localizedDescription
+            ])
+        }
+    }
+
+    private func restoreItem(from record: PersistedRecord) -> ClipboardHistoryItem? {
+        guard let category = ClipboardCategory(rawValue: record.category), category != .all, category != .code else {
+            return nil
+        }
+        let payload: ClipboardPayload?
+        switch record.kind {
+        case "text":
+            guard let text = record.text else { return nil }
+            payload = .text(text)
+        case "link":
+            guard let raw = record.url, let url = URL(string: raw) else { return nil }
+            payload = .link(url)
+        case "color":
+            guard let hex = record.hex else { return nil }
+            let color: NSColor
+            if let rgba = record.colorRGBA, rgba.count == 4 {
+                color = NSColor(
+                    srgbRed: CGFloat(rgba[0]),
+                    green: CGFloat(rgba[1]),
+                    blue: CGFloat(rgba[2]),
+                    alpha: CGFloat(rgba[3])
+                )
+            } else {
+                let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+                guard let parsed = Self.colorFromHexDigits(digits) else { return nil }
+                color = parsed
+            }
+            payload = .color(color, hex: hex)
+        case "image", "screenshot":
+            let previewURL = imagePreviewURL(for: record.id)
+            let fullURL = imageFullURL(for: record.id)
+            guard let preview = try? Data(contentsOf: previewURL),
+                  let full = try? Data(contentsOf: fullURL)
+            else {
+                AppLog.warn("Clipboard", "恢复图片缺文件，已跳过", [
+                    "id": String(record.id.uuidString.prefix(8))
+                ])
+                return nil
+            }
+            let bytes = ClipboardImageBytes(previewPNG: preview, fullPNG: full)
+            payload = record.kind == "screenshot" ? .screenshot(bytes) : .image(bytes)
+        default:
+            return nil
+        }
+        guard let payload else { return nil }
+        return ClipboardHistoryItem(
+            id: record.id,
+            createdAt: record.createdAt,
+            category: category,
+            preview: record.preview,
+            fingerprint: record.fingerprint,
+            payload: payload,
+            isPinned: record.isPinned,
+            pinnedAt: record.pinnedAt
+        )
     }
 
     // MARK: - Capture
@@ -831,6 +1074,8 @@ struct ClipboardHistoryItem: Identifiable {
     var pinnedAt: Date?
 
     init(
+        id: UUID = UUID(),
+        createdAt: Date = Date(),
         category: ClipboardCategory,
         preview: String,
         fingerprint: String,
@@ -838,8 +1083,8 @@ struct ClipboardHistoryItem: Identifiable {
         isPinned: Bool = false,
         pinnedAt: Date? = nil
     ) {
-        self.id = UUID()
-        self.createdAt = Date()
+        self.id = id
+        self.createdAt = createdAt
         self.category = category
         self.preview = preview
         self.fingerprint = fingerprint
