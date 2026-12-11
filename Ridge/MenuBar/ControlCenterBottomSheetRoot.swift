@@ -1,67 +1,85 @@
 import SwiftUI
 
-/// 屏底弹层内容：玻璃由 AppKit 铺满窗底；本视图只排坞上内容（PRODUCT §6.1）。
+/// 屏底弹层：整窗偏白半透明（无磨砂，含坞带）；内容在坞上（PRODUCT §6.1）。
 struct ControlCenterBottomSheetRoot: View {
     let sheet: ControlCenterActions.BottomSheet
     var contentBottomInset: CGFloat
     var contentHeight: CGFloat = ControlCenterChrome.bottomSheetHeight
     var onClose: () -> Void
 
+    private var sheetShape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            topLeadingRadius: ControlCenterChrome.bottomSheetTopCornerRadius,
+            bottomLeadingRadius: 0,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: ControlCenterChrome.bottomSheetTopCornerRadius,
+            style: .continuous
+        )
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer(minLength: 0)
-                Button(action: openSettings) {
-                    Image(systemName: "gearshape")
+        ZStack(alignment: .top) {
+            // 整窗偏白半透明（含坞带）；无磨砂/模糊，仅透明白罩。
+            sheetShape
+                .fill(Color.white.opacity(ControlCenterChrome.bottomSheetWhiteTintAlpha))
+                .shadow(color: .black.opacity(0.10), radius: 16, y: -4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(false)
+
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Text(title)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.Common.settings)
-                .help(L10n.Common.settings)
+                    Spacer(minLength: 0)
+                    Button(action: openSettings) {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.Common.settings)
+                    .help(L10n.Common.settings)
 
-                Button(action: onClose) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 18))
-                        .foregroundStyle(.secondary)
+                    Button(action: onClose) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.Common.close)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.Common.close)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+
+                Divider().opacity(0.25)
+
+                Group {
+                    switch sheet {
+                    case .shelf:
+                        ShelfClipboardDeckView()
+                    case .stocks:
+                        StockIslandView(
+                            session: StockSession.shared,
+                            settings: StockSettings.shared
+                        )
+                    case .volume:
+                        SoundMixerDeckView()
+                    case .projects:
+                        ProjectReleaseDeckView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 10)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-
-            Divider().opacity(0.25)
-
-            Group {
-                switch sheet {
-                case .shelf:
-                    ShelfClipboardDeckView()
-                case .stocks:
-                    StockIslandView(
-                        session: StockSession.shared,
-                        settings: StockSettings.shared
-                    )
-                case .volume:
-                    SoundMixerDeckView()
-                case .projects:
-                    ProjectReleaseDeckView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 10)
+            .frame(height: contentHeight)
+            .frame(maxWidth: .infinity, alignment: .top)
         }
-        .frame(height: contentHeight)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        // 玻璃在 AppKit 根视图；此处透明以免叠两层。
-        .background(Color.clear)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .onAppear {
             AppLog.debug("ControlCenter", "底栏内容出现", [
                 "sheet": sheet.rawValue,

@@ -36,10 +36,10 @@ enum ControlCenterChrome {
     static let bottomSheetTopCornerRadius: CGFloat = 16
     /// 玻璃自屏幕最底边抬到坞上的时长。
     static let bottomSheetSlideDuration: TimeInterval = 0.32
-    /// 须低于程序坞（PRODUCT：不盖住坞）。
-    static var bottomSheetWindowLevel: NSWindow.Level {
-        NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
-    }
+    /// 高于程序坞（dock≈20）。popUpMenu(101) 才能稳定压在坞绘制之上。
+    static var bottomSheetWindowLevel: NSWindow.Level { .popUpMenu }
+    /// 整窗偏白半透明罩（含坞带）；无磨砂，仅透明白（再透一点）。
+    static let bottomSheetWhiteTintAlpha: CGFloat = 0.16
 
     /// 屏底弹层几何：窗底贴屏幕最底；玻璃铺满窗；内容在顶部 `contentHeight`。
     struct BottomSheetPlacement: Equatable {
@@ -225,66 +225,20 @@ final class ControlCenterGlassPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// 屏底弹层根视图：AppKit 磨砂铺满整窗；落定后坞带点穿。
+/// 屏底弹层根视图：白罩由 SwiftUI 绘制；本视图只做坞带点穿。
 final class ControlCenterBottomSheetPassthroughView: NSView {
     /// 窗底可点穿高度（坞占位 + 空隙）；仅 `allowsDockPassthrough` 时生效。
     var passthroughHeight: CGFloat = 0
     var allowsDockPassthrough = false
-    private let blurView = NSVisualEffectView()
-    private let tintView = NSView()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
-        blurView.material = .hudWindow
-        blurView.blendingMode = .behindWindow
-        blurView.state = .active
-        blurView.wantsLayer = true
-        blurView.autoresizingMask = [.width, .height]
-        addSubview(blurView, positioned: .below, relativeTo: nil)
-        tintView.wantsLayer = true
-        tintView.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.22).cgColor
-        tintView.autoresizingMask = [.width, .height]
-        addSubview(tintView, positioned: .above, relativeTo: blurView)
-        layoutGlass(in: bounds)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
-
-    override func layout() {
-        super.layout()
-        layoutGlass(in: bounds)
-    }
-
-    private func layoutGlass(in rect: NSRect) {
-        blurView.frame = rect
-        tintView.frame = rect
-        let radius = ControlCenterChrome.bottomSheetTopCornerRadius
-        // 左上 / 右上圆角，底边直角贴屏底。
-        let path = CGMutablePath()
-        let r = min(radius, min(rect.width, rect.height) / 2)
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX - r, y: rect.maxY),
-            control: CGPoint(x: rect.maxX, y: rect.maxY)
-        )
-        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.minX, y: rect.maxY - r),
-            control: CGPoint(x: rect.minX, y: rect.maxY)
-        )
-        path.closeSubpath()
-        let mask = CAShapeLayer()
-        mask.path = path
-        blurView.layer?.mask = mask
-        let tintMask = CAShapeLayer()
-        tintMask.path = path
-        tintView.layer?.mask = tintMask
-    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         if allowsDockPassthrough, passthroughHeight > 0, point.y < passthroughHeight {

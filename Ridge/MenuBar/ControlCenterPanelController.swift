@@ -202,12 +202,14 @@ final class ControlCenterPanelController {
             defer: false
         )
         panel.isFloatingPanel = true
-        // 低于程序坞，不盖住坞；玻璃窗仍贴屏底，坞带点穿。
+        // popUpMenu(101) > 程序坞(20)；整窗偏白半透明，坞带点穿。
         panel.level = ControlCenterChrome.bottomSheetWindowLevel
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
+        // 浅色外观，配合偏白半透明罩。
+        panel.appearance = NSAppearance(named: .vibrantLight)
         let pass = ControlCenterBottomSheetPassthroughView(frame: NSRect(origin: .zero, size: resting.size))
         pass.passthroughHeight = place.contentBottomInset
         pass.allowsDockPassthrough = false

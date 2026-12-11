@@ -49,11 +49,15 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertGreaterThan(ControlCenterChrome.bottomSheetDockClearance, 8)
         XCTAssertEqual(ControlCenterChrome.bottomSheetTopCornerRadius, 16, accuracy: 0.1)
         XCTAssertGreaterThan(ControlCenterChrome.bottomSheetSlideDuration, 0)
-        // 须低于程序坞，不盖住坞。
-        XCTAssertLessThan(
+        // popUpMenu 高于程序坞；整窗偏白半透明（非全透明）。
+        XCTAssertEqual(ControlCenterChrome.bottomSheetWindowLevel, .popUpMenu)
+        XCTAssertGreaterThan(
             ControlCenterChrome.bottomSheetWindowLevel.rawValue,
             Int(CGWindowLevelForKey(.dockWindow))
         )
+        XCTAssertEqual(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.16, accuracy: 0.001)
+        XCTAssertGreaterThan(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.08)
+        XCTAssertLessThan(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.35)
     }
 
     func test_controlCenter_panelLayout_keepsTopAnchoredWhenTall() {
