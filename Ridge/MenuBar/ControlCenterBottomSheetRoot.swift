@@ -19,10 +19,14 @@ struct ControlCenterBottomSheetRoot: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            // 整窗偏白半透明（含坞带）；无磨砂/模糊，仅透明白罩。
+            // 整窗偏白半透明（含坞带）；无磨砂/模糊，仅透明白罩 + 轻阴影朦胧。
             sheetShape
                 .fill(Color.white.opacity(ControlCenterChrome.bottomSheetWhiteTintAlpha))
-                .shadow(color: .black.opacity(0.10), radius: 16, y: -4)
+                .shadow(
+                    color: .black.opacity(ControlCenterChrome.bottomSheetShadowOpacity),
+                    radius: ControlCenterChrome.bottomSheetShadowRadius,
+                    y: ControlCenterChrome.bottomSheetShadowY
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .allowsHitTesting(false)
 

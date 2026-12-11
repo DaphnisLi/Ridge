@@ -55,9 +55,12 @@ final class ControlCenterPanelTests: XCTestCase {
             ControlCenterChrome.bottomSheetWindowLevel.rawValue,
             Int(CGWindowLevelForKey(.dockWindow))
         )
-        XCTAssertEqual(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.16, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.3744, accuracy: 0.001)
         XCTAssertGreaterThan(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.08)
-        XCTAssertLessThan(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.35)
+        XCTAssertLessThan(ControlCenterChrome.bottomSheetWhiteTintAlpha, 0.55)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetShadowOpacity, 0.234, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetShadowRadius, 37.44, accuracy: 0.01)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetShadowY, -9.36, accuracy: 0.01)
     }
 
     func test_controlCenter_panelLayout_keepsTopAnchoredWhenTall() {

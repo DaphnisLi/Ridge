@@ -38,8 +38,12 @@ enum ControlCenterChrome {
     static let bottomSheetSlideDuration: TimeInterval = 0.32
     /// 高于程序坞（dock≈20）。popUpMenu(101) 才能稳定压在坞绘制之上。
     static var bottomSheetWindowLevel: NSWindow.Level { .popUpMenu }
-    /// 整窗偏白半透明罩（含坞带）；无磨砂，仅透明白（再透一点）。
-    static let bottomSheetWhiteTintAlpha: CGFloat = 0.16
+    /// 整窗偏白半透明罩（含坞带）；无磨砂，仅透明白（相对 0.2496 再 +50%）。
+    static let bottomSheetWhiteTintAlpha: CGFloat = 0.3744
+    /// 白罩上缘轻阴影：略提朦胧感（相对 0.156 / 24.96 再 +50%）。
+    static let bottomSheetShadowOpacity: CGFloat = 0.234
+    static let bottomSheetShadowRadius: CGFloat = 37.44
+    static let bottomSheetShadowY: CGFloat = -9.36
 
     /// 屏底弹层几何：窗底贴屏幕最底；玻璃铺满窗；内容在顶部 `contentHeight`。
     struct BottomSheetPlacement: Equatable {
