@@ -61,6 +61,11 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(ControlCenterChrome.bottomSheetShadowOpacity, 0.234, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetShadowRadius, 37.44, accuracy: 0.01)
         XCTAssertEqual(ControlCenterChrome.bottomSheetShadowY, -9.36, accuracy: 0.01)
+        // 浅色内容区 + 右上角深灰圆钮（PRODUCT §6.1）。
+        XCTAssertEqual(ControlCenterChrome.bottomSheetActionDiameter, 28, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetPanelFillOpacity, 0.82, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetTitleWhite, 0.18, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetActionIconWhite, 0.38, accuracy: 0.001)
     }
 
     func test_controlCenter_panelLayout_keepsTopAnchoredWhenTall() {

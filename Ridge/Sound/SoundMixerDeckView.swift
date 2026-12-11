@@ -6,11 +6,14 @@ import SwiftUI
 struct SoundMixerDeckView: View {
     @ObservedObject private var sound = SoundSession.shared
 
-    private let accent = Color(red: 0.678, green: 0.776, blue: 1.0) // #adc6ff
-    private let accentGreen = Color(red: 0.325, green: 0.882, blue: 0.435) // #53e16f
-    private let blueMid = Color(red: 0.510, green: 0.659, blue: 1.0) // #82a8ff
-    /// 滚动视口实心底：避免半透明行在 clipped 边缘闪岛黑。
-    private let scrollViewportFill = Color(nsColor: NSColor(calibratedWhite: 0.05, alpha: 1))
+    private let accent = Color(red: 0.28, green: 0.45, blue: 0.92)
+    private let accentGreen = Color(red: 0.12, green: 0.62, blue: 0.32)
+    private let blueMid = Color(red: 0.35, green: 0.52, blue: 0.95)
+    /// 底栏浅色内容卡视口垫色。
+    private let scrollViewportFill = ControlCenterChrome.bottomSheetPanelFill
+    private let primaryText = ControlCenterChrome.bottomSheetPrimaryText
+    private let secondaryText = ControlCenterChrome.bottomSheetSecondaryText
+    private let tertiaryText = ControlCenterChrome.bottomSheetTertiaryText
 
     private var displayOutputs: [SoundOutputDevice] {
         SoundMixerDebugMock.enabled ? SoundMixerDebugMock.devices : sound.outputDevices
@@ -57,12 +60,12 @@ struct SoundMixerDeckView: View {
                             .foregroundStyle(accent)
                         Text(L10n.Sound.masterOutputVolume)
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(primaryText.opacity(0.85))
                     }
                     Spacer(minLength: 0)
                     Text("\(percent(sound.masterVolume))%")
                         .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(primaryText)
                 }
 
                 MixerGradientTrack(
@@ -85,7 +88,7 @@ struct SoundMixerDeckView: View {
 
             Text(L10n.Sound.currentOutputDevice)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.40))
+                .foregroundStyle(secondaryText)
                 .textCase(.uppercase)
                 .tracking(0.8)
                 .padding(.top, 14)
@@ -94,7 +97,7 @@ struct SoundMixerDeckView: View {
             if displayOutputs.isEmpty {
                 Text(L10n.Sound.noOutputDevices)
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(secondaryText)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             } else {
                 // 选中 / 未选中同一列表一起滑，仅样式不同。
@@ -130,11 +133,11 @@ struct SoundMixerDeckView: View {
         HStack(spacing: 8) {
             Image(systemName: deviceSymbol(for: device))
                 .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(secondaryText)
                 .frame(width: 16)
             Text(device.name)
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.70))
+                .foregroundStyle(primaryText.opacity(0.70))
                 .lineLimit(1)
             Spacer(minLength: 0)
             if let battery = device.batteryPercent {
@@ -142,7 +145,7 @@ struct SoundMixerDeckView: View {
             } else if device.transport == kAudioDeviceTransportTypeBuiltIn {
                 Text(L10n.Sound.builtInHint)
                     .font(.system(size: 10).monospaced())
-                    .foregroundStyle(.white.opacity(0.40))
+                    .foregroundStyle(secondaryText)
             }
         }
         .padding(.horizontal, 8)
@@ -163,7 +166,7 @@ struct SoundMixerDeckView: View {
                 .fill(Color(nsColor: NSColor(calibratedWhite: 0.14, alpha: 1)))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                        .strokeBorder(Color.black.opacity(0.08), lineWidth: 1)
                 )
 
             HStack(spacing: 8) {
@@ -183,11 +186,11 @@ struct SoundMixerDeckView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(device.name)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(primaryText)
                         .lineLimit(1)
                     Text(L10n.Sound.activeOutput)
                         .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(secondaryText)
                         .lineLimit(1)
                 }
 
@@ -234,7 +237,7 @@ struct SoundMixerDeckView: View {
             Text("\(percent)%")
                 .font(.system(size: 10, weight: .medium).monospacedDigit())
         }
-        .foregroundStyle(emphasized ? accentGreen : Color.white.opacity(0.55))
+        .foregroundStyle(emphasized ? accentGreen : secondaryText)
         .accessibilityLabel(L10n.Sound.batteryPercent(percent))
     }
 
@@ -256,10 +259,10 @@ struct SoundMixerDeckView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(secondaryText)
                     Text(L10n.Sound.perAppMix)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .foregroundStyle(primaryText.opacity(0.75))
                 }
                 Spacer(minLength: 0)
                 Text(L10n.Sound.activeSources(displayApps.count))
@@ -275,7 +278,7 @@ struct SoundMixerDeckView: View {
             .padding(.bottom, 8)
             .overlay(alignment: .bottom) {
                 Rectangle()
-                    .fill(Color.white.opacity(0.08))
+                    .fill(Color.black.opacity(0.05))
                     .frame(height: 1)
             }
 
@@ -283,7 +286,7 @@ struct SoundMixerDeckView: View {
                 if displayApps.isEmpty {
                     Text(L10n.Sound.noActiveApps)
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.40))
+                        .foregroundStyle(secondaryText)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .padding(.top, 12)
                 } else {
@@ -340,12 +343,12 @@ struct SoundMixerDeckView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(app.name)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.95))
+                    .foregroundStyle(primaryText.opacity(0.95))
                     .lineLimit(1)
                 Text(appSubtitle(app))
                     .font(.system(size: 9).monospaced())
                     .foregroundStyle(
-                        app.isMuted ? Color.red.opacity(0.85) : .white.opacity(0.40)
+                        app.isMuted ? Color.red.opacity(0.85) : secondaryText
                     )
                     .lineLimit(1)
             }
@@ -376,7 +379,7 @@ struct SoundMixerDeckView: View {
 
             Text("\(percent(displayVolume))%")
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .foregroundStyle(app.isMuted ? Color.red.opacity(0.85) : .white.opacity(0.80))
+                .foregroundStyle(app.isMuted ? Color.red.opacity(0.85) : primaryText.opacity(0.80))
                 .frame(width: 32, alignment: .trailing)
 
             MixerMuteAppKitButton(
@@ -404,11 +407,11 @@ struct SoundMixerDeckView: View {
                     .resizable()
             } else {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color.white.opacity(0.12))
+                    .fill(Color.black.opacity(0.08))
                     .overlay(
                         Image(systemName: "app.fill")
                             .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(primaryText.opacity(0.7))
                     )
             }
         }
@@ -433,10 +436,10 @@ struct SoundMixerDeckView: View {
 
     private var panelBackground: some View {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(Color.white.opacity(0.04))
+            .fill(ControlCenterChrome.bottomSheetPanelFill)
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+                    .strokeBorder(ControlCenterChrome.bottomSheetPanelStroke, lineWidth: 1)
             )
     }
 
@@ -517,7 +520,7 @@ private final class MixerVolumeTrackNSView: NSView, IslandDirectHitTarget {
         let fillW = max(trackH / 2, w * clamped)
         let knob = trackH + 4
 
-        NSColor.white.withAlphaComponent(0.15).setFill()
+        NSColor.black.withAlphaComponent(0.12).setFill()
         NSBezierPath(roundedRect: trackRect, xRadius: trackH / 2, yRadius: trackH / 2).fill()
 
         let fillRect = NSRect(x: 0, y: trackY, width: fillW, height: trackH)
@@ -533,7 +536,7 @@ private final class MixerVolumeTrackNSView: NSView, IslandDirectHitTarget {
         let knobRect = NSRect(x: knobX, y: (h - knob) / 2, width: knob, height: knob)
         NSColor.black.withAlphaComponent(0.35).setFill()
         NSBezierPath(ovalIn: knobRect.insetBy(dx: -0.5, dy: 0.5)).fill()
-        NSColor.white.setFill()
+        NSColor.black.withAlphaComponent(0.75).setFill()
         NSBezierPath(ovalIn: knobRect).fill()
         NSColor.black.withAlphaComponent(0.15).setStroke()
         let stroke = NSBezierPath(ovalIn: knobRect.insetBy(dx: 0.25, dy: 0.25))
@@ -627,10 +630,10 @@ private final class MixerMuteNSButton: NSButton {
             .withSymbolConfiguration(config)
         contentTintColor = isMuted
             ? NSColor(red: 1, green: 0.35, blue: 0.35, alpha: 0.95)
-            : NSColor.white.withAlphaComponent(0.70)
+            : NSColor.black.withAlphaComponent(0.55)
         layer?.backgroundColor = (isMuted
             ? NSColor.red.withAlphaComponent(0.20)
-            : NSColor.white.withAlphaComponent(0.06)).cgColor
+            : NSColor.black.withAlphaComponent(0.06)).cgColor
         toolTip = accessibilityLabel
         setAccessibilityLabel(accessibilityLabel)
     }

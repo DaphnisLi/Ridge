@@ -6,6 +6,8 @@ import SwiftUI
 struct ShelfClipboardSearchField: NSViewRepresentable {
     @Binding var text: String
     var placeholder: String
+    /// 底栏浅色内容：深色字；岛上深底仍可关。
+    var lightChrome: Bool = false
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -13,7 +15,8 @@ struct ShelfClipboardSearchField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> ShelfClipboardSearchHost {
         let host = ShelfClipboardSearchHost()
-        host.searchField.placeholderAttributedString = Self.placeholderAttrs(placeholder)
+        host.applyChrome(light: lightChrome)
+        host.searchField.placeholderAttributedString = Self.placeholderAttrs(placeholder, light: lightChrome)
         host.searchField.stringValue = text
         host.searchField.delegate = context.coordinator
         context.coordinator.field = host.searchField
@@ -22,17 +25,20 @@ struct ShelfClipboardSearchField: NSViewRepresentable {
 
     func updateNSView(_ host: ShelfClipboardSearchHost, context: Context) {
         context.coordinator.parent = self
+        host.applyChrome(light: lightChrome)
         if host.searchField.stringValue != text {
             host.searchField.stringValue = text
         }
-        host.searchField.placeholderAttributedString = Self.placeholderAttrs(placeholder)
+        host.searchField.placeholderAttributedString = Self.placeholderAttrs(placeholder, light: lightChrome)
     }
 
-    private static func placeholderAttrs(_ text: String) -> NSAttributedString {
+    private static func placeholderAttrs(_ text: String, light: Bool) -> NSAttributedString {
         NSAttributedString(
             string: text,
             attributes: [
-                .foregroundColor: NSColor.white.withAlphaComponent(0.35),
+                .foregroundColor: light
+                    ? NSColor.black.withAlphaComponent(0.35)
+                    : NSColor.white.withAlphaComponent(0.35),
                 .font: NSFont.systemFont(ofSize: 10)
             ]
         )
@@ -84,6 +90,12 @@ final class ShelfClipboardSearchHost: NSView {
             searchField.trailingAnchor.constraint(equalTo: trailingAnchor),
             searchField.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
+    }
+
+    func applyChrome(light: Bool) {
+        searchField.textColor = light
+            ? NSColor.black.withAlphaComponent(0.88)
+            : NSColor.white.withAlphaComponent(0.88)
     }
 
     @available(*, unavailable)

@@ -45,6 +45,32 @@ enum ControlCenterChrome {
     static let bottomSheetShadowRadius: CGFloat = 37.44
     static let bottomSheetShadowY: CGFloat = -9.36
 
+    // MARK: - 屏底弹层浅色内容（PRODUCT §6.1）
+
+    /// 标题：近黑，压在偏白罩上可读。
+    static let bottomSheetTitleWhite: CGFloat = 0.18
+    static var bottomSheetTitleColor: Color { Color(white: bottomSheetTitleWhite) }
+    /// 右上角设置 / 关闭：深灰图标 + 浅灰圆底。
+    static let bottomSheetActionIconWhite: CGFloat = 0.38
+    static var bottomSheetActionIconColor: Color { Color(white: bottomSheetActionIconWhite) }
+    static let bottomSheetActionFill = Color.black.opacity(0.06)
+    static let bottomSheetActionDiameter: CGFloat = 28
+    static let bottomSheetDividerColor = Color.black.opacity(0.10)
+    /// 内容卡片：偏白实底（相对整窗罩更实一点）。
+    static let bottomSheetPanelFillOpacity: CGFloat = 0.82
+    static var bottomSheetPanelFill: Color { Color.white.opacity(bottomSheetPanelFillOpacity) }
+    static let bottomSheetPanelStroke = Color.black.opacity(0.08)
+    static let bottomSheetItemFill = Color.black.opacity(0.04)
+    static let bottomSheetItemBorder = Color.black.opacity(0.06)
+    static let bottomSheetClipFill = Color.black.opacity(0.03)
+    static let bottomSheetClipBorder = Color.black.opacity(0.07)
+    static let bottomSheetPrimaryText = Color(white: 0.16)
+    static let bottomSheetSecondaryText = Color.black.opacity(0.45)
+    static let bottomSheetTertiaryText = Color.black.opacity(0.38)
+    static let bottomSheetHairline = Color.black.opacity(0.08)
+    static let bottomSheetSearchFieldFill = Color.black.opacity(0.05)
+    static let bottomSheetSearchFieldStroke = Color.black.opacity(0.08)
+
     /// 屏底弹层几何：窗底贴屏幕最底；玻璃铺满窗；内容在顶部 `contentHeight`。
     struct BottomSheetPlacement: Equatable {
         /// 落定窗框：底 = `screenFrame.minY`。
@@ -830,4 +856,18 @@ final class ControlCenterStaticTileFrostView: NSVisualEffectView {
 
     /// 不抢命中，避免被当成控件高亮。
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+// MARK: - 屏底弹层浅色内容 Environment
+
+private enum BottomSheetLightContentKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// 屏底弹层内容区走浅色偏白卡片（岛上仍用深色）。
+    var bottomSheetLightContent: Bool {
+        get { self[BottomSheetLightContentKey.self] }
+        set { self[BottomSheetLightContentKey.self] = newValue }
+    }
 }

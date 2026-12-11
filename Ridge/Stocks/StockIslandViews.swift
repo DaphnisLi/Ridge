@@ -4,6 +4,7 @@ import SwiftUI
 struct StockIslandView: View {
     @ObservedObject var session: StockSession
     @ObservedObject var settings: StockSettings
+    @Environment(\.bottomSheetLightContent) private var lightContent
 
     var body: some View {
         let items = displaySnapshots
@@ -11,7 +12,11 @@ struct StockIslandView: View {
             if items.isEmpty {
                 Text(L10n.Stocks.emptyIsland)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(
+                        lightContent
+                            ? ControlCenterChrome.bottomSheetSecondaryText
+                            : Color.white.opacity(0.55)
+                    )
                     .padding(.vertical, 10)
             } else {
                 HStack(alignment: .top, spacing: 8) {
@@ -116,6 +121,23 @@ private struct StockIslandCard: View {
     let snap: StockQuoteSnapshot
     @ObservedObject var settings: StockSettings
     var compactChrome: Bool = false
+    @Environment(\.bottomSheetLightContent) private var lightContent
+
+    private var primaryText: Color {
+        lightContent ? ControlCenterChrome.bottomSheetPrimaryText : .white
+    }
+
+    private var secondaryText: Color {
+        lightContent ? ControlCenterChrome.bottomSheetSecondaryText : Color.white.opacity(0.45)
+    }
+
+    private var tertiaryText: Color {
+        lightContent ? ControlCenterChrome.bottomSheetTertiaryText : Color.white.opacity(0.4)
+    }
+
+    private var cardFill: Color {
+        lightContent ? ControlCenterChrome.bottomSheetItemFill : Color.white.opacity(0.06)
+    }
 
     private var positiveTone: Bool {
         StockSession.isPositiveTone(isUp: snap.isUp, convention: settings.colorConvention)
@@ -143,7 +165,7 @@ private struct StockIslandCard: View {
                     // 代码与名称分行：代码始终完整可见，不被长名称挤掉。
                     Text(snap.symbol)
                         .font(.system(size: compactChrome ? 12 : 13, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(primaryText)
                         .lineLimit(1)
                     GeometryReader { geo in
                         IslandCompactTitleMarquee(
@@ -151,7 +173,7 @@ private struct StockIslandCard: View {
                             visibleWidth: geo.size.width,
                             fontSize: compactChrome ? 9 : 10,
                             fontWeight: .medium,
-                            foreground: Color.white.opacity(0.45),
+                            foreground: secondaryText,
                             logTag: "Stocks"
                         )
                     }
@@ -159,7 +181,7 @@ private struct StockIslandCard: View {
                     if settings.priceFormat == .percentPriority {
                         Text(StockSession.formatPercent(snap.changePercent))
                             .font(.system(size: priceSize, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(primaryText)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     } else {
@@ -169,7 +191,7 @@ private struct StockIslandCard: View {
                             format: settings.priceFormat
                         ))
                         .font(.system(size: priceSize, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(primaryText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     }
@@ -206,7 +228,7 @@ private struct StockIslandCard: View {
                             "\(L10n.Stocks.afterHours) \(StockSession.formatPrice(post, currency: snap.currency, format: .adaptiveCurrency)) (\(StockSession.formatPercent(postPct)))"
                         )
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Color.white.opacity(0.55))
+                        .foregroundStyle(secondaryText)
                         .lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -217,7 +239,7 @@ private struct StockIslandCard: View {
         .padding(pad)
         .background(
             RoundedRectangle(cornerRadius: compactChrome ? 12 : 14, style: .continuous)
-                .fill(Color.white.opacity(0.06))
+                .fill(cardFill)
         )
         .opacity(snap.isStale ? 0.72 : 1)
         .fixedSize(horizontal: false, vertical: true)
@@ -242,10 +264,10 @@ private struct StockIslandCard: View {
         return HStack(spacing: 4) {
             Text(String(format: "L %.1f", low))
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
-                .foregroundStyle(Color.white.opacity(0.4))
+                .foregroundStyle(tertiaryText)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.12))
+                    Capsule().fill(lightContent ? Color.black.opacity(0.08) : Color.white.opacity(0.12))
                     Capsule()
                         .fill(tone.opacity(0.85))
                         .frame(width: max(4, geo.size.width * 0.28))
@@ -255,7 +277,7 @@ private struct StockIslandCard: View {
             .frame(width: 40, height: 4)
             Text(String(format: "H %.1f", high))
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
-                .foregroundStyle(Color.white.opacity(0.4))
+                .foregroundStyle(tertiaryText)
         }
     }
 }

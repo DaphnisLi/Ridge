@@ -34,22 +34,37 @@ struct ControlCenterBottomSheetRoot: View {
                 HStack(spacing: 10) {
                     Text(title)
                         .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(ControlCenterChrome.bottomSheetTitleColor)
                     Spacer(minLength: 0)
                     Button(action: openSettings) {
                         Image(systemName: "gearshape")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
+                            .foregroundStyle(ControlCenterChrome.bottomSheetActionIconColor)
+                            .frame(
+                                width: ControlCenterChrome.bottomSheetActionDiameter,
+                                height: ControlCenterChrome.bottomSheetActionDiameter
+                            )
+                            .background(
+                                Circle().fill(ControlCenterChrome.bottomSheetActionFill)
+                            )
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(L10n.Common.settings)
                     .help(L10n.Common.settings)
 
                     Button(action: onClose) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 18))
-                            .foregroundStyle(.secondary)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(ControlCenterChrome.bottomSheetActionIconColor)
+                            .frame(
+                                width: ControlCenterChrome.bottomSheetActionDiameter,
+                                height: ControlCenterChrome.bottomSheetActionDiameter
+                            )
+                            .background(
+                                Circle().fill(ControlCenterChrome.bottomSheetActionFill)
+                            )
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(L10n.Common.close)
@@ -58,7 +73,9 @@ struct ControlCenterBottomSheetRoot: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
-                Divider().opacity(0.25)
+                Rectangle()
+                    .fill(ControlCenterChrome.bottomSheetDividerColor)
+                    .frame(height: 1)
 
                 Group {
                     switch sheet {
@@ -78,6 +95,7 @@ struct ControlCenterBottomSheetRoot: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 10)
+                .environment(\.bottomSheetLightContent, true)
             }
             .frame(height: contentHeight)
             .frame(maxWidth: .infinity, alignment: .top)

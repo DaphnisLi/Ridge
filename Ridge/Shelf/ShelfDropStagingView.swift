@@ -9,6 +9,8 @@ struct ShelfDropStagingView: View {
     var fillsIsland: Bool = false
     /// 铺满左栏矩形（方案一静息）。
     var fillsContainer: Bool = false
+    /// 底栏浅色内容卡内空态。
+    var lightChrome: Bool = false
 
     @State private var shelfZoneTargeted = false
     @State private var airDropZoneTargeted = false
@@ -42,12 +44,16 @@ struct ShelfDropStagingView: View {
             VStack(spacing: 4) {
                 Text(L10n.Shelf.dropHint)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(lightChrome ? ControlCenterChrome.bottomSheetPrimaryText : Color.white)
                     .multilineTextAlignment(.center)
 
                 Text(L10n.Shelf.dropHintDetail)
                     .font(.system(size: 10))
-                    .foregroundStyle(Color.white.opacity(0.42))
+                    .foregroundStyle(
+                        lightChrome
+                            ? ControlCenterChrome.bottomSheetSecondaryText
+                            : Color.white.opacity(0.42)
+                    )
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -59,7 +65,9 @@ struct ShelfDropStagingView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.04), Color.clear],
+                        colors: lightChrome
+                            ? [Color.black.opacity(0.03), Color.clear]
+                            : [Color.white.opacity(0.04), Color.clear],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -67,7 +75,7 @@ struct ShelfDropStagingView: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .strokeBorder(
-                            accent.opacity(0.32),
+                            accent.opacity(lightChrome ? 0.40 : 0.32),
                             style: StrokeStyle(lineWidth: 1.2, dash: [6, 4])
                         )
                 )
@@ -80,17 +88,25 @@ struct ShelfDropStagingView: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [
-                                Color(nsColor: NSColor(calibratedWhite: 0.22, alpha: 0.85)),
-                                Color(nsColor: NSColor(calibratedWhite: 0.12, alpha: 0.90))
-                            ],
+                            colors: lightChrome
+                                ? [
+                                    Color(nsColor: NSColor(calibratedWhite: 0.94, alpha: 1)),
+                                    Color(nsColor: NSColor(calibratedWhite: 0.88, alpha: 1))
+                                ]
+                                : [
+                                    Color(nsColor: NSColor(calibratedWhite: 0.22, alpha: 0.85)),
+                                    Color(nsColor: NSColor(calibratedWhite: 0.12, alpha: 0.90))
+                                ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                            .strokeBorder(
+                                lightChrome ? Color.black.opacity(0.08) : Color.white.opacity(0.12),
+                                lineWidth: 1
+                            )
                     )
 
                 Image(systemName: "arrow.down.to.line")

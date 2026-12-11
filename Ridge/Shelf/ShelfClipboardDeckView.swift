@@ -12,13 +12,16 @@ struct ShelfClipboardDeckView: View {
 
     private let accentBlue = Color(red: 0.23, green: 0.51, blue: 0.96)
     private let accentPurple = Color(red: 0.545, green: 0.361, blue: 0.965)
-    /// 稿面左右栏玻璃底：`rgba(14, 15, 20)`，比岛黑略抬一点灰。
-    private let panelFill = Color(red: 14 / 255, green: 15 / 255, blue: 20 / 255)
-    /// 稿面条目底：`bg-white/[0.03]` + `border-white/[0.05]`。
-    private let itemFill = Color.white.opacity(0.03)
-    private let itemBorder = Color.white.opacity(0.05)
-    private let clipFill = Color.white.opacity(0.02)
-    private let clipBorder = Color.white.opacity(0.06)
+    /// 底栏浅色内容卡（PRODUCT §6.1）。
+    private let panelFill = ControlCenterChrome.bottomSheetPanelFill
+    private let itemFill = ControlCenterChrome.bottomSheetItemFill
+    private let itemBorder = ControlCenterChrome.bottomSheetItemBorder
+    private let clipFill = ControlCenterChrome.bottomSheetClipFill
+    private let clipBorder = ControlCenterChrome.bottomSheetClipBorder
+    private let primaryText = ControlCenterChrome.bottomSheetPrimaryText
+    private let secondaryText = ControlCenterChrome.bottomSheetSecondaryText
+    private let tertiaryText = ControlCenterChrome.bottomSheetTertiaryText
+    private let hairline = ControlCenterChrome.bottomSheetHairline
 
     var body: some View {
         GeometryReader { geo in
@@ -54,7 +57,7 @@ struct ShelfClipboardDeckView: View {
             shelfHeader
 
             if shelf.items.isEmpty {
-                ShelfDropStagingView(highlighted: false, fillsContainer: true)
+                ShelfDropStagingView(highlighted: false, fillsContainer: true, lightChrome: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 // 视口垫与栏底同色，半透明卡片滚动时不透出岛纯黑。
@@ -93,7 +96,7 @@ struct ShelfClipboardDeckView: View {
 
             Text(L10n.Shelf.shelfTitle)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(primaryText)
 
             Spacer(minLength: 0)
 
@@ -103,7 +106,7 @@ struct ShelfClipboardDeckView: View {
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(secondaryText)
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
@@ -114,7 +117,7 @@ struct ShelfClipboardDeckView: View {
         .padding(.bottom, 2)
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(Color.white.opacity(0.06))
+                .fill(hairline)
                 .frame(height: 1)
                 .offset(y: 8)
         }
@@ -140,11 +143,11 @@ struct ShelfClipboardDeckView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(primaryText.opacity(0.92))
                     .lineLimit(1)
                 Text(item.subtitle)
                     .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.38))
+                    .foregroundStyle(tertiaryText)
                     .lineLimit(1)
             }
 
@@ -155,7 +158,7 @@ struct ShelfClipboardDeckView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.40))
+                    .foregroundStyle(secondaryText)
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
@@ -205,7 +208,7 @@ struct ShelfClipboardDeckView: View {
         case "svg": return (Color.orange.opacity(0.15), Color.orange.opacity(0.95))
         case "archive": return (Color.green.opacity(0.15), Color.green.opacity(0.9))
         case "video", "code": return (Color.purple.opacity(0.15), Color.purple.opacity(0.9))
-        default: return (Color.white.opacity(0.08), Color.white.opacity(0.72))
+        default: return (Color.black.opacity(0.06), primaryText.opacity(0.72))
         }
     }
 
@@ -220,12 +223,12 @@ struct ShelfClipboardDeckView: View {
             if clipboard.items.isEmpty {
                 Text(L10n.Shelf.clipboardEmpty)
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.40))
+                    .foregroundStyle(secondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else if rows.isEmpty {
                 Text(L10n.Shelf.clipboardSearchEmpty)
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.40))
+                    .foregroundStyle(secondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else {
                 AlwaysVisibleScrollView(viewportFill: panelFill) {
@@ -272,7 +275,7 @@ struct ShelfClipboardDeckView: View {
 
                 Text(L10n.Shelf.clipboardTitle)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(primaryText)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
 
@@ -281,7 +284,7 @@ struct ShelfClipboardDeckView: View {
             }
 
             Rectangle()
-                .fill(Color.white.opacity(0.06))
+                .fill(hairline)
                 .frame(height: 1)
         }
     }
@@ -290,12 +293,13 @@ struct ShelfClipboardDeckView: View {
         HStack(spacing: 4) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.40))
+                .foregroundStyle(secondaryText)
                 .allowsHitTesting(false)
             // 钳热区的 AppKit 搜索框；勿再用 SwiftUI TextField（会外溢抢点击）。
             ShelfClipboardSearchField(
                 text: $clipboardSearch,
-                placeholder: L10n.Shelf.clipboardSearchPlaceholder
+                placeholder: L10n.Shelf.clipboardSearchPlaceholder,
+                lightChrome: true
             )
             .frame(maxWidth: .infinity, minHeight: 16, maxHeight: 18)
             if !clipboardSearch.isEmpty {
@@ -304,7 +308,7 @@ struct ShelfClipboardDeckView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(tertiaryText)
                 }
                 .buttonStyle(.plain)
                 .help(L10n.Shelf.clipboardSearchClear)
@@ -314,10 +318,10 @@ struct ShelfClipboardDeckView: View {
         .padding(.vertical, 6)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.black.opacity(0.35))
+                .fill(ControlCenterChrome.bottomSheetSearchFieldFill)
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                        .strokeBorder(ControlCenterChrome.bottomSheetSearchFieldStroke, lineWidth: 1)
                 )
         )
         .accessibilityLabel(L10n.Shelf.clipboardSearchPlaceholder)
@@ -364,7 +368,7 @@ struct ShelfClipboardDeckView: View {
 
             Text(relativeTime(item.createdAt))
                 .font(.system(size: 9))
-                .foregroundStyle(.white.opacity(0.38))
+                .foregroundStyle(tertiaryText)
                 .fixedSize()
         }
         .padding(.horizontal, 10)
@@ -411,7 +415,7 @@ struct ShelfClipboardDeckView: View {
                 .frame(width: 14, height: 14)
                 .overlay(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                        .strokeBorder(Color.black.opacity(0.12), lineWidth: 1)
                 )
         case .image, .screenshot:
             if let image = clipboard.cachedPreviewImage(for: item) {
@@ -446,19 +450,19 @@ struct ShelfClipboardDeckView: View {
         case .text(let text):
             Text(text)
                 .font(.system(size: 11, design: looksLikeCode(text) ? .monospaced : .default))
-                .foregroundStyle(.white.opacity(0.86))
+                .foregroundStyle(primaryText.opacity(0.86))
         case .link:
             Text(item.preview)
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.86))
+                .foregroundStyle(primaryText.opacity(0.86))
         case .color(let color, let hex):
             Text(colorMeta(color, hex: hex))
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.70))
+                .foregroundStyle(primaryText.opacity(0.70))
         case .image, .screenshot:
             Text(item.preview)
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.86))
+                .foregroundStyle(primaryText.opacity(0.86))
         }
     }
 
@@ -510,13 +514,13 @@ struct ShelfClipboardDeckView: View {
         return formatter.localizedString(for: date, relativeTo: Date())
     }
 
-    /// 左右栏略灰于岛黑，对齐稿面 `island-glass`。
+    /// 底栏浅色偏白内容卡。
     private func panelBackground(corner: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: corner, style: .continuous)
             .fill(panelFill)
             .overlay(
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                    .strokeBorder(ControlCenterChrome.bottomSheetPanelStroke, lineWidth: 1)
             )
     }
 

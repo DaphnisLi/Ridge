@@ -12,10 +12,13 @@ struct ProjectReleaseDeckView: View {
     private let accentAmber = Color(red: 0.961, green: 0.620, blue: 0.043)
     private let accentPink = Color(red: 0.925, green: 0.282, blue: 0.600)
     private let accentEmerald = Color(red: 0.204, green: 0.827, blue: 0.600)
-    private let cardFill = Color(red: 0.071, green: 0.075, blue: 0.106).opacity(0.90)
-    private let cardStroke = Color.white.opacity(0.05)
-    private let scrollViewportFill = Color(nsColor: NSColor(calibratedWhite: 0.07, alpha: 1))
-    private let rowFill = Color.black.opacity(0.40)
+    private let cardFill = ControlCenterChrome.bottomSheetPanelFill
+    private let cardStroke = ControlCenterChrome.bottomSheetPanelStroke
+    private let scrollViewportFill = ControlCenterChrome.bottomSheetPanelFill
+    private let rowFill = ControlCenterChrome.bottomSheetItemFill
+    private let primaryText = ControlCenterChrome.bottomSheetPrimaryText
+    private let secondaryText = ControlCenterChrome.bottomSheetSecondaryText
+    private let tertiaryText = ControlCenterChrome.bottomSheetTertiaryText
     private let folderTints: [Color] = [
         Color(red: 0.961, green: 0.620, blue: 0.043),
         Color(red: 0.506, green: 0.447, blue: 0.984),
@@ -95,7 +98,7 @@ struct ProjectReleaseDeckView: View {
                     .foregroundStyle(accentBlue)
                 Text(L10n.Projects.runningTitle)
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(primaryText)
                 if !groups.isEmpty {
                     Text(L10n.Projects.runningStats(groups.count, processTotal))
                         .font(.system(size: 10, weight: .semibold).monospacedDigit())
@@ -111,13 +114,13 @@ struct ProjectReleaseDeckView: View {
                         .frame(width: 5, height: 5)
                     Text(L10n.Projects.treeStreamLabel)
                         .font(.system(size: 9, weight: .medium).monospaced())
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(secondaryText)
                 }
             }
             .padding(.bottom, 4)
             .overlay(alignment: .bottom) {
                 Rectangle()
-                    .fill(Color.white.opacity(0.05))
+                    .fill(Color.black.opacity(0.06))
                     .frame(height: 1)
             }
 
@@ -157,36 +160,36 @@ struct ProjectReleaseDeckView: View {
                 HStack(spacing: 6) {
                     Image(systemName: collapsed ? "chevron.right" : "chevron.down")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(secondaryText)
                         .frame(width: 12)
                     Image(systemName: "folder.fill")
                         .font(.system(size: 12))
                         .foregroundStyle(tint)
                     Text(name)
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(primaryText)
                         .lineLimit(1)
                     Text(L10n.Projects.commandCount(processItems.count))
                         .font(.system(size: 9, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(secondaryText)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.05)))
+                        .background(RoundedRectangle(cornerRadius: 4).fill(Color.black.opacity(0.06)))
                     Spacer(minLength: 4)
                     Text(L10n.Projects.projectCPU(cpu))
                         .font(.system(size: 9).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(secondaryText)
                     Text(mem)
                         .font(.system(size: 9).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(secondaryText)
                 }
                 .padding(6)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.white.opacity(0.04))
+                        .fill(Color.black.opacity(0.04))
                         .overlay(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.05), lineWidth: 1)
+                                .strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
                         )
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -201,7 +204,7 @@ struct ProjectReleaseDeckView: View {
                     if processItems.count > 10 {
                         Text(L10n.Projects.moreItems(processItems.count - 10))
                             .font(.system(size: 9))
-                            .foregroundStyle(.white.opacity(0.30))
+                            .foregroundStyle(tertiaryText)
                             .padding(.leading, 18)
                     }
                 }
@@ -236,7 +239,7 @@ struct ProjectReleaseDeckView: View {
                 HStack(spacing: 4) {
                     Text(item.title)
                         .font(.system(size: 11, weight: watching ? .bold : .semibold).monospaced())
-                        .foregroundStyle(watching ? Color(red: 0.75, green: 0.85, blue: 1.0) : .white)
+                        .foregroundStyle(watching ? Color(red: 0.20, green: 0.35, blue: 0.75) : primaryText)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     if let port = item.ports.first {
@@ -253,7 +256,7 @@ struct ProjectReleaseDeckView: View {
                 }
                 Text(processMetaLine(item, memory: mem))
                     .font(.system(size: 9).monospacedDigit())
-                    .foregroundStyle(watching ? accentBlue.opacity(0.75) : .white.opacity(0.40))
+                    .foregroundStyle(watching ? accentBlue.opacity(0.75) : secondaryText)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -276,17 +279,17 @@ struct ProjectReleaseDeckView: View {
                                 Text(L10n.Projects.watchingActionOn)
                                     .font(.system(size: 10, weight: .medium))
                             }
-                            .foregroundStyle(.white)
+                            .foregroundStyle(primaryText)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
                             .background(RoundedRectangle(cornerRadius: 6).fill(accentBlue))
                         } else {
                             Text(L10n.Projects.watchAction)
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.88))
+                                .foregroundStyle(primaryText.opacity(0.88))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 5)
-                                .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.10)))
+                                .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.08)))
                         }
                     }
                     .contentShape(Rectangle())
@@ -328,7 +331,7 @@ struct ProjectReleaseDeckView: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(
-                            watching ? accentBlue.opacity(0.30) : Color.white.opacity(0.04),
+                            watching ? accentBlue.opacity(0.30) : Color.black.opacity(0.04),
                             lineWidth: 1
                         )
                 )
@@ -342,7 +345,7 @@ struct ProjectReleaseDeckView: View {
             path.addLine(to: CGPoint(x: 4, y: 10))
             path.addLine(to: CGPoint(x: 10, y: 10))
         }
-        .stroke(Color.white.opacity(0.14), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+        .stroke(Color.black.opacity(0.12), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
         .frame(width: 12, height: 14)
     }
 
@@ -356,7 +359,7 @@ struct ProjectReleaseDeckView: View {
                     .foregroundStyle(accentAmber)
                 Text(L10n.Projects.watchingTitle)
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(primaryText)
                 if session.activeWatch != nil {
                     Text(L10n.Projects.watchingActiveCount(1))
                         .font(.system(size: 10, weight: .semibold).monospacedDigit())
@@ -380,7 +383,7 @@ struct ProjectReleaseDeckView: View {
             .padding(.bottom, 4)
             .overlay(alignment: .bottom) {
                 Rectangle()
-                    .fill(Color.white.opacity(0.05))
+                    .fill(Color.black.opacity(0.06))
                     .frame(height: 1)
             }
 
@@ -406,12 +409,12 @@ struct ProjectReleaseDeckView: View {
                     HStack(spacing: 4) {
                         Text(watch.projectName)
                             .font(.system(size: 10))
-                            .foregroundStyle(.white.opacity(0.45))
+                            .foregroundStyle(secondaryText)
                         Text("/")
-                            .foregroundStyle(.white.opacity(0.25))
+                            .foregroundStyle(tertiaryText.opacity(0.85))
                         Text(watch.label)
                             .font(.system(size: 11, weight: .bold).monospaced())
-                            .foregroundStyle(.white)
+                            .foregroundStyle(primaryText)
                             .lineLimit(1)
                     }
                     HStack(spacing: 4) {
@@ -420,16 +423,16 @@ struct ProjectReleaseDeckView: View {
                                 .font(.system(size: 11, weight: .bold).monospacedDigit())
                                 .foregroundStyle(Color(red: 0.58, green: 0.77, blue: 0.99))
                             Text("·")
-                                .foregroundStyle(.white.opacity(0.25))
+                                .foregroundStyle(tertiaryText.opacity(0.85))
                         }
                         Text("PID \(watch.pid)")
                             .font(.system(size: 10).monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.45))
+                            .foregroundStyle(secondaryText)
                         Spacer(minLength: 4)
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             Text(elapsedText(from: watch.startedAt, now: context.date))
                                 .font(.system(size: 11, weight: .bold).monospacedDigit())
-                                .foregroundStyle(.white)
+                                .foregroundStyle(primaryText)
                         }
                     }
                 }
@@ -441,10 +444,10 @@ struct ProjectReleaseDeckView: View {
                     } label: {
                         Text(L10n.Projects.cancelWatch)
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.88))
+                            .foregroundStyle(primaryText.opacity(0.88))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
-                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.10)))
+                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.08)))
                     }
                     .buttonStyle(.plain)
 
@@ -457,12 +460,12 @@ struct ProjectReleaseDeckView: View {
                             Text(L10n.Projects.viewLog)
                                 .font(.system(size: 10, weight: .medium))
                         }
-                        .foregroundStyle(watch.logPath == nil ? .white.opacity(0.35) : .white)
+                        .foregroundStyle(watch.logPath == nil ? tertiaryText : primaryText)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(
                             RoundedRectangle(cornerRadius: 6)
-                                .fill(watch.logPath == nil ? Color.white.opacity(0.08) : accentBlue)
+                                .fill(watch.logPath == nil ? Color.black.opacity(0.06) : accentBlue)
                         )
                     }
                     .buttonStyle(.plain)
@@ -476,7 +479,7 @@ struct ProjectReleaseDeckView: View {
                     .fill(Color.black.opacity(0.45))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.05), lineWidth: 1)
+                            .strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
                     )
             )
             Spacer(minLength: 0)
@@ -487,10 +490,10 @@ struct ProjectReleaseDeckView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.Projects.outcomeText(ended.outcome))
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(ended.outcome.isFailure ? Color(red: 1.0, green: 0.42, blue: 0.38) : .white)
+                .foregroundStyle(ended.outcome.isFailure ? Color(red: 1.0, green: 0.42, blue: 0.38) : primaryText)
             Text(L10n.Projects.watchingCommand(ended.label, ended.projectName))
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.72))
+                .foregroundStyle(primaryText.opacity(0.72))
                 .lineLimit(2)
             let metaParts: [String] = [
                 ended.durationSeconds > 0 ? L10n.Projects.durationText(ended.durationSeconds) : nil,
@@ -499,7 +502,7 @@ struct ProjectReleaseDeckView: View {
             if !metaParts.isEmpty {
                 Text(metaParts.joined(separator: " · "))
                     .font(.system(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(secondaryText)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -509,10 +512,10 @@ struct ProjectReleaseDeckView: View {
                 } label: {
                     Text(L10n.Projects.viewLog)
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(ended.logPath == nil ? .white.opacity(0.35) : .white.opacity(0.90))
+                        .foregroundStyle(ended.logPath == nil ? tertiaryText : primaryText.opacity(0.90))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.12)))
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.08)))
                 }
                 .buttonStyle(.plain)
                 .disabled(ended.logPath == nil)
@@ -522,10 +525,10 @@ struct ProjectReleaseDeckView: View {
                 } label: {
                     Text(L10n.Projects.watchEndedDismiss)
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.90))
+                        .foregroundStyle(primaryText.opacity(0.90))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.12)))
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.08)))
                 }
                 .buttonStyle(.plain)
             }
@@ -543,7 +546,7 @@ struct ProjectReleaseDeckView: View {
                     .foregroundStyle(accentCyan)
                 Text(L10n.Projects.containersTitle)
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(primaryText)
                 Spacer(minLength: 0)
                 if !items.isEmpty {
                     containersToggleButton
@@ -552,7 +555,7 @@ struct ProjectReleaseDeckView: View {
             .padding(.bottom, 4)
             .overlay(alignment: .bottom) {
                 Rectangle()
-                    .fill(Color.white.opacity(0.05))
+                    .fill(Color.black.opacity(0.06))
                     .frame(height: 1)
             }
 
@@ -579,13 +582,13 @@ struct ProjectReleaseDeckView: View {
                                     .frame(width: 5, height: 5)
                                 Text(item.title)
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(primaryText)
                                     .lineLimit(1)
                             }
                             if let port = item.ports.first {
                                 Text(":\(port)")
                                     .font(.system(size: 9).monospacedDigit())
-                                    .foregroundStyle(.white.opacity(0.40))
+                                    .foregroundStyle(secondaryText)
                             } else {
                                 Text(" ")
                                     .font(.system(size: 9))
@@ -598,7 +601,7 @@ struct ProjectReleaseDeckView: View {
                                 .fill(rowFill)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .strokeBorder(Color.white.opacity(0.05), lineWidth: 1)
+                                        .strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
                                 )
                         )
                     }
@@ -622,7 +625,7 @@ struct ProjectReleaseDeckView: View {
                     .frame(width: 5, height: 5)
                 Text(item.title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(primaryText)
                     .lineLimit(1)
                 if !item.ports.isEmpty {
                     Text(L10n.Projects.containerPortBadge(item.ports))
@@ -643,12 +646,12 @@ struct ProjectReleaseDeckView: View {
                 if let mem {
                     Text(L10n.Projects.containerResourceLine(item.cpuPercent, mem))
                         .font(.system(size: 9).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.40))
+                        .foregroundStyle(secondaryText)
                         .lineLimit(1)
                 } else if item.cpuPercent > 0 {
                     Text(String(format: "%.1f%%", item.cpuPercent))
                         .font(.system(size: 9).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.40))
+                        .foregroundStyle(secondaryText)
                 }
             }
 
@@ -656,7 +659,7 @@ struct ProjectReleaseDeckView: View {
                 if !item.detail.isEmpty {
                     Text(item.detail)
                         .font(.system(size: 9).monospaced())
-                        .foregroundStyle(.white.opacity(0.40))
+                        .foregroundStyle(secondaryText)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
@@ -666,10 +669,10 @@ struct ProjectReleaseDeckView: View {
                 } label: {
                     Text(L10n.Projects.containerRestart)
                         .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.80))
+                        .foregroundStyle(primaryText.opacity(0.80))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)))
+                        .background(RoundedRectangle(cornerRadius: 4).fill(Color.black.opacity(0.06)))
                 }
                 .buttonStyle(.plain)
                 .disabled(item.containerID == nil)
@@ -691,7 +694,7 @@ struct ProjectReleaseDeckView: View {
             .padding(.top, 2)
             .overlay(alignment: .top) {
                 Rectangle()
-                    .fill(Color.white.opacity(0.04))
+                    .fill(Color.black.opacity(0.04))
                     .frame(height: 1)
             }
         }
@@ -701,7 +704,7 @@ struct ProjectReleaseDeckView: View {
                 .fill(Color.black.opacity(0.40))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.05), lineWidth: 1)
+                        .strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
                 )
         )
     }
@@ -751,7 +754,7 @@ struct ProjectReleaseDeckView: View {
     private func emptyHint(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11))
-            .foregroundStyle(.white.opacity(0.40))
+            .foregroundStyle(secondaryText)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 4)
     }
