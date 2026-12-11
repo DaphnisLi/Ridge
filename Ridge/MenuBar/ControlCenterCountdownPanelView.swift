@@ -6,7 +6,8 @@ import SwiftUI
 struct ControlCenterCountdownPanelView: View {
     @ObservedObject private var focusSettings = FocusTimerSettings.shared
     @ObservedObject private var focusSession = FocusTimerSession.shared
-    var drawsPanelBackground: Bool = true
+    /// 遗留：整板雾底已关，忽略。
+    var drawsPanelBackground: Bool = false
 
     @State private var customText = ""
 
@@ -43,12 +44,7 @@ struct ControlCenterCountdownPanelView: View {
         .padding(ControlCenterChrome.contentInset)
         .frame(width: ControlCenterChrome.panelWidth)
         .fixedSize(horizontal: false, vertical: true)
-        .background {
-            if drawsPanelBackground {
-                ControlCenterPanelWashBackground()
-            }
-        }
-        .padding(drawsPanelBackground ? ControlCenterChrome.panelFogBleed : 0)
+        .padding(ControlCenterChrome.panelFogBleed)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.ControlCenter.countdown)
         .onAppear {

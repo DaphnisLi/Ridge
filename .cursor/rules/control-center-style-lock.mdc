@@ -1,0 +1,50 @@
+---
+description: 控制中心面板底 / 磁贴玻璃 / 按钮外形未获用户点名授权禁止改
+alwaysApply: true
+---
+
+# 控制中心样式锁（高危）
+
+用户已拍板锁定。**未获本对话用户明确授权，禁止改控制中心外观。**
+
+权威产品：`docs/PRODUCT.md` §6.1。  
+权威令牌 / 磁贴玻璃：`Ridge/MenuBar/ControlCenterChrome.swift`（及同目录面板 / 磁贴 View）。
+
+## 锁定范围（一律禁改）
+
+| 项 | 现状（勿漂） | 主要锚点 |
+|---|---|---|
+| **整板背景** | **不画**雾蒙 / 磨砂 / 填充色 / 圆角底 | `panelFogDrawsWash = false`；禁再挂 `ControlCenterPanelWashBackground` 可见底 |
+| **磁贴 / 按钮底** | clear 玻璃 + 淡黑罩 + 反射 / 缘线（现网令牌） | `ControlCenterClearGlassBackground`、`tileGlassTint*`、`tileSheen*`、`tileReflection*`、`tileEdgeHairline*` |
+| **按钮外形** | 胶囊椭圆（两端半圆）；悬停外观不加深 | `tileUsesCapsuleEnds`、`tileAppearanceIgnoresHover`、`tileUsesLiveLiquidGlass = false` |
+| **相关文案色** | 近纯白主文 / 次要约 0.92 | `onTile`、`onTileSecondaryOpacity` |
+
+含：改数值、换材质、重开 wash、旁路再抄一套 tint / 圆角 / padding「微调」、为「好看一点」动磁贴玻璃。
+
+## 授权怎么算
+
+须用户**点名**例如：
+
+- 「授权改控制中心样式」
+- 「可以改 ControlCenterChrome / 控制中心面板底 / 磁贴玻璃」
+
+只说「修控制中心点击 / 布局 / 编辑」**不等于**授权改长相。未点名 → 视为未授权，**停手**。
+
+授权后：先改 `docs/PRODUCT.md` §6.1 → 再改令牌 / View → 同步 `ControlCenterPanelTests`（及任何 `test_uiStyleLock_*`）→ `./scripts/test-recurring.sh` → `dev-relaunch`。
+
+## 未授权时可以做什么
+
+- 修命中 / 点穿 / 定位 / 测高 / 编辑显隐 / 业务动作（不改可见色、材质、圆角、磁贴玻璃曲线）
+- 补测试钉死上表令牌（禁止顺手改期望值来迁就新样）
+- 更新本规则文字说明（不改代码长相）
+
+## 禁止
+
+- 未授权改 `ControlCenterChrome` 上表相关令牌，或 `ControlCenterClearGlassBackground` / 缘线 / 反射实现
+- 未授权把 `panelFogDrawsWash` 改回 `true`，或再给根面板加 VisualEffect / 有色底
+- 未授权改磁贴 `Capsule` / 玻璃 / 熏黑 / 悬停观感
+- 用「对齐系统控制中心 / 更好看」未经确认就改现网样式
+
+## 自检
+
+改 `Ridge/MenuBar/ControlCenter*` 前：是否动到背景、磁贴底、按钮外形或玻璃令牌？未授权 → **撤回这些行**。

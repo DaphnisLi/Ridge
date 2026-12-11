@@ -59,14 +59,14 @@ final class ControlCenterPanelTests: XCTestCase {
     }
 
     func test_controlCenter_panelWash_andTileSmoke_andHairlines() {
-        // 面板底：极淡朦胧黑（无边界）；缝隙吞点击；磁贴=clear 玻璃+淡黑罩；缘线透明无色。
+        // 无整板雾底；缝隙吞点击；磁贴=clear 玻璃+淡黑罩；缘线保留。
+        XCTAssertFalse(ControlCenterChrome.panelFogDrawsWash)
         XCTAssertFalse(ControlCenterChrome.panelFogUsesHardShape)
         XCTAssertTrue(ControlCenterChrome.panelAbsorbsClicksInBounds)
         XCTAssertEqual(
             ControlCenterChrome.panelHitContentInset,
             ControlCenterChrome.panelFogBleed,
-            accuracy: 0.01,
-            "命中内缩须等于羽化余量，羽化区点穿"
+            accuracy: 0.01
         )
         let windowBounds = NSRect(x: 0, y: 0, width: 400, height: 500)
         let hit = ControlCenterChrome.contentHitRect(inWindowBounds: windowBounds)
@@ -74,33 +74,13 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(hit.maxX, windowBounds.width - ControlCenterChrome.panelFogBleed, accuracy: 0.01)
         XCTAssertEqual(hit.minY, ControlCenterChrome.panelFogBleed, accuracy: 0.01)
         XCTAssertEqual(hit.maxY, windowBounds.height - ControlCenterChrome.panelFogBleed, accuracy: 0.01)
-        // 雾宽=按钮列：bleed 只作窗外点穿，禁再当雾外延；禁着色底。
-        XCTAssertEqual(ControlCenterChrome.panelFogBleed, 12, accuracy: 0.01)
-        XCTAssertEqual(ControlCenterChrome.panelFogBlur, 10, accuracy: 0.01)
-        XCTAssertLessThan(ControlCenterChrome.panelFogBleed, 24)
+        // wash 关闭：bleed=0、无着色；即便重开也禁 popover/aqua/椭圆。
+        XCTAssertEqual(ControlCenterChrome.panelFogBleed, 0, accuracy: 0.01)
         XCTAssertEqual(ControlCenterChrome.panelFogOpacity, 0, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.contentInset, 0, accuracy: 0.01)
-        // 模糊层要朦胧但不能糊死：满强度会完全看不见背后的文字。
-        XCTAssertGreaterThan(ControlCenterChrome.panelFogBackdropAlpha, 0.4)
-        XCTAssertLessThan(ControlCenterChrome.panelFogBackdropAlpha, 0.85)
-        // 软雾：圆角矩形贴内容框；禁 Ellipse；shapePadding 不含 bleed。
+        XCTAssertFalse(ControlCenterChrome.panelFogUsesPopoverMaterial)
+        XCTAssertFalse(ControlCenterChrome.panelFogForcesAquaAppearance)
         XCTAssertFalse(ControlCenterChrome.panelFogUsesEllipse)
-        XCTAssertEqual(
-            ControlCenterChrome.panelFogCornerRadius,
-            ControlCenterChrome.panelCorner,
-            accuracy: 0.01
-        )
-        XCTAssertEqual(ControlCenterChrome.panelFogMaskInset, 4, accuracy: 0.01)
-        XCTAssertEqual(
-            ControlCenterChrome.panelFogShapePadding,
-            ControlCenterChrome.panelFogMaskInset,
-            accuracy: 0.01,
-            "雾挂内容框，padding 不得再加 bleed 外延"
-        )
-        XCTAssertGreaterThan(
-            ControlCenterChrome.panelFogBlur,
-            ControlCenterChrome.panelFogMaskInset
-        )
         XCTAssertEqual(ControlCenterChrome.panelGlassTintAlpha, 0, accuracy: 0.001)
         XCTAssertLessThan(
             ControlCenterChrome.estimatedPanelHeight,

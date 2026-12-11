@@ -36,29 +36,31 @@ enum ControlCenterChrome {
         )
     }
 
-    // MARK: - 面板雾（仅模糊；软圆角矩形；宽=按钮列；禁着色 / 椭圆 / 外延）
+    // MARK: - 面板底（已关闭：无整板雾/磨砂；只留磁贴玻璃）
 
-    /// 禁止整板磨砂块、硬圆角裁切等可辨卡片外形（仍靠羽化收尽）。
+    /// 禁止画整板雾蒙 / 磨砂底；磁贴玻璃另算。
+    static let panelFogDrawsWash = false
+    /// 遗留：曾用硬形卡片底；须保持 false。
     static let panelFogUsesHardShape = false
-    /// 雾形用软圆角矩形，禁止 Ellipse（高面板会掐成蛋形）。
+    /// 遗留：曾用椭圆遮罩；须保持 false。
     static let panelFogUsesEllipse = false
-    /// 雾遮罩圆角（跟面板观感同档；再经 blur 变软边）。
+    /// 遗留雾圆角（wash 关闭后不再绘制）。
     static var panelFogCornerRadius: CGFloat { panelCorner }
-    /// 窗外透明点穿余量（雾本身不画进此处；禁再当雾外延）。
-    static let panelFogBleed: CGFloat = 12
-    /// 面板底着色：必须为 0（只要模糊，禁淡黑/灰罩）。
+    /// 窗外透明余量：wash 已关，为 0（窗贴内容列）。
+    static let panelFogBleed: CGFloat = 0
+    /// 面板底着色：必须为 0。
     static let panelFogOpacity: CGFloat = 0
-    /// 桌面模糊层强度：要朦胧但背后的文字仍可辨（过高会糊到全看不见）。
+    /// 遗留：禁 popover / aqua 乳白（即便将来重开 wash）。
+    static let panelFogUsesPopoverMaterial = false
+    static let panelFogForcesAquaAppearance = false
+    /// 遗留模糊强度令牌（wash 关闭后不绘制）。
     static let panelFogBackdropAlpha: CGFloat = 0.65
-    /// 雾边在内容框内的软羽化（须小于内容半宽；禁借此把雾画出按钮列）。
     static let panelFogBlur: CGFloat = 10
-    /// 雾形相对内容框内缩（仅软边；雾挂在内容框上，不含 bleed）。
     static let panelFogMaskInset: CGFloat = 4
-    /// 雾遮罩 padding（相对内容框）；禁止再加 bleed，否则雾宽超出按钮。
     static var panelFogShapePadding: CGFloat { panelFogMaskInset }
-    /// 内容框内吞点击（含磁贴缝隙）；羽化余量必须点穿（勿挡菜单栏）。
+    /// 内容框内吞点击（含磁贴缝隙）；框外点穿。
     static let panelAbsorbsClicksInBounds = true
-    /// 命中区相对整窗内缩羽化余量（与 `panelFogBleed` 一致）。
+    /// 命中区相对整窗内缩（与 `panelFogBleed` 一致；现为 0）。
     static var panelHitContentInset: CGFloat { panelFogBleed }
     /// 遗留：旧整板玻璃 tint（雾蒙底不再用硬玻璃块）。
     static let panelGlassTintAlpha: CGFloat = 0.0
@@ -199,61 +201,70 @@ final class ControlCenterHitAbsorbingView: NSView {
     }
 }
 
-/// 面板背后：仅桌面模糊（软圆角矩形）；无着色；宽贴内容/按钮列，禁画出框外。
+/// 整板雾底（已关闭）：保留类型以免旧预览/调用编译断；`panelFogDrawsWash` 为 false 时为空。
 struct ControlCenterPanelWashBackground: View {
     var body: some View {
-        GeometryReader { geo in
-            let shapePadding = ControlCenterChrome.panelFogShapePadding
-            let shape = RoundedRectangle(
-                cornerRadius: ControlCenterChrome.panelFogCornerRadius,
-                style: .continuous
-            )
-            ControlCenterPanelFogBackdropView()
-                .mask {
-                    shape
-                        .padding(shapePadding)
-                        .blur(radius: ControlCenterChrome.panelFogBlur)
+        Group {
+            if ControlCenterChrome.panelFogDrawsWash {
+                GeometryReader { geo in
+                    let shapePadding = ControlCenterChrome.panelFogShapePadding
+                    let shape = RoundedRectangle(
+                        cornerRadius: ControlCenterChrome.panelFogCornerRadius,
+                        style: .continuous
+                    )
+                    ControlCenterPanelFogBackdropView()
+                        .mask {
+                            shape
+                                .padding(shapePadding)
+                                .blur(radius: ControlCenterChrome.panelFogBlur)
+                        }
+                        .clipShape(shape)
+                        .allowsHitTesting(false)
+                        .onAppear {
+                            AppLog.warn("ControlCenter", "雾底遮罩（意外开启）", [
+                                "w": Int(geo.size.width),
+                                "h": Int(geo.size.height)
+                            ])
+                        }
                 }
-                // 裁在内容框内，模糊不得渗出按钮列外缘。
-                .clipShape(shape)
-                .allowsHitTesting(false)
-                .onAppear {
-                    AppLog.warn("ControlCenter", "雾底遮罩", [
-                        "shapePad": Int(shapePadding),
-                        "bleed": Int(ControlCenterChrome.panelFogBleed),
-                        "inset": Int(ControlCenterChrome.panelFogMaskInset),
-                        "blur": Int(ControlCenterChrome.panelFogBlur),
-                        "tint": ControlCenterChrome.panelFogOpacity,
-                        "ellipse": ControlCenterChrome.panelFogUsesEllipse ? 1 : 0,
-                        "corner": Int(ControlCenterChrome.panelFogCornerRadius),
-                        "hugTiles": 1,
-                        "w": Int(geo.size.width),
-                        "h": Int(geo.size.height)
-                    ])
-                }
+            } else {
+                Color.clear
+                    .allowsHitTesting(false)
+            }
         }
     }
 }
 
-/// 雾里的桌面模糊层：只取一层很淡的朦胧，不抢命中。
+/// 雾里的桌面模糊层：只要透明朦胧，不抢命中、不铺填充色（磁贴玻璃另算）。
 struct ControlCenterPanelFogBackdropView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let effect = NSVisualEffectView()
-        // 用浅色 popover 材质：强背景模糊 + 很轻的底色，朦胧而不是发黑。
-        effect.material = .popover
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.appearance = NSAppearance(named: .aqua)
-        effect.isEmphasized = false
-        effect.alphaValue = ControlCenterChrome.panelFogBackdropAlpha
+        configure(effect, logOnce: true)
         return effect
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         guard let effect = nsView as? NSVisualEffectView else { return }
-        effect.alphaValue = ControlCenterChrome.panelFogBackdropAlpha
+        configure(effect)
+    }
+
+    private func configure(_ effect: NSVisualEffectView, logOnce: Bool = false) {
+        // fullScreenUI + behindWindow：背后模糊、无 popover 乳白底。
+        // 禁止 .popover / 强制 aqua（都会给面板铺一层有色磨砂）。
+        effect.material = .fullScreenUI
+        effect.blendingMode = .behindWindow
         effect.state = .active
-        effect.appearance = NSAppearance(named: .aqua)
+        effect.appearance = nil
+        effect.isEmphasized = false
+        effect.alphaValue = ControlCenterChrome.panelFogBackdropAlpha
+        if logOnce {
+            AppLog.info("ControlCenter", "雾底材质", [
+                "material": "fullScreenUI",
+                "popover": ControlCenterChrome.panelFogUsesPopoverMaterial ? 1 : 0,
+                "aqua": ControlCenterChrome.panelFogForcesAquaAppearance ? 1 : 0,
+                "alpha": String(format: "%.2f", ControlCenterChrome.panelFogBackdropAlpha)
+            ])
+        }
     }
 }
 

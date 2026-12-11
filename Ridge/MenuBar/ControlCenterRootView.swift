@@ -12,12 +12,8 @@ struct ControlCenterScrollHost<Content: View>: View {
             content()
         }
         .frame(width: ControlCenterChrome.panelWidth, height: maxHeight, alignment: .top)
-        // 雾只铺内容框（按钮列）；bleed 在雾外，仅透明点穿。
-        .background {
-            ControlCenterPanelWashBackground()
-        }
+        // 无整板雾底；命中由 HitAbsorbingView 按内容框裁。
         .padding(ControlCenterChrome.panelFogBleed)
-        // 命中由 HitAbsorbingView 按内容框裁；勿把羽化区 contentShape 成整块可点。
     }
 }
 
@@ -30,8 +26,8 @@ struct ControlCenterRootView: View {
     /// 可跳转磁贴 / 设备钮悬停态（右侧箭头）。
     @State private var hoveredNavigateID: String?
     @State private var draggingTileID: MenuControlCenterTileID?
-    /// 嵌入 ScrollHost 时由外壳画底，避免双重背景。
-    var drawsPanelBackground: Bool = true
+    /// 遗留：曾控制整板雾底；PRODUCT 已关 wash，忽略此旗标。
+    var drawsPanelBackground: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: ControlCenterChrome.sectionSpacing) {
@@ -53,20 +49,15 @@ struct ControlCenterRootView: View {
         .frame(width: ControlCenterChrome.panelWidth)
         // 高度随内容收束；禁止在测高时被无限高提案撑满屏。
         .fixedSize(horizontal: false, vertical: true)
-        // 雾贴按钮列；bleed 垫在雾外，禁止 `.padding(bleed).background` 把雾拖宽。
-        .background {
-            if drawsPanelBackground {
-                ControlCenterPanelWashBackground()
-            }
-        }
-        .padding(drawsPanelBackground ? ControlCenterChrome.panelFogBleed : 0)
-        // 命中由 HitAbsorbingView 按内容框裁；勿把羽化区扩成可点矩形。
+        // 无整板雾底（只留磁贴玻璃）；bleed=0 时不垫空边。
+        .padding(ControlCenterChrome.panelFogBleed)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.ControlCenter.panelAccessibility)
         .onAppear {
             BatterySession.shared.start()
             AppLog.warn("ControlCenter", "面板内容出现", [
                 "desktopGlass": ControlCenterChrome.usesDesktopSamplingGlass ? 1 : 0,
+                "wash": ControlCenterChrome.panelFogDrawsWash ? 1 : 0,
                 "fogHardShape": ControlCenterChrome.panelFogUsesHardShape ? 1 : 0,
                 "absorbClicks": ControlCenterChrome.panelAbsorbsClicksInBounds ? 1 : 0,
                 "peripherals": batterySession.devices.count,

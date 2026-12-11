@@ -29,6 +29,7 @@ alwaysApply: true
 | `island-hover-retention.mdc` | **高危**：展开态保展开热区 |
 | `island-hit-targets.mdc` | **高危**：岛上点击/悬停热区 |
 | `locked-invariants.mdc` | **最高危**：`LockedInvariants`；未授权禁改 |
+| `control-center-style-lock.mdc` | **高危**：控制中心面板底 / 磁贴玻璃 / 按钮外形；未授权禁改 |
 | `desktop-app.mdc` | 桌面端边界（Mac / 灵动岛） |
 
 ## 对本机通用规则的路径补充（仅 Ridge）
@@ -39,7 +40,7 @@ alwaysApply: true
 - **i18n**：`Ridge/Localization/L10n.swift` + 同目录 `.xcstrings`；禁止在 `WidgetManifest` 硬编码用户文案；日志不进 L10n
 - **PRODUCT**：新增能力须先问档位 A/B/C/D（`island-priority-grades.mdc`）；媒体展开见 `docs/PRODUCT.md` §5.2.1；D 档 tip 落 §4
 - **回归**：`docs/REGRESSION_CATALOG.md` + `RidgeTests/RecurringRegressionManifest.swift`；改 `Ridge/**` / 测试 / `project.yml` 后必跑 `./scripts/test-recurring.sh`；改 Island 悬停 / 边距 / 设置预览前先对 catalog
-- **样式锁**：易漂令牌如 `MediaCompactStandbyMetrics`、`IslandStandbyControlChrome`；岛壳只认 `IslandChrome`，设置页只认 `SettingsChrome`；闸门 `test_uiStyleLock_everyPinnedModuleHasAnchoredTest`
+- **样式锁**：易漂令牌如 `MediaCompactStandbyMetrics`、`IslandStandbyControlChrome`；岛壳只认 `IslandChrome`，设置页只认 `SettingsChrome`；**控制中心面板底/磁贴玻璃/按钮外形**见 `control-center-style-lock.mdc`（未授权禁改）；闸门 `test_uiStyleLock_everyPinnedModuleHasAnchoredTest`
 - **改完重启**：`/Applications/Ridge.app`；`./scripts/relaunch-dev.sh`；entitlement 留在 `Ridge/Ridge.entitlements`（脚本会重签）；禁止 ad-hoc 签名与 `rm -rf` 重装
 
 ## 协作底线

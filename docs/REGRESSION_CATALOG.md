@@ -549,11 +549,11 @@
 ### control-center-fog-wider-than-tiles — 控制中心雾底远宽于磁贴 / 误成椭圆 / 多余底色
 
 - **recurring:** false  
-- **occurrences:** 1（2026-12-11：① 雾洗左右外延；② Ellipse 蛋形；③ 淡黑罩多余，只要模糊；雾须仅包按钮）  
-- **症状:** 朦胧底远宽于按钮；或呈椭圆；或带灰/黑罩  
-- **根因倾向:** `.padding(bleed).background` 把雾画进窗外余量；`Ellipse`；`panelFogOpacity>0`  
-- **防护:** 雾挂内容框再垫 bleed；`opacity=0` 只留模糊；圆角矩形+clip；`contentInset=0`；测试钉死  
-- **相关代码:** `ControlCenterChrome.panelFog*`、`ControlCenterPanelWashBackground`、`ControlCenterRootView`  
+- **occurrences:** 1（2026-12-11：① 雾洗外延/椭圆/着色；② 最终改为去掉整板雾底）  
+- **症状:** 朦胧底远宽于按钮 / 椭圆 / 灰黑罩；用户要无整板背景  
+- **根因倾向:** 整板 `NSVisualEffectView` wash 本身就会铺一层底  
+- **防护:** `panelFogDrawsWash=false`；不画 `ControlCenterPanelWashBackground`；只留磁贴玻璃；`bleed=0`；测试钉死  
+- **相关代码:** `ControlCenterChrome.panelFogDrawsWash`、`ControlCenterRootView`  
 - **自动化:** occurrences=1；令牌断言随 `ControlCenterPanelTests` 跑
 
 ### screen-record-tip-taller-than-music — 录屏 tip 高于音乐收起 / 超出刘海
@@ -944,6 +944,7 @@
 | 2026-12-10 | 录入 control-center-mac-battery-fog-eaten；雾遮罩禁 bleed+inset 叠吃内容 |
 | 2026-12-11 | 录入 control-center-fog-wider-than-tiles；雾 bleed/blur 收紧贴齐磁贴 |
 | 2026-12-11 | 雾底遮罩改软圆角矩形（禁 Ellipse 蛋形） |
+| 2026-12-11 | 控制中心关掉整板雾底（panelFogDrawsWash=false） |
 | 2026-11-08 | 初版：收录悬停热区、边距叠层、预览真数据为重复出现；录入复制提示缺失等 |
 | 2026-11-08 | 录入 AI 额度账号作用域提示问题，并修换号嗅探 / 换回再弹 |
 | 2026-11-09 | 录入取色后岛永久穿透假死；修 tip expand 抢前台 + Esc/超时退出 |
