@@ -1,8 +1,9 @@
 #if DEBUG
 import AppKit
+import ScreenCaptureKit
 import SwiftUI
 
-/// 开发验收：不依赖系统录屏 TCC，由 Ridge 自窗截图 + 库分段清单落盘。
+/// 开发验收：Ridge 自窗截图 +（有录屏权限时）屏底实拍落盘。
 /// 触发：`defaults write app.daphnis.Ridge ridge.debug.dumpSettingsScreenshot -bool YES`
 enum SettingsVisualVerify {
     static let dumpKey = "ridge.debug.dumpSettingsScreenshot"
@@ -15,6 +16,36 @@ enum SettingsVisualVerify {
         defaults.set(false, forKey: flagKey)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
             captureVisibleContent(window, to: path, label: flagKey)
+        }
+    }
+
+    /// 用 ScreenCaptureKit 实拍屏幕底部（含程序坞 + 弹层），验收相对位置。
+    @MainActor
+    static func captureScreenBottom(to path: String, heightPoints: CGFloat = 420) {
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        let strip = CGRect(
+            x: screen.frame.minX,
+            y: screen.frame.minY,
+            width: screen.frame.width,
+            height: min(heightPoints, screen.frame.height)
+        )
+        let cgRect = ScreenshotWindowHitTest.cgRect(fromAppKit: strip).integral
+        Task { @MainActor in
+            do {
+                let image = try await SCScreenshotManager.captureImage(in: cgRect)
+                let rep = NSBitmapImageRep(cgImage: image)
+                guard let png = rep.representation(using: .png, properties: [:]) else { return }
+                try png.write(to: URL(fileURLWithPath: path), options: .atomic)
+                AppLog.warn("Settings", "屏底实拍已写", [
+                    "path": path,
+                    "w": image.width,
+                    "h": image.height,
+                    "cgY": Int(cgRect.minY),
+                    "cgH": Int(cgRect.height)
+                ])
+            } catch {
+                AppLog.warn("Settings", "屏底实拍失败", ["error": "\(error)"])
+            }
         }
     }
     static let pngTopPath = "/tmp/ridge-widgets-library-top.png"

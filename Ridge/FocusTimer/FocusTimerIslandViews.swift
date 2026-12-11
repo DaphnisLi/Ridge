@@ -474,7 +474,7 @@ private struct FocusTimerPickingView: View {
         HStack(spacing: 10) {
             // 预设：深灰胶囊；仅播放三角改蓝，其余保持原样。
             HStack(spacing: 5) {
-                ForEach(presets.prefix(3)) { preset in
+                ForEach(presets.prefix(4)) { preset in
                     Button {
                         onSelectPreset(preset)
                     } label: {
@@ -567,7 +567,7 @@ private struct FocusTimerPickingView: View {
                 customText = "\(snapshot.customMinutes)"
             }
             AppLog.debug("FocusTimer", "选时岛已显示", [
-                "presetCount": min(3, presets.count),
+                "presetCount": min(4, presets.count),
                 "custom": snapshot.customMinutes
             ])
         }

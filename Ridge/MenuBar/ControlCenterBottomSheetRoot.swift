@@ -1,19 +1,11 @@
 import SwiftUI
 
-/// 屏底弹层：宽=屏宽，高约 200；左上/右上圆角；右上角设置钮深链配置页（PRODUCT §6.1）。
+/// 屏底弹层内容：玻璃由 AppKit 铺满窗底；本视图只排坞上内容（PRODUCT §6.1）。
 struct ControlCenterBottomSheetRoot: View {
     let sheet: ControlCenterActions.BottomSheet
+    var contentBottomInset: CGFloat
+    var contentHeight: CGFloat = ControlCenterChrome.bottomSheetHeight
     var onClose: () -> Void
-
-    private var sheetShape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(
-            topLeadingRadius: ControlCenterChrome.bottomSheetTopCornerRadius,
-            bottomLeadingRadius: 0,
-            bottomTrailingRadius: 0,
-            topTrailingRadius: ControlCenterChrome.bottomSheetTopCornerRadius,
-            style: .continuous
-        )
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -65,16 +57,17 @@ struct ControlCenterBottomSheetRoot: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 10)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(height: contentHeight)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // 玻璃在 AppKit 根视图；此处透明以免叠两层。
+        .background(Color.clear)
         .preferredColorScheme(.dark)
-        .background {
-            sheetShape
-                .fill(.ultraThinMaterial)
-                .shadow(color: .black.opacity(0.2), radius: 16, y: -4)
-        }
-        .clipShape(sheetShape)
         .onAppear {
-            AppLog.debug("ControlCenter", "底栏内容出现", ["sheet": sheet.rawValue])
+            AppLog.debug("ControlCenter", "底栏内容出现", [
+                "sheet": sheet.rawValue,
+                "contentBottomInset": Int(contentBottomInset),
+                "contentHeight": Int(contentHeight)
+            ])
             switch sheet {
             case .shelf:
                 break

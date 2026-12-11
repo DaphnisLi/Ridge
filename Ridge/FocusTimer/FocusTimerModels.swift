@@ -56,7 +56,7 @@ struct FocusTimerPreset: Identifiable, Codable, Equatable, Hashable {
     /// 展示色：error / primary / tertiary / secondary。
     var tint: String
 
-    /// 默认三档：15 / 30 / 60；微调步长分别为 ±5 / ±5 / ±10。
+    /// 默认四档：15 / 30 / 60 / 90；微调步长 ±5 / ±5 / ±10 / ±10。
     static let defaults: [FocusTimerPreset] = [
         FocusTimerPreset(
             id: "sprint",
@@ -78,6 +78,13 @@ struct FocusTimerPreset: Identifiable, Codable, Equatable, Hashable {
             minutes: 60,
             subtitle: L10n.FocusTimer.presetDeepHint,
             tint: "tertiary"
+        ),
+        FocusTimerPreset(
+            id: "long",
+            title: L10n.FocusTimer.presetLong,
+            minutes: 90,
+            subtitle: L10n.FocusTimer.presetLongHint,
+            tint: "secondary"
         )
     ]
 
@@ -85,7 +92,7 @@ struct FocusTimerPreset: Identifiable, Codable, Equatable, Hashable {
     var adjustStepMinutes: Int {
         switch id {
         case "sprint", "tomato": return 5
-        case "deep": return 10
+        case "deep", "long": return 10
         default:
             if minutes >= 60 { return 10 }
             return 5

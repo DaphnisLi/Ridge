@@ -19,28 +19,41 @@ final class ControlCenterPanelTests: XCTestCase {
     }
 
     func test_controlCenter_bottomSheetClearsDock() {
+        let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
         let visible = CGRect(x: 0, y: 98, width: 1470, height: 825)
-        let frame = ControlCenterChrome.bottomSheetFrame(visibleFrame: visible)
-        XCTAssertEqual(frame.height, 200, accuracy: 0.1)
-        XCTAssertEqual(frame.width, visible.width, accuracy: 0.1)
-        XCTAssertEqual(frame.minX, visible.minX, accuracy: 0.1)
+        let place = ControlCenterChrome.bottomSheetPlacement(
+            screenFrame: screen,
+            visibleFrame: visible
+        )
+        // 玻璃贴屏幕最底；内容抬到坞上沿 + 空隙；滑入自屏底之下。
+        XCTAssertEqual(place.travelFrame.minY, screen.minY, accuracy: 0.1)
         XCTAssertEqual(
-            frame.minY,
+            place.contentBottomInset,
+            (visible.minY - screen.minY) + ControlCenterChrome.bottomSheetDockClearance,
+            accuracy: 0.1
+        )
+        XCTAssertEqual(place.contentHeight, 200, accuracy: 0.1)
+        let contentMinY = place.travelFrame.minY + place.contentBottomInset
+        XCTAssertEqual(
+            contentMinY,
             visible.minY + ControlCenterChrome.bottomSheetDockClearance,
             accuracy: 0.1
         )
-        XCTAssertGreaterThan(ControlCenterChrome.bottomSheetDockClearance, 8)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetTopCornerRadius, 16, accuracy: 0.1)
-        // 自屏幕最底边之下滑入，落位在程序坞上方。
-        let screen = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        XCTAssertGreaterThan(contentMinY, visible.minY)
         let start = ControlCenterChrome.bottomSheetOffscreenFrame(
             screenFrame: screen,
-            restingFrame: frame
+            travelFrame: place.travelFrame
         )
-        XCTAssertEqual(start.minY, screen.minY - frame.height, accuracy: 0.1)
-        XCTAssertLessThan(start.maxY, visible.minY)
-        XCTAssertGreaterThan(frame.minY, visible.minY)
+        XCTAssertEqual(start.minY, screen.minY - place.travelFrame.height, accuracy: 0.1)
+        XCTAssertEqual(start.maxY, screen.minY, accuracy: 0.1)
+        XCTAssertGreaterThan(ControlCenterChrome.bottomSheetDockClearance, 8)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetTopCornerRadius, 16, accuracy: 0.1)
         XCTAssertGreaterThan(ControlCenterChrome.bottomSheetSlideDuration, 0)
+        // 须低于程序坞，不盖住坞。
+        XCTAssertLessThan(
+            ControlCenterChrome.bottomSheetWindowLevel.rawValue,
+            Int(CGWindowLevelForKey(.dockWindow))
+        )
     }
 
     func test_controlCenter_panelLayout_keepsTopAnchoredWhenTall() {
@@ -200,6 +213,14 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(L10n.ControlCenter.minutesUnit, "分钟")
         XCTAssertFalse(L10n.ControlCenter.customCountdownStart.isEmpty)
         XCTAssertEqual(L10n.ControlCenter.customMinutesPlaceholder, "自定义")
+    }
+
+    func test_focusTimer_defaultPresets_includeNinetyMinutes() {
+        let defaults = FocusTimerPreset.defaults
+        XCTAssertEqual(defaults.count, FocusTimerSettings.maxPresets)
+        XCTAssertEqual(defaults.map(\.minutes), [15, 30, 60, 90])
+        XCTAssertEqual(defaults.map(\.id), ["sprint", "tomato", "deep", "long"])
+        XCTAssertEqual(defaults.first(where: { $0.id == "long" })?.adjustStepMinutes, 10)
     }
 
     func test_controlCenter_countUpCountdown_sameSpec() {

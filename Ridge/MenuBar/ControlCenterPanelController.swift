@@ -171,18 +171,29 @@ final class ControlCenterPanelController {
 
     func presentBottomSheet(_ sheet: ControlCenterActions.BottomSheet) {
         dismissBottomSheet(reason: "replace", animated: false)
-        let root = ControlCenterBottomSheetRoot(sheet: sheet) { [weak self] in
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        let place = ControlCenterChrome.bottomSheetPlacement(
+            screenFrame: screen.frame,
+            visibleFrame: screen.visibleFrame
+        )
+        let root = ControlCenterBottomSheetRoot(
+            sheet: sheet,
+            contentBottomInset: place.contentBottomInset,
+            contentHeight: place.contentHeight
+        ) { [weak self] in
             self?.dismissBottomSheet(reason: "userClose")
         }
         let hosting = NSHostingController(rootView: root)
+        // 禁止按理想内容缩窗高，否则玻璃只包 200pt、坞带空白。
+        hosting.sizingOptions = []
         hosting.view.wantsLayer = true
         hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
 
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let resting = ControlCenterChrome.bottomSheetFrame(visibleFrame: screen.visibleFrame)
+        // 整窗自屏幕最底之下滑入；落定玻璃贴屏底、内容在坞上、坞带点穿。
+        let resting = place.travelFrame
         let start = ControlCenterChrome.bottomSheetOffscreenFrame(
             screenFrame: screen.frame,
-            restingFrame: resting
+            travelFrame: resting
         )
         let panel = NSPanel(
             contentRect: start,
@@ -191,21 +202,35 @@ final class ControlCenterPanelController {
             defer: false
         )
         panel.isFloatingPanel = true
-        panel.level = .statusBar
+        // 低于程序坞，不盖住坞；玻璃窗仍贴屏底，坞带点穿。
+        panel.level = ControlCenterChrome.bottomSheetWindowLevel
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.contentViewController = hosting
+        panel.hasShadow = false
+        let pass = ControlCenterBottomSheetPassthroughView(frame: NSRect(origin: .zero, size: resting.size))
+        pass.passthroughHeight = place.contentBottomInset
+        pass.allowsDockPassthrough = false
+        pass.wantsLayer = true
+        pass.layer?.backgroundColor = NSColor.clear.cgColor
+        hosting.view.frame = pass.bounds
+        hosting.view.autoresizingMask = [.width, .height]
+        pass.addSubview(hosting.view)
+        panel.contentView = pass
         panel.setFrame(start, display: true)
         panel.orderFrontRegardless()
         sheetPanel = panel
         installSheetClickOutsideMonitors()
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = ControlCenterChrome.bottomSheetSlideDuration
+
+        let duration = ControlCenterChrome.bottomSheetSlideDuration
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = duration
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().setFrame(resting, display: true)
-        }
+        }, completionHandler: { [weak panel] in
+            (panel?.contentView as? ControlCenterBottomSheetPassthroughView)?
+                .allowsDockPassthrough = true
+        })
         AppLog.info("ControlCenter", "底栏弹层已打开", [
             "sheet": sheet.rawValue,
             "x": Int(resting.minX),
@@ -213,15 +238,56 @@ final class ControlCenterPanelController {
             "w": Int(resting.width),
             "h": Int(resting.height),
             "fromScreenBottom": 1,
+            "glassToScreenBottom": 1,
+            "windowLevel": panel.level.rawValue,
+            "dockLevel": Int(CGWindowLevelForKey(.dockWindow)),
+            "contentBottomInset": Int(place.contentBottomInset),
             "aboveDock": Int(ControlCenterChrome.bottomSheetDockClearance),
             "topCorner": Int(ControlCenterChrome.bottomSheetTopCornerRadius)
         ])
         #if DEBUG
-        SettingsVisualVerify.dumpWindowIfRequested(
-            panel,
-            flagKey: "ridge.debug.dumpBottomSheet",
-            path: "/tmp/ridge-shot-bottom-\(sheet.rawValue).png"
-        )
+        if UserDefaults.standard.bool(forKey: "ridge.debug.dumpBottomSheet") {
+            UserDefaults.standard.set(false, forKey: "ridge.debug.dumpBottomSheet")
+            let midPath = "/tmp/ridge-shot-bottom-\(sheet.rawValue)-mid.png"
+            let settledPath = "/tmp/ridge-shot-bottom-\(sheet.rawValue)-settled.png"
+            let metaPath = "/tmp/ridge-shot-bottom-\(sheet.rawValue)-meta.json"
+            let meta: [String: Any] = [
+                "sheet": sheet.rawValue,
+                "startY": start.minY,
+                "travelX": resting.minX,
+                "travelY": resting.minY,
+                "travelW": resting.width,
+                "travelH": resting.height,
+                "contentBottomInset": place.contentBottomInset,
+                "contentHeight": place.contentHeight,
+                "contentMinY": resting.minY + place.contentBottomInset,
+                "glassMinY": resting.minY,
+                "screenMinY": screen.frame.minY,
+                "visibleMinY": screen.visibleFrame.minY
+            ]
+            if let data = try? JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: URL(fileURLWithPath: metaPath), options: .atomic)
+            }
+            // 动画中段（应已越过屏底、仍在抬升）+ 落定。
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration * 0.45) { [weak panel] in
+                guard let panel else { return }
+                SettingsVisualVerify.captureVisibleContent(panel, to: midPath, label: "bottomSheetMid")
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.08) { [weak panel] in
+                guard let panel else { return }
+                SettingsVisualVerify.captureVisibleContent(panel, to: settledPath, label: "bottomSheetSettled")
+                let livePath = "/tmp/ridge-verify-bottom-live.png"
+                SettingsVisualVerify.captureScreenBottom(to: livePath, heightPoints: 420)
+                AppLog.warn("ControlCenter", "底栏弹层验收截图已写", [
+                    "mid": midPath,
+                    "settled": settledPath,
+                    "live": livePath,
+                    "meta": metaPath,
+                    "panelY": Int(panel.frame.minY),
+                    "panelH": Int(panel.frame.height)
+                ])
+            }
+        }
         #endif
     }
 
@@ -229,9 +295,11 @@ final class ControlCenterPanelController {
         removeSheetClickOutsideMonitors()
         guard let panel = sheetPanel else { return }
         sheetPanel = nil
+        (panel.contentView as? ControlCenterBottomSheetPassthroughView)?
+            .allowsDockPassthrough = false
         let finish: () -> Void = {
             panel.orderOut(nil)
-            panel.contentViewController = nil
+            panel.contentView = nil
             AppLog.debug("ControlCenter", "底栏弹层已关闭", ["reason": reason])
         }
         guard animated, let screen = panel.screen ?? NSScreen.main else {
@@ -240,7 +308,7 @@ final class ControlCenterPanelController {
         }
         let out = ControlCenterChrome.bottomSheetOffscreenFrame(
             screenFrame: screen.frame,
-            restingFrame: panel.frame
+            travelFrame: panel.frame
         )
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = ControlCenterChrome.bottomSheetSlideDuration
@@ -522,7 +590,7 @@ final class ControlCenterPanelController {
         removeSheetClickOutsideMonitors()
         let handler: (NSEvent) -> NSEvent? = { [weak self] event in
             guard let self, let sheet = self.sheetPanel, sheet.isVisible else { return event }
-            if sheet.frame.contains(NSEvent.mouseLocation) { return event }
+            if Self.hitsBottomSheetContent(sheet, point: NSEvent.mouseLocation) { return event }
             self.dismissBottomSheet(reason: "clickOutside")
             return event
         }
@@ -534,9 +602,22 @@ final class ControlCenterPanelController {
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] _ in
             guard let self, let sheet = self.sheetPanel, sheet.isVisible else { return }
-            if sheet.frame.contains(NSEvent.mouseLocation) { return }
+            if Self.hitsBottomSheetContent(sheet, point: NSEvent.mouseLocation) { return }
             self.dismissBottomSheet(reason: "clickOutsideGlobal")
         }
+    }
+
+    /// 落定后坞带不算弹层内容（可点穿 / 点坞收起）。
+    private static func hitsBottomSheetContent(_ sheet: NSPanel, point: NSPoint) -> Bool {
+        guard sheet.frame.contains(point) else { return false }
+        guard let pass = sheet.contentView as? ControlCenterBottomSheetPassthroughView,
+              pass.allowsDockPassthrough,
+              pass.passthroughHeight > 0
+        else {
+            return true
+        }
+        let localY = point.y - sheet.frame.minY
+        return localY >= pass.passthroughHeight
     }
 
     private func removeSheetClickOutsideMonitors() {

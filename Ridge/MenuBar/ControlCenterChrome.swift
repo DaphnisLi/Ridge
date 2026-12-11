@@ -28,36 +28,61 @@ enum ControlCenterChrome {
     static let worldClockSummaryMaxCities: Int = 4
     /// 内容相对雾框内边：0 = 雾宽仅包按钮列，禁左右再留空边外延。
     static let contentInset: CGFloat = 0
+    /// 屏底弹层内容（玻璃）高度。
     static let bottomSheetHeight: CGFloat = 200
-    /// 底栏底边离程序坞上沿的空隙。贴齐 `visibleFrame` 时坞图标仍会盖住底边内容。
+    /// 落定后玻璃底边离程序坞上沿的空隙。
     static let bottomSheetDockClearance: CGFloat = 16
     /// 屏底弹层左上 / 右上圆角（底边直角）。
     static let bottomSheetTopCornerRadius: CGFloat = 16
-    /// 自屏幕最底边滑入 / 滑出时长。
+    /// 玻璃自屏幕最底边抬到坞上的时长。
     static let bottomSheetSlideDuration: TimeInterval = 0.32
+    /// 须低于程序坞（PRODUCT：不盖住坞）。
+    static var bottomSheetWindowLevel: NSWindow.Level {
+        NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
+    }
 
-    /// 屏底弹层落位框：贴可见区（已去掉程序坞占位），再上移 `bottomSheetDockClearance`。
-    static func bottomSheetFrame(visibleFrame: CGRect, height: CGFloat = bottomSheetHeight) -> NSRect {
-        NSRect(
+    /// 屏底弹层几何：窗底贴屏幕最底；玻璃铺满窗；内容在顶部 `contentHeight`。
+    struct BottomSheetPlacement: Equatable {
+        /// 落定窗框：底 = `screenFrame.minY`。
+        var travelFrame: NSRect
+        /// 坞占位 + 空隙（内容底距窗底；此带点穿）。
+        var contentBottomInset: CGFloat
+        var contentHeight: CGFloat
+    }
+
+    static func bottomSheetPlacement(
+        screenFrame: CGRect,
+        visibleFrame: CGRect,
+        contentHeight: CGFloat = bottomSheetHeight
+    ) -> BottomSheetPlacement {
+        let dockStrip = max(0, visibleFrame.minY - screenFrame.minY)
+        let contentBottomInset = dockStrip + bottomSheetDockClearance
+        let travelFrame = NSRect(
             x: visibleFrame.minX,
-            y: visibleFrame.minY + bottomSheetDockClearance,
+            y: screenFrame.minY,
             width: visibleFrame.width,
-            height: height
+            height: contentHeight + contentBottomInset
+        )
+        return BottomSheetPlacement(
+            travelFrame: travelFrame,
+            contentBottomInset: contentBottomInset,
+            contentHeight: contentHeight
         )
     }
 
-    /// 弹出起点：整块在屏幕最底边之下（再滑入落位框）。
+    /// 整窗在屏幕最底边之下（滑入起点 / 滑出终点）。
     static func bottomSheetOffscreenFrame(
         screenFrame: CGRect,
-        restingFrame: NSRect
+        travelFrame: NSRect
     ) -> NSRect {
         NSRect(
-            x: restingFrame.minX,
-            y: screenFrame.minY - restingFrame.height,
-            width: restingFrame.width,
-            height: restingFrame.height
+            x: travelFrame.minX,
+            y: screenFrame.minY - travelFrame.height,
+            width: travelFrame.width,
+            height: travelFrame.height
         )
     }
+
 
     // MARK: - 面板底（已关闭：无整板雾/磨砂；只留磁贴玻璃）
 
@@ -198,6 +223,75 @@ enum ControlCenterPanelLayout {
 final class ControlCenterGlassPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+}
+
+/// 屏底弹层根视图：AppKit 磨砂铺满整窗；落定后坞带点穿。
+final class ControlCenterBottomSheetPassthroughView: NSView {
+    /// 窗底可点穿高度（坞占位 + 空隙）；仅 `allowsDockPassthrough` 时生效。
+    var passthroughHeight: CGFloat = 0
+    var allowsDockPassthrough = false
+    private let blurView = NSVisualEffectView()
+    private let tintView = NSView()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.clear.cgColor
+        blurView.material = .hudWindow
+        blurView.blendingMode = .behindWindow
+        blurView.state = .active
+        blurView.wantsLayer = true
+        blurView.autoresizingMask = [.width, .height]
+        addSubview(blurView, positioned: .below, relativeTo: nil)
+        tintView.wantsLayer = true
+        tintView.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.22).cgColor
+        tintView.autoresizingMask = [.width, .height]
+        addSubview(tintView, positioned: .above, relativeTo: blurView)
+        layoutGlass(in: bounds)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func layout() {
+        super.layout()
+        layoutGlass(in: bounds)
+    }
+
+    private func layoutGlass(in rect: NSRect) {
+        blurView.frame = rect
+        tintView.frame = rect
+        let radius = ControlCenterChrome.bottomSheetTopCornerRadius
+        // 左上 / 右上圆角，底边直角贴屏底。
+        let path = CGMutablePath()
+        let r = min(radius, min(rect.width, rect.height) / 2)
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX - r, y: rect.maxY),
+            control: CGPoint(x: rect.maxX, y: rect.maxY)
+        )
+        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX, y: rect.maxY - r),
+            control: CGPoint(x: rect.minX, y: rect.maxY)
+        )
+        path.closeSubpath()
+        let mask = CAShapeLayer()
+        mask.path = path
+        blurView.layer?.mask = mask
+        let tintMask = CAShapeLayer()
+        tintMask.path = path
+        tintView.layer?.mask = tintMask
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if allowsDockPassthrough, passthroughHeight > 0, point.y < passthroughHeight {
+            return nil
+        }
+        return super.hitTest(point)
+    }
 }
 
 /// 面板根视图：内容框内缝隙吞点击；羽化余量返回 nil，点穿到菜单栏 / 桌面。

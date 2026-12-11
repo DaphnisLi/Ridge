@@ -15,12 +15,15 @@ final class FocusTimerSettings: ObservableObject {
     }
 
     private enum Key {
-        /// v3：默认三档 15 / 30 / 60（去掉 90）。
-        static let presets = "focusTimer.presets.v3"
+        /// v4：默认四档 15 / 30 / 60 / 90。
+        static let presets = "focusTimer.presets.v4"
+        static let presetsLegacyV3 = "focusTimer.presets.v3"
         static let presetsLegacyV2 = "focusTimer.presets.v2"
         static let extendStep = "focusTimer.extendStepMinutes"
         static let history = "focusTimer.history.v1"
     }
+
+    static let maxPresets = 4
 
     @Published var presets: [FocusTimerPreset] {
         didSet { persistPresets() }
@@ -51,15 +54,28 @@ final class FocusTimerSettings: ObservableObject {
            let decoded = try? JSONDecoder().decode([FocusTimerPreset].self, from: data),
            !decoded.isEmpty
         {
-            presets = Array(decoded.prefix(3))
+            presets = Array(decoded.prefix(Self.maxPresets))
+        } else if let legacy = defaults.data(forKey: Key.presetsLegacyV3),
+                  let decoded = try? JSONDecoder().decode([FocusTimerPreset].self, from: legacy),
+                  !decoded.isEmpty
+        {
+            // v3 三档 → v4：保留用户微调，缺 90 则补上。
+            var migrated = Array(decoded.prefix(Self.maxPresets))
+            if !migrated.contains(where: { $0.id == "long" }),
+               let long = FocusTimerPreset.defaults.first(where: { $0.id == "long" })
+            {
+                migrated.append(long)
+            }
+            let next = Array(migrated.prefix(Self.maxPresets))
+            presets = next
+            AppLog.info("FocusTimer", "预设已从 v3 迁到四档", ["count": next.count])
         } else if let legacy = defaults.data(forKey: Key.presetsLegacyV2),
                   let decoded = try? JSONDecoder().decode([FocusTimerPreset].self, from: legacy),
                   !decoded.isEmpty
         {
-            // v2 四档含 90：迁到三档并写入 v3。
-            let migrated = Array(decoded.filter { $0.id != "long" }.prefix(3))
-            presets = migrated
-            AppLog.info("FocusTimer", "预设已从 v2 迁到三档", ["count": migrated.count])
+            let next = Array(decoded.prefix(Self.maxPresets))
+            presets = next
+            AppLog.info("FocusTimer", "预设已从 v2 迁到四档", ["count": next.count])
         } else {
             presets = FocusTimerPreset.defaults
         }
@@ -72,7 +88,7 @@ final class FocusTimerSettings: ObservableObject {
         } else {
             history = []
         }
-        // init 内赋值未必触发 didSet，显式落盘 v3。
+        // init 内赋值未必触发 didSet，显式落盘 v4。
         persistPresets()
     }
 
