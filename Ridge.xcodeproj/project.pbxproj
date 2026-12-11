@@ -267,7 +267,6 @@
 		E122543EE250BA129D7DF32C /* RecurringRegressionCoverageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50AC9BD3364E36C78B8C3B19 /* RecurringRegressionCoverageTests.swift */; };
 		E32D4090FC3C65B56B5F3870 /* FocusTimerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6229430D6DAC1B76C9F1E4B0 /* FocusTimerSession.swift */; };
 		E3514C581EF8AFC585F8748C /* SoundHostAppResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16325F32717E7EF64A3BC51 /* SoundHostAppResolver.swift */; };
-		E37DC318BF9BD36D6C4C0784 /* ShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E852DDC5B27D351C9951BB /* ShelfStore.swift */; };
 		E4600D6376CCF890DB980440 /* StockIslandViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93EA63BEE5683B482701E421 /* StockIslandViews.swift */; };
 		E48564DC35C7CA6C88A73565 /* ScreenshotWidgetConfigSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 010B5ED4ACFE04689EB9BB6F /* ScreenshotWidgetConfigSection.swift */; };
 		E48E6DF11CD1C9470B1C4BF3 /* IslandTestLabMeetingSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A45C6AA64F3A7F280A138EB /* IslandTestLabMeetingSeeder.swift */; };
@@ -595,7 +594,6 @@
 		D45B8C898B0311F98C15DF30 /* AIUsageIslandViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIUsageIslandViews.swift; sourceTree = "<group>"; };
 		D46C8B0291D49B709283472D /* WidgetGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetGrid.swift; sourceTree = "<group>"; };
 		D54B42B1B8CE60A1B9B28EAC /* BatteryListeningModeBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BatteryListeningModeBridge.h; sourceTree = "<group>"; };
-		D5E852DDC5B27D351C9951BB /* ShelfStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfStore.swift; sourceTree = "<group>"; };
 		D669A16E4C8C5DB311E03507 /* MeetingCountdownWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingCountdownWidget.swift; sourceTree = "<group>"; };
 		D79667A99D118163528FB369 /* AlwaysVisibleScrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlwaysVisibleScrollView.swift; sourceTree = "<group>"; };
 		D8238AE010AEFFF72F8F2351 /* ScreenRegionOCRController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenRegionOCRController.swift; sourceTree = "<group>"; };
@@ -1072,7 +1070,6 @@
 				E2CD9A18A09BD50A075D9F52 /* ShelfDropSession.swift */,
 				4217F19C518B65CC66EB2A07 /* ShelfDropStagingView.swift */,
 				9C3F3C289C20C8FE9C5C25ED /* ShelfSettings.swift */,
-				D5E852DDC5B27D351C9951BB /* ShelfStore.swift */,
 			);
 			path = Shelf;
 			sourceTree = "<group>";
@@ -1545,7 +1542,6 @@
 				B99AD80D13D5E59ED4A5D036 /* ShelfDropSession.swift in Sources */,
 				E6FB571B18D96B08343DFEF2 /* ShelfDropStagingView.swift in Sources */,
 				991EEB9BF00F942F3D5BE346 /* ShelfSettings.swift in Sources */,
-				E37DC318BF9BD36D6C4C0784 /* ShelfStore.swift in Sources */,
 				529931F2CDA102243049C1AA /* SoundAppVolumeRoute.swift in Sources */,
 				1FD8B6EAC10EAE393FAAB4C2 /* SoundBluetoothBattery.swift in Sources */,
 				D3131253CE98D17A73798553 /* SoundDeviceService.swift in Sources */,

@@ -12,8 +12,6 @@ struct ProjectReleaseDeckView: View {
     private let accentAmber = Color(red: 0.961, green: 0.620, blue: 0.043)
     private let accentPink = Color(red: 0.925, green: 0.282, blue: 0.600)
     private let accentEmerald = Color(red: 0.204, green: 0.827, blue: 0.600)
-    private let cardFill = ControlCenterChrome.bottomSheetPanelFill
-    private let cardStroke = ControlCenterChrome.bottomSheetPanelStroke
     private let scrollViewportFill = ControlCenterChrome.bottomSheetPanelFill
     private let rowFill = ControlCenterChrome.bottomSheetItemFill
     private let primaryText = ControlCenterChrome.bottomSheetPrimaryText
@@ -743,12 +741,8 @@ struct ProjectReleaseDeckView: View {
     // MARK: - Shared
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(cardFill)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(cardStroke, lineWidth: 1)
-            )
+        ControlCenterClearGlassBackground()
+            .overlay { ControlCenterTileEdgeHairlinesOverlay() }
     }
 
     private func emptyHint(_ text: String) -> some View {

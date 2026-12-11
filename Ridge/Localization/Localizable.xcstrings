@@ -1756,7 +1756,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "货架与剪贴板"
+            "value": "剪贴板历史"
           }
         }
       }
@@ -1767,7 +1767,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拖文件暂存到刘海，并找回复制过的文字、链接、颜色与截图"
+            "value": "找回复制过的文字、链接、颜色与截图；拖文件靠近可隔空传送"
           }
         }
       }
@@ -8064,6 +8064,17 @@
         }
       }
     },
+    "shelf.clipboard.filter_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按类型筛选"
+          }
+        }
+      }
+    },
     "shelf.clipboard.search_empty": {
       "extractionState": "manual",
       "localizations": {
@@ -8147,7 +8158,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "货架与剪贴板"
+            "value": "剪贴板历史"
           }
         }
       }
@@ -8334,7 +8345,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "磁吸拖放"
+            "value": "磁吸隔空传送"
           }
         }
       }
@@ -8345,7 +8356,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启后，将文件拖近灵动岛即可暂存入舱或隔空传送；关闭后仍用同一拖放感应区存入货架，但不提供双舱与隔空传送"
+            "value": "开启后，将文件拖近灵动岛即可隔空传送；关闭后不弹出投放面"
           }
         }
       }
@@ -8614,6 +8625,17 @@
         }
       }
     },
+    "shelf.tab.code": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码"
+          }
+        }
+      }
+    },
     "shelf.tab.screenshot": {
       "extractionState": "manual",
       "localizations": {
@@ -8642,7 +8664,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "瞬时货架"
+            "value": "剪贴板历史"
           }
         }
       }
@@ -11766,7 +11788,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件暂存"
+            "value": "剪贴板"
           }
         }
       }
@@ -12173,7 +12195,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拖拽边缘可唤出浮窗"
+            "value": "拖文件靠近可隔空传送"
           }
         }
       }
@@ -13208,6 +13230,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "下载中"
+          }
+        }
+      }
+    },
+    "control_center.shelf": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪贴板历史"
           }
         }
       }

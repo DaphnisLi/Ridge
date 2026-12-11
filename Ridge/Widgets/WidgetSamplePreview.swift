@@ -845,19 +845,17 @@ private struct DeckShelfPreviewSample: View {
     private let accentPurple = Color(red: 0.545, green: 0.361, blue: 0.965)
 
     var body: some View {
-        HStack(alignment: .top, spacing: compact ? 6 : 10) {
-            // 左栏对齐真岛空货架：投放提示，不用假文件条目。
-            DeckPreviewPanel {
-                VStack(alignment: .leading, spacing: compact ? 5 : 7) {
-                    header(symbol: "shippingbox.fill", tint: accentBlue, title: L10n.Shelf.shelfTitle)
-                    ShelfDropStagingView(highlighted: false, fillsContainer: true)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-
-            DeckPreviewPanel {
-                VStack(alignment: .leading, spacing: compact ? 5 : 7) {
-                    clipboardHeader
+        // 仅剪贴板历史样张（瞬时货架已撤）；每行两格。
+        DeckPreviewPanel {
+            VStack(alignment: .leading, spacing: compact ? 5 : 7) {
+                clipboardHeader
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 6),
+                        GridItem(.flexible(), spacing: 6)
+                    ],
+                    spacing: 6
+                ) {
                     clipRow(symbol: "doc.text", tint: .orange, text: L10n.Shelf.previewClipText, time: L10n.Shelf.previewClipTimeRecent)
                     clipRow(symbol: "link", tint: accentBlue, text: L10n.Shelf.previewClipLink, time: L10n.Shelf.previewClipTimeMid)
                     if !compact {
@@ -869,29 +867,68 @@ private struct DeckShelfPreviewSample: View {
     }
 
     private var clipboardHeader: some View {
-        HStack(spacing: 6) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(accentPurple.opacity(0.15))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(accentPurple.opacity(0.30), lineWidth: 1)
-                    )
-                Image(systemName: "doc.on.clipboard")
-                    .font(.system(size: compact ? 9 : 10, weight: .semibold))
-                    .foregroundStyle(accentPurple)
+        // 与真机一致：无标题；搜索约 40% + 筛选 | 设置 / 关闭同行。
+        GeometryReader { geo in
+            let searchW = geo.size.width * 0.40
+            HStack(spacing: compact ? 8 : 10) {
+                clipboardSearchField
+                    .frame(width: max(72, searchW))
+                HStack(spacing: compact ? 4 : 6) {
+                    ForEach(
+                        ["square.grid.2x2", "text.alignleft", "link", "paintpalette", "photo", "chevron.left.forwardslash.chevron.right"],
+                        id: \.self
+                    ) { symbol in
+                        Image(systemName: symbol)
+                            .font(.system(size: compact ? 7 : 8, weight: .semibold))
+                            .foregroundStyle(symbol == "square.grid.2x2" ? Color.white : Color.white.opacity(0.72))
+                            .frame(width: compact ? 16 : 18, height: compact ? 16 : 18)
+                            .background {
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                Color.black.opacity(0.32),
+                                                Color.black.opacity(0.24)
+                                            ],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                            }
+                            .overlay {
+                                Capsule()
+                                    .strokeBorder(
+                                        Color.white.opacity(symbol == "square.grid.2x2" ? 0.45 : 0.18),
+                                        lineWidth: 0.8
+                                    )
+                            }
+                    }
+                }
+                Spacer(minLength: 4)
+                ForEach(["gearshape", "xmark"], id: \.self) { symbol in
+                    Image(systemName: symbol)
+                        .font(.system(size: compact ? 8 : 9, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: compact ? 16 : 18, height: compact ? 16 : 18)
+                        .background {
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.black.opacity(0.32),
+                                            Color.black.opacity(0.24)
+                                        ],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                        }
+                }
             }
-            .frame(width: compact ? 22 : 26, height: compact ? 22 : 26)
-
-            Text(L10n.Shelf.clipboardTitle)
-                .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-
-            clipboardSearchField
-                .frame(minWidth: compact ? 72 : 120, maxWidth: .infinity)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
         }
+        .frame(height: compact ? 18 : 22)
+        .allowsHitTesting(false)
     }
 
     /// 假数据搜索框（不可编辑），对齐真岛剪贴板顶栏。
@@ -909,14 +946,23 @@ private struct DeckShelfPreviewSample: View {
         .padding(.horizontal, compact ? 7 : 8)
         .padding(.vertical, compact ? 4 : 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.black.opacity(0.35))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+        .background {
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(0.32),
+                            Color.black.opacity(0.24)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                 )
-        )
+        }
+        .overlay {
+            Capsule()
+                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8)
+        }
     }
 
     private func header(symbol: String, tint: Color, title: String) -> some View {
@@ -959,10 +1005,23 @@ private struct DeckShelfPreviewSample: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, compact ? 4 : 5)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white.opacity(0.03))
-        )
+        .background {
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(0.32),
+                            Color.black.opacity(0.24)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+        }
+        .overlay {
+            Capsule()
+                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
+        }
     }
 }
 

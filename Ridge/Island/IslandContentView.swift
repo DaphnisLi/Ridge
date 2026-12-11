@@ -39,10 +39,10 @@ struct IslandContentView: View {
     /// 壳尺寸分轴驱动（宽弹簧 / 高贝塞尔），逐帧写入 shellWidth/Height。
     @State private var shellMotion = IslandShellSpringDriver()
 
-    /// 货架日常走底栏；磁吸拖放仍可临时上岛，不再依赖已隐藏的库卡开关。
+    /// 剪贴板日常走底栏；磁吸仅隔空传送可临时上岛（无货架暂存）。
     private var shelfDropEnabled: Bool { true }
 
-    /// 整岛双舱（暂存 / 隔空传送）仅磁吸开时出现；拖文件接近区开/关相同，关磁吸仍可普通入舱。
+    /// 整岛隔空传送舱仅磁吸开时出现。
     private var shelfMagneticStagingActive: Bool {
         shelfDropEnabled
             && shelfSettings.magneticDropCaptureEnabled
@@ -349,6 +349,8 @@ struct IslandContentView: View {
     /// 禁止只靠 Preference——首次展开常未送达，要点按钮触发布局才亮磨砂。
     private var mediaExpandedLiquidGlassActive: CGFloat {
         guard contentShowsExpanded else { return 0 }
+        // 隔空传送投放面与音乐展开同款玻璃底（PRODUCT §5.17）。
+        if shelfMagneticStagingActive { return 1 }
         let id = runtime.activeID
         if id == MediaNowPlayingWidget.manifest.id || id == LiveIslandGate.mediaID {
             return 1
@@ -464,8 +466,7 @@ struct IslandContentView: View {
                 if !drawsIslandChrome {
                     Color.clear.frame(width: 1, height: 1)
                 } else if contentShowsExpanded, shelfMagneticStagingActive {
-                    // 磁吸拖放：整岛切成双舱（暂存 / 隔空传送）；关闭磁吸后不进此态。
-                    // 必须自报控制台画布尺寸——切掉 IslandBody 后 Preference 会停在刘海，吸住又立刻收。
+                    // 磁吸：仅隔空传送一舱；岛壳已画音乐同款玻璃。须自报画布尺寸。
                     ShelfDropStagingView(highlighted: true, fillsIsland: true)
                         .padding(.horizontal, IslandChrome.contentHorizontal)
                         .padding(.top, max(28, overlayNotchHeight + 4))
@@ -516,22 +517,21 @@ struct IslandContentView: View {
             )
             // 圆岛：先裁圆再右偏，避免 clip 吃掉偏移后的可视区。
             .offset(x: panelHorizontalOffset)
-            // 货架开启时：整岛接收文件拖入（不限货架小栏）。
+            // 磁吸开启时：整岛接收文件 → 隔空传送（无货架暂存）。
             .onDrop(of: [.fileURL], isTargeted: $shelfDropTargeted) { providers in
                 guard shelfDropEnabled else { return false }
-                // 整岛拖入态由左右舱各自 onDrop 承接；外层只负责磁吸命中与兜底暂存。
                 if shelfDropSession.isActive {
-                    AppLog.debug("Shelf", "整岛兜底暂存（未命中左右舱）", [
+                    AppLog.debug("Shelf", "整岛兜底隔空传送", [
                         "providers": providers.count
                     ])
                 } else {
-                    AppLog.info("Shelf", "整岛接收拖入", [
+                    AppLog.info("Shelf", "整岛接收拖入（隔空传送）", [
                         "providers": providers.count,
                         "expanded": isExpandedHere,
                         "page": runtime.activeID ?? "nil"
                     ])
                 }
-                return ShelfClipboardDeckView.ingestDrop(providers: providers, into: ShelfStore.shared)
+                return ShelfDropStagingView.ingestAirDrop(providers: providers)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

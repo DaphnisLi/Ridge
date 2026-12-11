@@ -29,7 +29,7 @@
 | `library-island-stage-stretch` | 库卡/详情预览黑岛被拉高留空 | 5 | 黑岛过高；电量空黑；番茄垫高；**四 tip 库卡高低不齐** | 环 22；`meetingMatchedCompactChrome`；`test_libraryIslandStageStretch_*` |
 | `island-bottom-corner-preview-dead` | 下圆角曲率调了没反应 | 2 | 迷你预览钳死；**库卡/详情写死半径不跟设置** | 壳 `nil`→设置；`test_islandBottomCornerPreviewDead_*` |
 | `settings-preview-island-appearance` | 设置预览比真岛暗淡 | 2 | 文字/外设卡发闷；曾误画分页角点 | 禁预览 `.disabled`；深色+sRGB；`test_settingsPreviewIslandAppearance_*` |
-| `shelf-magnetic-staging-double` | 磁吸双舱用完又冒一次 | ≥2 | 投放后双舱再闪；**未入舱松手后岛回头再开** | `fileDragCanceled` 强收 + 悬停冷却；双舱须 `fileDrag`；`test_shelfFileDragCancel_*` |
+| `shelf-magnetic-staging-double` | 磁吸隔空舱用完又冒一次 | ≥2 | 投放后再闪；**未松手后岛回头再开** | `fileDragCanceled` 强收 + 悬停冷却；投放面须 `fileDrag`；`test_shelfFileDragCancel_*` |
 | `meeting-tip-stays-after-join` | 点入会后 tip 仍不消失 | ≥3 | 已入会仍贴着会前提示；tick/改选把同一场贴回 | 会话级 `dismissedAfterJoinID` + publish 拒投；`test_meetingTipAfterJoin_*` |
 | `meeting-join-wrong-calendar-url` | 入会打开日程页而非会议室 | ≥2 | 点入会进 Google/Outlook 日程；钉钉丢会议号 | 跳过日程页；先扫平台；钉钉原 https；`test_meetingJoinLink_*` |
 | `settings-session-swallows-transient-notice` | 设置开着 / 不悬停就看不见 tip | 3 | 改 RAM 阈值仅入槽；测试台创建会议悬停才见 | 仅设计 sticky 挡；`settingsBlocksProgrammaticNoticeExpand`；`test_shelfCopiedNoticeMiss_settingsBlocksStickyForceExpand` |
@@ -114,7 +114,7 @@
 - **相关代码:** `BatteryDeckView.deviceCard`、`BatteryDeckIslandPreview`、`WidgetIslandPreviewShell`  
 - **自动化:** `RegressionCatalogTests.test_settingsPreviewIslandAppearance_*`
 
-### shelf-magnetic-staging-double — 磁吸双舱 / 拖文件松手后又开
+### shelf-magnetic-staging-double — 磁吸隔空舱 / 拖文件松手后又开
 
 - **recurring:** true  
 - **occurrences:** 2+（2026-11-13：投放后双舱再闪；**同日未入舱松手后岛回头再开**）  
@@ -735,12 +735,34 @@
 - **相关代码:** `IslandMotion`、`IslandLaunchShellMorphGate`、`IslandContentView.shellMorphAnimation`  
 - **自动化:** 不强制（occurrences=1）；令牌钉在 `test_uiStyleLock_islandMotion`
 
+### clipboard-bottom-sheet-search-dead — 剪贴板屏底搜索无法输入
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-11）  
+- **症状:** 剪贴板历史弹层搜索框点不进 / 打不出字  
+- **根因倾向:** 屏底 `NSPanel` 为 `nonactivatingPanel` 且未开 `becomesKeyOnlyIfNeeded`；玻璃底 / `contentShape` 抢 NSTextField 命中  
+- **防护:** `becomesKeyOnlyIfNeeded = true`；搜索宿主点击升 key + `makeFirstResponder`；`ControlCenterClearGlassBackground` 整块 `allowsHitTesting(false)`；搜索条勿整卡 `contentShape`  
+- **相关代码:** `ControlCenterPanelController.presentBottomSheet`、`ShelfClipboardSearchHost`、`ShelfClipboardDeckView`  
+- **自动化:** 不强制（occurrences=1）
+
+### bottom-sheet-content-click-through — 屏底弹层内容区点穿下层
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-11）  
+- **症状:** 点在弹层白罩 / 内容空隙上仍点到被盖住的浏览器等窗口  
+- **根因倾向:** 白罩 `allowsHitTesting(false)` + 透明窗空白区 `hitTest` 落到 nil  
+- **防护:** 白罩可命中；`ControlCenterBottomSheetPassthroughView` 内容区 `hitTest` 回退到 self 吞点击；**仅坞带**返回 nil  
+- **相关代码:** `ControlCenterBottomSheetPassthroughView`、`ControlCenterBottomSheetRoot`  
+- **自动化:** `test_controlCenter_bottomSheetClearsDock` 内钉坞带点穿 / 内容区吞点击
+
 ---
 
 ## 变更日志
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-11 | 屏底弹层内容区吞点击（仅坞带点穿）；catalog `bottom-sheet-content-click-through` |
+| 2026-12-11 | 剪贴板屏底搜索无法输入：`becomesKeyOnlyIfNeeded` + 玻璃不抢击；catalog `clipboard-bottom-sheet-search-dead` |
 | 2026-12-06 | 下载半岛进度铺满整翼 + 1.5pt 边缘线；recurring `download-peninsula-progress-too-tall` |
 | 2026-12-06 | 下载全岛进度条避开刘海中空并垂直居中；catalog `download-full-island-progress-under-notch` |
 | 2026-12-06 | 测试台会议样张抗日历 tick 清除；空快照撤 tip 槽防假刘海；恢复测试台工具钮 |
@@ -893,6 +915,7 @@
 | 2026-11-13 | 「全屏时禁用灵动岛」默认改回关（`hideFullscreenDefaultOff.v3`；曾短暂默认开） |
 | 2026-11-13 | 「全屏时禁用灵动岛」默认改为开（`hideFullscreenDefaultOn.v2` 一次性迁移） |
 | 2026-11-13 | 货架「磁吸拖放」设置开关：关则无接近区双舱 / 隔空传送，须拖入岛内感知区入舱 |
+| 2026-12-11 | 取消瞬时货架；磁吸仅隔空一舱 + 音乐同款玻璃；底栏仅剪贴板 |
 | 2026-11-13 | 媒体设置预览：收起定高贴真岛；展开顶用 `previewExpandedVisibleTopInset`（勿 0、勿照搬盲区顶距） |
 | 2026-11-12 | 媒体展开翼行贴刘海：壳层顶距 0，禁负 padding（曾缩命中区致播放/切歌点不中） |
 | 2026-11-12 | 详情预览恢复 tip360 / 媒体番茄380，仅库卡缩到 290；配置页不再套 library 缩放 |

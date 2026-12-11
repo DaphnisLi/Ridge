@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 屏底弹层：整窗偏白半透明（无磨砂，含坞带）；内容在坞上（PRODUCT §6.1）。
+/// 屏底弹层：整窗偏白半透明（无磨砂，含坞带）；内容控件为控制中心同款玻璃（PRODUCT §6.1）。
 struct ControlCenterBottomSheetRoot: View {
     let sheet: ControlCenterActions.BottomSheet
     var contentBottomInset: CGFloat
@@ -17,9 +17,15 @@ struct ControlCenterBottomSheetRoot: View {
         )
     }
 
+    /// 剪贴板弹层自带顶栏（搜索/筛选/设置/关闭），其它 sheet 用通用标题栏。
+    private var showsStandardToolbar: Bool {
+        sheet != .shelf
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             // 整窗偏白半透明（含坞带）；无磨砂/模糊，仅透明白罩 + 轻阴影朦胧。
+            // 内容区须可命中（吞点击）；坞带点穿由 PassthroughView 在 NS 层裁掉。
             sheetShape
                 .fill(Color.white.opacity(ControlCenterChrome.bottomSheetWhiteTintAlpha))
                 .shadow(
@@ -28,59 +34,23 @@ struct ControlCenterBottomSheetRoot: View {
                     y: ControlCenterChrome.bottomSheetShadowY
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .allowsHitTesting(false)
+                .contentShape(sheetShape)
 
             VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Text(title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(ControlCenterChrome.bottomSheetTitleColor)
-                    Spacer(minLength: 0)
-                    Button(action: openSettings) {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(ControlCenterChrome.bottomSheetActionIconColor)
-                            .frame(
-                                width: ControlCenterChrome.bottomSheetActionDiameter,
-                                height: ControlCenterChrome.bottomSheetActionDiameter
-                            )
-                            .background(
-                                Circle().fill(ControlCenterChrome.bottomSheetActionFill)
-                            )
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.Common.settings)
-                    .help(L10n.Common.settings)
-
-                    Button(action: onClose) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(ControlCenterChrome.bottomSheetActionIconColor)
-                            .frame(
-                                width: ControlCenterChrome.bottomSheetActionDiameter,
-                                height: ControlCenterChrome.bottomSheetActionDiameter
-                            )
-                            .background(
-                                Circle().fill(ControlCenterChrome.bottomSheetActionFill)
-                            )
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.Common.close)
+                if showsStandardToolbar {
+                    standardToolbar
+                    Rectangle()
+                        .fill(ControlCenterChrome.bottomSheetDividerColor)
+                        .frame(height: 1)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
-
-                Rectangle()
-                    .fill(ControlCenterChrome.bottomSheetDividerColor)
-                    .frame(height: 1)
 
                 Group {
                     switch sheet {
                     case .shelf:
-                        ShelfClipboardDeckView()
+                        ShelfClipboardDeckView(
+                            onOpenSettings: openSettings,
+                            onClose: onClose
+                        )
                     case .stocks:
                         StockIslandView(
                             session: StockSession.shared,
@@ -93,20 +63,21 @@ struct ControlCenterBottomSheetRoot: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 10)
-                .environment(\.bottomSheetLightContent, true)
+                .padding(.horizontal, showsStandardToolbar ? 12 : 0)
+                .padding(.bottom, showsStandardToolbar ? 10 : 0)
+                .environment(\.bottomSheetLightContent, false)
             }
             .frame(height: contentHeight)
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .preferredColorScheme(.light)
+        .preferredColorScheme(.dark)
         .onAppear {
             AppLog.debug("ControlCenter", "底栏内容出现", [
                 "sheet": sheet.rawValue,
                 "contentBottomInset": Int(contentBottomInset),
-                "contentHeight": Int(contentHeight)
+                "contentHeight": Int(contentHeight),
+                "dockClearance": Int(ControlCenterChrome.bottomSheetDockClearance)
             ])
             switch sheet {
             case .shelf:
@@ -119,6 +90,48 @@ struct ControlCenterBottomSheetRoot: View {
                 ProjectReleaseSession.shared.start()
             }
         }
+    }
+
+    private var standardToolbar: some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(ControlCenterChrome.bottomSheetTitleColor)
+            Spacer(minLength: 0)
+            Button(action: openSettings) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(ControlCenterChrome.bottomSheetActionIconColor)
+                    .frame(
+                        width: ControlCenterChrome.bottomSheetActionDiameter,
+                        height: ControlCenterChrome.bottomSheetActionDiameter
+                    )
+                    .background { ControlCenterClearGlassBackground() }
+                    .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.Common.settings)
+            .help(L10n.Common.settings)
+
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(ControlCenterChrome.bottomSheetActionIconColor)
+                    .frame(
+                        width: ControlCenterChrome.bottomSheetActionDiameter,
+                        height: ControlCenterChrome.bottomSheetActionDiameter
+                    )
+                    .background { ControlCenterClearGlassBackground() }
+                    .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.Common.close)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
     }
 
     private var title: String {

@@ -30,8 +30,10 @@ enum ControlCenterChrome {
     static let contentInset: CGFloat = 0
     /// 屏底弹层内容（玻璃）高度。
     static let bottomSheetHeight: CGFloat = 200
-    /// 落定后玻璃底边离程序坞上沿的空隙。
-    static let bottomSheetDockClearance: CGFloat = 16
+    /// 落定后内容底边离程序坞上沿的空隙（勿过大，内容贴坞上沿）。
+    static let bottomSheetDockClearance: CGFloat = 6
+    /// 相对可见区宽度比例（水平居中）。
+    static let bottomSheetWidthFraction: CGFloat = 0.80
     /// 屏底弹层左上 / 右上圆角（底边直角）。
     static let bottomSheetTopCornerRadius: CGFloat = 16
     /// 玻璃自屏幕最底边抬到坞上的时长。
@@ -45,31 +47,46 @@ enum ControlCenterChrome {
     static let bottomSheetShadowRadius: CGFloat = 37.44
     static let bottomSheetShadowY: CGFloat = -9.36
 
-    // MARK: - 屏底弹层浅色内容（PRODUCT §6.1）
+    // MARK: - 屏底弹层内容（PRODUCT §6.1：控件 = 控制中心同款玻璃）
 
-    /// 标题：近黑，压在偏白罩上可读。
-    static let bottomSheetTitleWhite: CGFloat = 0.18
-    static var bottomSheetTitleColor: Color { Color(white: bottomSheetTitleWhite) }
-    /// 右上角设置 / 关闭：深灰图标 + 浅灰圆底。
-    static let bottomSheetActionIconWhite: CGFloat = 0.38
-    static var bottomSheetActionIconColor: Color { Color(white: bottomSheetActionIconWhite) }
-    static let bottomSheetActionFill = Color.black.opacity(0.06)
+    /// 标题：近白（对齐磁贴 `onTile`）。
+    static let bottomSheetTitleWhite: CGFloat = 1.0
+    static var bottomSheetTitleColor: Color { onTile }
+    /// 右上角设置 / 关闭：近白图标；底为玻璃胶囊（禁浅灰实心）。
+    static let bottomSheetActionIconWhite: CGFloat = 1.0
+    static var bottomSheetActionIconColor: Color { onTile }
     static let bottomSheetActionDiameter: CGFloat = 28
-    static let bottomSheetDividerColor = Color.black.opacity(0.10)
-    /// 内容卡片：偏白实底（相对整窗罩更实一点）。
-    static let bottomSheetPanelFillOpacity: CGFloat = 0.82
-    static var bottomSheetPanelFill: Color { Color.white.opacity(bottomSheetPanelFillOpacity) }
-    static let bottomSheetPanelStroke = Color.black.opacity(0.08)
-    static let bottomSheetItemFill = Color.black.opacity(0.04)
-    static let bottomSheetItemBorder = Color.black.opacity(0.06)
-    static let bottomSheetClipFill = Color.black.opacity(0.03)
-    static let bottomSheetClipBorder = Color.black.opacity(0.07)
-    static let bottomSheetPrimaryText = Color(white: 0.16)
-    static let bottomSheetSecondaryText = Color.black.opacity(0.45)
-    static let bottomSheetTertiaryText = Color.black.opacity(0.38)
-    static let bottomSheetHairline = Color.black.opacity(0.08)
-    static let bottomSheetSearchFieldFill = Color.black.opacity(0.05)
-    static let bottomSheetSearchFieldStroke = Color.black.opacity(0.08)
+    /// 类型筛选钮边长（正方形 → 玻璃胶囊呈正圆）。
+    static let bottomSheetClipboardFilterSize: CGFloat = 26
+    static let bottomSheetDividerColor = Color.white.opacity(0.14)
+    /// 内容区不再铺白卡；滚动视口透明，露出整窗白罩。
+    static let bottomSheetPanelFillOpacity: CGFloat = 0
+    static var bottomSheetPanelFill: Color { Color.clear }
+    static let bottomSheetPanelStroke = Color.clear
+    /// 非玻璃回退条目底（股票等未改玻璃前仍可用）。
+    static let bottomSheetItemFill = Color.white.opacity(0.08)
+    static let bottomSheetItemBorder = Color.white.opacity(0.10)
+    static let bottomSheetClipFill = Color.white.opacity(0.08)
+    static let bottomSheetClipBorder = Color.white.opacity(0.10)
+    static var bottomSheetPrimaryText: Color { onTile }
+    static var bottomSheetSecondaryText: Color { onTileSecondary }
+    static let bottomSheetTertiaryText = Color.white.opacity(0.55)
+    static let bottomSheetHairline = Color.white.opacity(0.14)
+    /// 剪贴板历史每行格子数（先填满一行再换行）。
+    static let bottomSheetClipboardColumns: Int = 2
+    static let bottomSheetClipboardGridSpacing: CGFloat = 6
+    /// 搜索框与右侧类型筛选的间距。
+    static let bottomSheetClipboardFilterLeadingGap: CGFloat = 14
+    /// 类型筛选钮彼此间距。
+    static let bottomSheetClipboardFilterSpacing: CGFloat = 8
+    /// 顶栏搜索框约占整行宽度比例。
+    static let bottomSheetClipboardSearchWidthFraction: CGFloat = 0.40
+    /// 筛选悬停 tip：黑底不透明（对齐专注热力格）。
+    static let bottomSheetClipboardFilterTipOpacity: CGFloat = 0.72
+    /// tip 相对钮顶上移（负值；贴近钮，勿过大导致顶栏裁切）。
+    static let bottomSheetClipboardFilterTipOffsetY: CGFloat = -16
+    /// 顶栏上内边距：须 ≥ tip 露出高度，避免气泡被裁。
+    static let bottomSheetClipboardToolbarTopPadding: CGFloat = 28
 
     /// 屏底弹层几何：窗底贴屏幕最底；玻璃铺满窗；内容在顶部 `contentHeight`。
     struct BottomSheetPlacement: Equatable {
@@ -87,10 +104,12 @@ enum ControlCenterChrome {
     ) -> BottomSheetPlacement {
         let dockStrip = max(0, visibleFrame.minY - screenFrame.minY)
         let contentBottomInset = dockStrip + bottomSheetDockClearance
+        let width = visibleFrame.width * bottomSheetWidthFraction
+        let x = visibleFrame.minX + (visibleFrame.width - width) / 2
         let travelFrame = NSRect(
-            x: visibleFrame.minX,
+            x: x,
             y: screenFrame.minY,
-            width: visibleFrame.width,
+            width: width,
             height: contentHeight + contentBottomInset
         )
         return BottomSheetPlacement(
@@ -271,10 +290,27 @@ final class ControlCenterBottomSheetPassthroughView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
+        guard bounds.contains(point), !isHidden, alphaValue > 0.01 else { return nil }
+        // 仅坞带点穿；内容区（含白罩空隙）必须吞点击，禁止点到被盖住的下层窗口。
         if allowsDockPassthrough, passthroughHeight > 0, point.y < passthroughHeight {
             return nil
         }
-        return super.hitTest(point)
+        if let hit = super.hitTest(point), hit !== self {
+            return hit
+        }
+        return self
+    }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        // 内容区空白 / 白罩：吞掉，不落到浏览器等下层。
+        AppLog.debug("ControlCenter", "底栏内容区吞点击", [
+            "y": Int(event.locationInWindow.y),
+            "passthroughH": Int(passthroughHeight)
+        ])
     }
 }
 
@@ -430,6 +466,8 @@ struct ControlCenterClearGlassBackground: View {
             .clipShape(Capsule())
             .allowsHitTesting(false)
         }
+        // 整块仅装饰：禁挡 NSTextField / 按钮命中（剪贴板搜索曾被玻璃底吃掉点击）。
+        .allowsHitTesting(false)
     }
 
     /// 淡淡的黑：上略深、下略淡。

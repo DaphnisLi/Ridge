@@ -495,7 +495,7 @@ enum L10n {
         static func categoryBadge(for widgetID: WidgetID) -> String {
             switch widgetID {
             case "system.controlDeck.shelf":
-                return tr("widgets.category.shelf", "文件暂存")
+                return tr("widgets.category.shelf", "剪贴板")
             case "system.controlDeck.volume":
                 return tr("widgets.category.volume", "音频通道")
             case "system.controlDeck.projects":
@@ -545,7 +545,7 @@ enum L10n {
         static func cardFooterHint(for widgetID: WidgetID) -> String {
             switch widgetID {
             case "system.controlDeck.shelf":
-                return tr("widgets.footer.shelf", "拖拽边缘可唤出浮窗")
+                return tr("widgets.footer.shelf", "拖文件靠近可隔空传送")
             case "system.controlDeck.volume":
                 return tr("widgets.footer.volume", "支持按键触控板快捷微调")
             case "system.controlDeck.projects":
@@ -752,11 +752,11 @@ enum L10n {
         }
         static var moduleVolume: String { tr("control_deck.module.volume", "输出音量") }
         static var moduleProjects: String { tr("control_deck.module.projects", "项目释放") }
-        static var moduleShelf: String { tr("control_deck.module.shelf", "货架与剪贴板") }
+        static var moduleShelf: String { tr("control_deck.module.shelf", "剪贴板历史") }
         static var moduleShelfSummary: String {
             tr(
                 "control_deck.module.shelf_summary",
-                "拖文件暂存到刘海，并找回复制过的文字、链接、颜色与截图"
+                "找回复制过的文字、链接、颜色与截图；拖文件靠近可隔空传送"
             )
         }
         static var moduleVolumeSummary: String {
@@ -1836,8 +1836,8 @@ enum L10n {
     // MARK: - Shelf + Clipboard（控制台）
 
     enum Shelf {
-        static var deckTitle: String { tr("shelf.deck.title", "货架与剪贴板") }
-        static var shelfTitle: String { tr("shelf.title", "瞬时货架") }
+        static var deckTitle: String { tr("shelf.deck.title", "剪贴板历史") }
+        static var shelfTitle: String { tr("shelf.title", "剪贴板历史") }
         static var clipboardTitle: String { tr("shelf.clipboard.title", "剪贴板历史") }
         static var dropHint: String {
             tr("shelf.drop_hint", "拖至此处暂存")
@@ -1862,12 +1862,12 @@ enum L10n {
         }
         /// 货架设置：双舱磁吸（拖文件接近区开/关相同）。
         static var magneticDropToggle: String {
-            tr("shelf.magnetic_drop.toggle", "磁吸拖放")
+            tr("shelf.magnetic_drop.toggle", "磁吸隔空传送")
         }
         static var magneticDropToggleSubtitle: String {
             tr(
                 "shelf.magnetic_drop.toggle_subtitle",
-                "开启后，将文件拖近灵动岛即可暂存入舱或隔空传送；关闭后仍用同一拖放感应区存入货架，但不提供双舱与隔空传送"
+                "开启后，将文件拖近灵动岛即可隔空传送；关闭后不弹出投放面"
             )
         }
         static var dropMore: String { tr("shelf.drop_more", "继续拖入可追加") }
@@ -1993,6 +1993,9 @@ enum L10n {
         static var clipboardSearchEmpty: String {
             tr("shelf.clipboard.search_empty", "无匹配内容")
         }
+        static var clipboardFilterA11y: String {
+            tr("shelf.clipboard.filter_a11y", "按类型筛选")
+        }
         static var clipboardImagePreview: String { tr("shelf.clipboard.image_preview", "图片") }
         static var previewFilePDF: String { tr("shelf.preview.file_pdf", "设计规范.pdf") }
         static var previewFileFolder: String { tr("shelf.preview.file_folder", "Assets") }
@@ -2030,7 +2033,7 @@ enum L10n {
                 return tr("shelf.clipboard.copied_image", "已复制图片")
             case .screenshot:
                 return tr("shelf.clipboard.copied_screenshot", "已复制截图")
-            case .text, .all:
+            case .code, .text, .all:
                 return String(
                     format: String(
                         localized: "shelf.clipboard.copied_text",
@@ -2061,6 +2064,7 @@ enum L10n {
         static var tabColor: String { tr("shelf.tab.color", "颜色") }
         static var tabImage: String { tr("shelf.tab.image", "图片") }
         static var tabScreenshot: String { tr("shelf.tab.screenshot", "截图") }
+        static var tabCode: String { tr("shelf.tab.code", "代码") }
     }
 
     // MARK: - Meeting
@@ -4126,7 +4130,7 @@ enum L10n {
         static var screenRecord: String { tr("control_center.screen_record", "录屏") }
         static var countUp: String { tr("control_center.count_up", "正计时") }
         static var countdown: String { tr("control_center.countdown", "倒计时") }
-        static var shelf: String { tr("control_center.shelf", "货架与粘贴板") }
+        static var shelf: String { tr("control_center.shelf", "剪贴板历史") }
         static var stocks: String { tr("control_center.stocks", "股票行情") }
         static var volume: String { tr("control_center.volume", "输出音量") }
         static var projects: String { tr("control_center.projects", "项目释放") }

@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 货架模块偏好；「已复制」总开关迁到小组件库 `builtin.copiedNotice`。
+/// 剪贴板 / 隔空磁吸偏好；「已复制」总开关迁到小组件库 `builtin.copiedNotice`。
 @MainActor
 final class ShelfSettings: ObservableObject {
     static let shared = ShelfSettings()
@@ -12,15 +12,15 @@ final class ShelfSettings: ObservableObject {
         static let magneticDropCapture = "shelf.magneticDropCapture.v1"
     }
 
-    /// 产品默认：磁吸拖放开启。
+    /// 产品默认：磁吸隔空传送开启。
     static let magneticDropCaptureDefaultEnabled = true
 
-    /// 磁吸双舱：开启时拖文件进接近区弹出暂存 / 隔空传送；关闭后无双舱与隔空，但仍用同一拖文件接近区入普通货架。
+    /// 开启时拖文件进接近区弹出隔空传送舱；关闭后不弹投放面（无货架暂存）。
     @Published var magneticDropCaptureEnabled: Bool = ShelfSettings.magneticDropCaptureDefaultEnabled {
         didSet {
             guard magneticDropCaptureEnabled != oldValue else { return }
             UserDefaults.standard.set(magneticDropCaptureEnabled, forKey: Key.magneticDropCapture)
-            AppLog.warn("Shelf", "磁吸拖放已更新", ["enabled": magneticDropCaptureEnabled])
+            AppLog.warn("Shelf", "磁吸隔空传送已更新", ["enabled": magneticDropCaptureEnabled])
             if !magneticDropCaptureEnabled {
                 ShelfDropSession.shared.setActive(false, reason: "magneticDisabled")
             }

@@ -435,12 +435,8 @@ struct SoundMixerDeckView: View {
     }
 
     private var panelBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(ControlCenterChrome.bottomSheetPanelFill)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(ControlCenterChrome.bottomSheetPanelStroke, lineWidth: 1)
-            )
+        ControlCenterClearGlassBackground()
+            .overlay { ControlCenterTileEdgeHairlinesOverlay() }
     }
 
     private func percent(_ value: Double) -> Int {

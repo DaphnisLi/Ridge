@@ -6,7 +6,7 @@ import SwiftUI
 struct ShelfClipboardSearchField: NSViewRepresentable {
     @Binding var text: String
     var placeholder: String
-    /// 底栏浅色内容：深色字；岛上深底仍可关。
+    /// `true` = 深色字（浅底）；底栏玻璃态用默认 `false`（近白字）。
     var lightChrome: Bool = false
 
     func makeCoordinator() -> Coordinator {
@@ -58,6 +58,10 @@ struct ShelfClipboardSearchField: NSViewRepresentable {
                 parent.text = value
             }
         }
+
+        func controlTextDidBeginEditing(_ obj: Notification) {
+            AppLog.info("Clipboard", "搜索框已获焦")
+        }
     }
 }
 
@@ -76,6 +80,8 @@ final class ShelfClipboardSearchHost: NSView {
         field.cell?.wraps = false
         field.cell?.isScrollable = true
         field.cell?.usesSingleLineMode = true
+        field.isEditable = true
+        field.isSelectable = true
         return field
     }()
 
@@ -105,11 +111,23 @@ final class ShelfClipboardSearchHost: NSView {
         NSSize(width: NSView.noIntrinsicMetric, height: 16)
     }
 
+    override var acceptsFirstResponder: Bool { true }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
-        // 关键钳在宿主内，避免字段热区外溢盖住右侧工具按钮。
+        // 点击钳在宿主内，避免字段热区外溢盖住右侧工具按钮。
         guard !isHidden, alphaValue > 0.01, bounds.contains(point) else { return nil }
         return searchField
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        // 屏底弹层是 nonactivatingPanel：点搜索须主动升 key，否则无法打字。
+        if let window, !window.isKeyWindow {
+            window.makeKeyAndOrderFront(nil)
+            AppLog.debug("Clipboard", "搜索框点击，弹层升 key")
+        }
+        window?.makeFirstResponder(searchField)
+        searchField.mouseDown(with: event)
+    }
 }

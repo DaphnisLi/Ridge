@@ -88,8 +88,20 @@ final class ClipboardHistoryStore: ObservableObject {
 
     func items(in category: ClipboardCategory) -> [ClipboardHistoryItem] {
         switch category {
-        case .all: return items
-        default: return items.filter { $0.category == category }
+        case .all:
+            return items
+        case .code:
+            return items.filter { item in
+                if case .text(let text) = item.payload {
+                    return ClipboardCategory.looksLikeCode(text)
+                }
+                return false
+            }
+        case .image:
+            // 筛选「图片」含截图条目。
+            return items.filter { $0.category == .image || $0.category == .screenshot }
+        default:
+            return items.filter { $0.category == category }
         }
     }
 
@@ -764,8 +776,14 @@ enum ClipboardCategory: String, CaseIterable, Identifiable {
     case color
     case image
     case screenshot
+    case code
 
     var id: String { rawValue }
+
+    /// 底栏筛选钮顺序（截图并入图片筛选；单独提供代码）。
+    static let filterCases: [ClipboardCategory] = [
+        .all, .text, .link, .color, .image, .code
+    ]
 
     var title: String {
         switch self {
@@ -775,6 +793,7 @@ enum ClipboardCategory: String, CaseIterable, Identifiable {
         case .color: return L10n.Shelf.tabColor
         case .image: return L10n.Shelf.tabImage
         case .screenshot: return L10n.Shelf.tabScreenshot
+        case .code: return L10n.Shelf.tabCode
         }
     }
 
@@ -786,7 +805,18 @@ enum ClipboardCategory: String, CaseIterable, Identifiable {
         case .color: return "paintpalette"
         case .image: return "photo"
         case .screenshot: return "camera.viewfinder"
+        case .code: return "chevron.left.forwardslash.chevron.right"
         }
+    }
+
+    /// 文本是否像代码（筛选「代码」与条目图标共用）。
+    static func looksLikeCode(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.count > 24, !trimmed.contains(" ") { return true }
+        if trimmed.hasPrefix("sk_") || trimmed.hasPrefix("http") { return false }
+        if trimmed.contains("{") || trimmed.contains("=>") || trimmed.contains("func ") { return true }
+        if trimmed.contains(";\n") || trimmed.contains("::") { return true }
+        return false
     }
 }
 

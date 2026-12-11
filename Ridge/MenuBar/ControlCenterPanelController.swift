@@ -208,6 +208,8 @@ final class ControlCenterPanelController {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
+        // nonactivating 仍允许点搜索框时升 key，否则 NSTextField 无法输入。
+        panel.becomesKeyOnlyIfNeeded = true
         // 浅色外观，配合偏白半透明罩。
         panel.appearance = NSAppearance(named: .vibrantLight)
         let pass = ControlCenterBottomSheetPassthroughView(frame: NSRect(origin: .zero, size: resting.size))

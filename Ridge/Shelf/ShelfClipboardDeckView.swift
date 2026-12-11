@@ -1,222 +1,49 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
-/// 控制台：瞬时货架（左）+ 剪贴板历史（右）。
+/// 控制中心底栏：剪贴板历史（瞬时货架已撤，PRODUCT §5.4 / §6）。
 struct ShelfClipboardDeckView: View {
-    @ObservedObject private var shelf = ShelfStore.shared
+    var onOpenSettings: () -> Void = {}
+    var onClose: () -> Void = {}
+
     @ObservedObject private var clipboard = ClipboardHistoryStore.shared
     @State private var clipboardSearch = ""
-    @State private var bouncingShelfID: UUID?
+    @State private var clipboardCategory: ClipboardCategory = .all
+    @State private var hoveredClipboardCategory: ClipboardCategory?
     @State private var bouncingClipboardID: UUID?
 
     private let accentBlue = Color(red: 0.23, green: 0.51, blue: 0.96)
     private let accentPurple = Color(red: 0.545, green: 0.361, blue: 0.965)
-    /// 底栏浅色内容卡（PRODUCT §6.1）。
-    private let panelFill = ControlCenterChrome.bottomSheetPanelFill
-    private let itemFill = ControlCenterChrome.bottomSheetItemFill
-    private let itemBorder = ControlCenterChrome.bottomSheetItemBorder
-    private let clipFill = ControlCenterChrome.bottomSheetClipFill
-    private let clipBorder = ControlCenterChrome.bottomSheetClipBorder
+    /// 底栏内容：控制中心同款玻璃 + 近白文案（PRODUCT §6.1）。
     private let primaryText = ControlCenterChrome.bottomSheetPrimaryText
     private let secondaryText = ControlCenterChrome.bottomSheetSecondaryText
     private let tertiaryText = ControlCenterChrome.bottomSheetTertiaryText
     private let hairline = ControlCenterChrome.bottomSheetHairline
+    private let columns = ControlCenterChrome.bottomSheetClipboardColumns
+    private let gridSpacing = ControlCenterChrome.bottomSheetClipboardGridSpacing
 
     var body: some View {
-        GeometryReader { geo in
-            let gap: CGFloat = 10
-            let leftW = min(250, max(200, geo.size.width * 0.36))
-            HStack(alignment: .top, spacing: gap) {
-                shelfColumn
-                    .frame(width: leftW, height: geo.size.height, alignment: .topLeading)
-                clipboardColumn
-                    .frame(
-                        width: max(0, geo.size.width - leftW - gap),
-                        height: geo.size.height,
-                        alignment: .topLeading
-                    )
+        clipboardColumn
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .onAppear {
+                clipboard.start()
+                AppLog.info("Shelf", "剪贴板页已显示", [
+                    "clipboard": clipboard.items.count
+                ])
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onAppear {
-            clipboard.start()
-            AppLog.info("Shelf", "货架页已显示", [
-                "shelf": shelf.items.count,
-                "clipboard": clipboard.items.count
-            ])
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.Shelf.deckTitle)
-    }
-
-    // MARK: - Shelf
-
-    private var shelfColumn: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            shelfHeader
-
-            if shelf.items.isEmpty {
-                ShelfDropStagingView(highlighted: false, fillsContainer: true, lightChrome: true)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                // 视口垫与栏底同色，半透明卡片滚动时不透出岛纯黑。
-                AlwaysVisibleScrollView(viewportFill: panelFill) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(shelf.items) { item in
-                            shelfRow(item)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .contentShape(Rectangle())
-        .background(panelBackground(corner: 18))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    private var shelfHeader: some View {
-        HStack(spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(accentBlue.opacity(0.15))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(accentBlue.opacity(0.30), lineWidth: 1)
-                    )
-                Image(systemName: "shippingbox.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(accentBlue)
-            }
-            .frame(width: 28, height: 28)
-
-            Text(L10n.Shelf.shelfTitle)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(primaryText)
-
-            Spacer(minLength: 0)
-
-            if !shelf.items.isEmpty {
-                Button {
-                    shelf.clear()
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(secondaryText)
-                        .frame(width: 24, height: 24)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(L10n.Shelf.clearShelf)
-            }
-        }
-        .padding(.bottom, 2)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(hairline)
-                .frame(height: 1)
-                .offset(y: 8)
-        }
-        .padding(.bottom, 8)
-    }
-
-    private func shelfRow(_ item: ShelfItem) -> some View {
-        let tint = badgeColors(for: item.badgeStyleKey)
-        return HStack(spacing: 10) {
-            Text(item.badgeLabel)
-                .font(.system(size: 9, weight: .bold, design: .rounded))
-                .foregroundStyle(tint.fg)
-                .frame(width: 32, height: 32)
-                .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(tint.bg)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .strokeBorder(tint.fg.opacity(0.35), lineWidth: 1)
-                        )
-                )
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(primaryText.opacity(0.92))
-                    .lineLimit(1)
-                Text(item.subtitle)
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(tertiaryText)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 0)
-
-            Button {
-                shelf.remove(id: item.id)
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(secondaryText)
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(L10n.Shelf.removeItem)
-            .opacity(0.7)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(itemFill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(itemBorder, lineWidth: 1)
-                )
-        )
-        .compositingGroup()
-        .scaleEffect(bouncingShelfID == item.id ? 1.045 : 1)
-        .offset(y: bouncingShelfID == item.id ? -2.5 : 0)
-        .animation(.spring(response: 0.22, dampingFraction: 0.42), value: bouncingShelfID == item.id)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            playBounce(id: item.id, shelf: true) {
-                shelf.revealInFinder(id: item.id)
-            }
-        }
-        .onDrag {
-            AppLog.info("Shelf", "开始拖出货架项", ["name": item.name, "path": item.url.path])
-            return item.makeDragItemProvider()
-        }
-        .contextMenu {
-            Button(L10n.Shelf.showInFinder) {
-                shelf.revealInFinder(id: item.id)
-            }
-            Button(L10n.Common.delete, role: .destructive) {
-                shelf.remove(id: item.id)
-            }
-        }
-    }
-
-    private func badgeColors(for key: String) -> (bg: Color, fg: Color) {
-        switch key {
-        case "dir": return (Color.cyan.opacity(0.15), Color.cyan.opacity(0.9))
-        case "pdf": return (Color.red.opacity(0.15), Color.red.opacity(0.9))
-        case "image": return (Color.blue.opacity(0.15), Color.blue.opacity(0.9))
-        case "svg": return (Color.orange.opacity(0.15), Color.orange.opacity(0.95))
-        case "archive": return (Color.green.opacity(0.15), Color.green.opacity(0.9))
-        case "video", "code": return (Color.purple.opacity(0.15), Color.purple.opacity(0.9))
-        default: return (Color.black.opacity(0.06), primaryText.opacity(0.72))
-        }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L10n.Shelf.deckTitle)
     }
 
     // MARK: - Clipboard
 
     private var clipboardColumn: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            clipboardHeader
+        VStack(alignment: .leading, spacing: 8) {
+            clipboardToolbar
+
+            Rectangle()
+                .fill(hairline)
+                .frame(height: 1)
 
             let rows = filteredClipboardRows
             let hasQuery = !clipboardSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -231,16 +58,12 @@ struct ShelfClipboardDeckView: View {
                     .foregroundStyle(secondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else {
-                AlwaysVisibleScrollView(viewportFill: panelFill) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(rows) { item in
-                            clipboardRow(item)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // 非 Lazy：AlwaysVisibleScrollView 靠内容固有高测 maxOffset；LazyVGrid 常只报视口高导致滚不动。
+                AlwaysVisibleScrollView(viewportFill: nil, usesCompositingGroup: false) {
+                    clipboardGrid(rows)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .id(hasQuery ? "search:\(clipboardSearch)" : "browse")
+                .id("\(clipboardCategory.rawValue):\(hasQuery ? clipboardSearch : "browse")")
             }
         }
         .onChange(of: clipboardSearch) { _, query in
@@ -248,45 +71,99 @@ struct ShelfClipboardDeckView: View {
             guard !trimmed.isEmpty else { return }
             AppLog.debug("Clipboard", "搜索筛选", [
                 "queryLen": trimmed.count,
+                "category": clipboardCategory.rawValue,
                 "matches": filteredClipboardRows.count
             ])
         }
-        .padding(12)
+        .onChange(of: clipboardCategory) { _, category in
+            AppLog.info("Clipboard", "类型筛选", [
+                "category": category.rawValue,
+                "matches": filteredClipboardRows.count
+            ])
+        }
+        .padding(.horizontal, 16)
+        // 顶留白给筛选 tip（气泡贴近钮，但仍须完整露出）。
+        .padding(.top, ControlCenterChrome.bottomSheetClipboardToolbarTopPadding)
+        .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(panelBackground(corner: 18))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
-    private var clipboardHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(accentPurple.opacity(0.15))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(accentPurple.opacity(0.30), lineWidth: 1)
-                        )
-                    Image(systemName: "doc.on.clipboard")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(accentPurple)
-                }
-                .frame(width: 28, height: 28)
-
-                Text(L10n.Shelf.clipboardTitle)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(primaryText)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-
+    /// 无标题：搜索（约 40% 宽）+ 筛选 | 设置 / 关闭（PRODUCT §6）。
+    private var clipboardToolbar: some View {
+        GeometryReader { geo in
+            let searchWidth = geo.size.width * ControlCenterChrome.bottomSheetClipboardSearchWidthFraction
+            HStack(alignment: .center, spacing: ControlCenterChrome.bottomSheetClipboardFilterLeadingGap) {
                 clipboardSearchField
-                    .frame(minWidth: 72, maxWidth: .infinity)
+                    .frame(width: max(120, searchWidth), height: ControlCenterChrome.bottomSheetActionDiameter)
+                clipboardCategoryFilters
+                Spacer(minLength: 8)
+                toolbarIconButton(
+                    systemName: "gearshape",
+                    fontSize: 13,
+                    weight: .semibold,
+                    action: onOpenSettings,
+                    label: L10n.Common.settings
+                )
+                toolbarIconButton(
+                    systemName: "xmark",
+                    fontSize: 11,
+                    weight: .bold,
+                    action: onClose,
+                    label: L10n.Common.close
+                )
             }
-
-            Rectangle()
-                .fill(hairline)
-                .frame(height: 1)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
         }
+        .frame(height: ControlCenterChrome.bottomSheetActionDiameter)
+        .zIndex(2)
+    }
+
+    private func toolbarIconButton(
+        systemName: String,
+        fontSize: CGFloat,
+        weight: Font.Weight,
+        action: @escaping () -> Void,
+        label: String
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: fontSize, weight: weight))
+                .foregroundStyle(ControlCenterChrome.bottomSheetActionIconColor)
+                .frame(
+                    width: ControlCenterChrome.bottomSheetActionDiameter,
+                    height: ControlCenterChrome.bottomSheetActionDiameter
+                )
+                .background { ControlCenterClearGlassBackground() }
+                .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
+    }
+
+    private func clipboardGrid(_ rows: [ClipboardHistoryItem]) -> some View {
+        let chunked = stride(from: 0, to: rows.count, by: columns).map { start in
+            Array(rows[start..<min(start + columns, rows.count)])
+        }
+        return VStack(alignment: .leading, spacing: gridSpacing) {
+            ForEach(Array(chunked.enumerated()), id: \.offset) { _, chunk in
+                HStack(alignment: .top, spacing: gridSpacing) {
+                    ForEach(chunk) { item in
+                        clipboardRow(item)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if chunk.count < columns {
+                        ForEach(0..<(columns - chunk.count), id: \.self) { _ in
+                            Color.clear
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 1)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var clipboardSearchField: some View {
@@ -295,11 +172,10 @@ struct ShelfClipboardDeckView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(secondaryText)
                 .allowsHitTesting(false)
-            // 钳热区的 AppKit 搜索框；勿再用 SwiftUI TextField（会外溢抢点击）。
             ShelfClipboardSearchField(
                 text: $clipboardSearch,
                 placeholder: L10n.Shelf.clipboardSearchPlaceholder,
-                lightChrome: true
+                lightChrome: false
             )
             .frame(maxWidth: .infinity, minHeight: 16, maxHeight: 18)
             if !clipboardSearch.isEmpty {
@@ -314,21 +190,77 @@ struct ShelfClipboardDeckView: View {
                 .help(L10n.Shelf.clipboardSearchClear)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(ControlCenterChrome.bottomSheetSearchFieldFill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(ControlCenterChrome.bottomSheetSearchFieldStroke, lineWidth: 1)
-                )
-        )
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 玻璃仅装饰；勿 contentShape 整卡抢 NSTextField 命中。
+        .background { ControlCenterClearGlassBackground() }
+        .overlay { ControlCenterTileEdgeHairlinesOverlay().allowsHitTesting(false) }
         .accessibilityLabel(L10n.Shelf.clipboardSearchPlaceholder)
     }
 
+    private var clipboardCategoryFilters: some View {
+        HStack(spacing: ControlCenterChrome.bottomSheetClipboardFilterSpacing) {
+            ForEach(ClipboardCategory.filterCases) { category in
+                let selected = clipboardCategory == category
+                let hovering = hoveredClipboardCategory == category
+                Button {
+                    clipboardCategory = category
+                } label: {
+                    Image(systemName: category.symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(selected ? primaryText : secondaryText)
+                        .frame(
+                            width: ControlCenterChrome.bottomSheetClipboardFilterSize,
+                            height: ControlCenterChrome.bottomSheetClipboardFilterSize
+                        )
+                        .background { ControlCenterClearGlassBackground() }
+                        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+                        .overlay {
+                            if selected {
+                                Capsule()
+                                    .strokeBorder(Color.white.opacity(0.45), lineWidth: 1)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(category.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .overlay(alignment: .top) {
+                    // 对齐专注热力格 tip：钮上方黑底白字气泡。
+                    if hovering {
+                        Text(category.title)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(Color.black.opacity(ControlCenterChrome.bottomSheetClipboardFilterTipOpacity))
+                            )
+                            .fixedSize()
+                            .offset(y: ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY)
+                            .transition(.opacity)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .zIndex(hovering ? 2 : 0)
+                .onHover { isHovering in
+                    if isHovering {
+                        hoveredClipboardCategory = category
+                    } else if hoveredClipboardCategory == category {
+                        hoveredClipboardCategory = nil
+                    }
+                }
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: hoveredClipboardCategory)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Shelf.clipboardFilterA11y)
+    }
+
     private var filteredClipboardRows: [ClipboardHistoryItem] {
-        let base = clipboard.items
+        let base = clipboard.items(in: clipboardCategory)
         let query = clipboardSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return base }
         return base.filter { Self.matchesClipboardItem($0, query: query) }
@@ -351,7 +283,6 @@ struct ShelfClipboardDeckView: View {
         }
     }
 
-    /// 稿面单行条目：左图标/摘要，右相对时间；无「刚刚复制 / 直贴」。
     private func clipboardRow(_ item: ClipboardHistoryItem) -> some View {
         HStack(spacing: 10) {
             clipboardLeadingGlyph(item)
@@ -373,21 +304,15 @@ struct ShelfClipboardDeckView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(clipFill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(clipBorder, lineWidth: 1)
-                )
-        )
-        .compositingGroup()
+        .background { ControlCenterClearGlassBackground() }
+        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+        .contentShape(Capsule())
         .scaleEffect(bouncingClipboardID == item.id ? 1.045 : 1)
         .offset(y: bouncingClipboardID == item.id ? -2.5 : 0)
         .animation(.spring(response: 0.22, dampingFraction: 0.42), value: bouncingClipboardID == item.id)
         .contentShape(Rectangle())
         .onTapGesture {
-            playBounce(id: item.id, shelf: false) {
+            playBounce(id: item.id) {
                 pasteClipboardItem(item)
             }
         }
@@ -437,9 +362,11 @@ struct ShelfClipboardDeckView: View {
                 .foregroundStyle(accentBlue)
                 .frame(width: 16, height: 16)
         case .text(let text):
-            Image(systemName: looksLikeCode(text) ? "chevron.left.forwardslash.chevron.right" : "doc.text")
+            Image(systemName: ClipboardCategory.looksLikeCode(text) ? "chevron.left.forwardslash.chevron.right" : "doc.text")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(looksLikeCode(text) ? Color.green.opacity(0.85) : Color.orange.opacity(0.85))
+                .foregroundStyle(
+                    ClipboardCategory.looksLikeCode(text) ? Color.green.opacity(0.85) : Color.orange.opacity(0.85)
+                )
                 .frame(width: 16, height: 16)
         }
     }
@@ -449,7 +376,7 @@ struct ShelfClipboardDeckView: View {
         switch item.payload {
         case .text(let text):
             Text(text)
-                .font(.system(size: 11, design: looksLikeCode(text) ? .monospaced : .default))
+                .font(.system(size: 11, design: ClipboardCategory.looksLikeCode(text) ? .monospaced : .default))
                 .foregroundStyle(primaryText.opacity(0.86))
         case .link:
             Text(item.preview)
@@ -470,33 +397,16 @@ struct ShelfClipboardDeckView: View {
         clipboard.copyToPasteboard(item)
     }
 
-    /// 点击条目轻跳一下（放大 + 上移，弹簧回弹）。
-    private func playBounce(id: UUID, shelf: Bool, action: @escaping () -> Void) {
+    private func playBounce(id: UUID, action: @escaping () -> Void) {
         withAnimation(.spring(response: 0.18, dampingFraction: 0.55)) {
-            if shelf {
-                bouncingShelfID = id
-            } else {
-                bouncingClipboardID = id
-            }
+            bouncingClipboardID = id
         }
         action()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.42)) {
-                if shelf {
-                    if bouncingShelfID == id { bouncingShelfID = nil }
-                } else if bouncingClipboardID == id {
-                    bouncingClipboardID = nil
-                }
+                if bouncingClipboardID == id { bouncingClipboardID = nil }
             }
         }
-    }
-
-    private func looksLikeCode(_ text: String) -> Bool {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.count > 24, !trimmed.contains(" ") { return true }
-        if trimmed.hasPrefix("sk_") || trimmed.hasPrefix("http") { return true }
-        if trimmed.contains("{") || trimmed.contains("=>") { return true }
-        return false
     }
 
     private func colorMeta(_ color: NSColor, hex: String) -> String {
@@ -512,76 +422,5 @@ struct ShelfClipboardDeckView: View {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.unitsStyle = .short
         return formatter.localizedString(for: date, relativeTo: Date())
-    }
-
-    /// 底栏浅色偏白内容卡。
-    private func panelBackground(corner: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .fill(panelFill)
-            .overlay(
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .strokeBorder(ControlCenterChrome.bottomSheetPanelStroke, lineWidth: 1)
-            )
-    }
-
-    // MARK: - Drop helper
-
-    static func ingestDrop(providers: [NSItemProvider], into shelf: ShelfStore) -> Bool {
-        var claimed = false
-        let group = DispatchGroup()
-        var urls: [URL] = []
-        let lock = NSLock()
-
-        for provider in providers {
-            let typeID: String?
-            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-                typeID = UTType.fileURL.identifier
-            } else if let first = provider.registeredTypeIdentifiers.first {
-                typeID = first
-            } else {
-                typeID = nil
-            }
-            guard let typeID else { continue }
-            claimed = true
-            let suggested = provider.suggestedName
-            group.enter()
-            provider.loadItem(forTypeIdentifier: typeID, options: nil) { item, error in
-                defer { group.leave() }
-                if let error {
-                    AppLog.warn("Shelf", "读取拖入文件失败", ["error": error.localizedDescription])
-                    return
-                }
-                var url: URL?
-                if let data = item as? Data {
-                    url = URL(dataRepresentation: data, relativeTo: nil)
-                } else if let value = item as? URL {
-                    url = value
-                } else if let value = item as? NSURL {
-                    url = value as URL
-                }
-                guard var url else { return }
-                if let suggested, !suggested.isEmpty,
-                   url.lastPathComponent != suggested,
-                   url.path.contains("/tmp") || url.path.contains("TemporaryItems") {
-                    AppLog.debug("Shelf", "拖入为临时副本", [
-                        "temp": url.lastPathComponent,
-                        "suggested": suggested
-                    ])
-                }
-                url = url.standardizedFileURL
-                lock.lock()
-                urls.append(url)
-                lock.unlock()
-            }
-        }
-
-        group.notify(queue: .main) {
-            let n = shelf.add(urls: urls, source: "drop")
-            // 先开冷却再清钉住，挡住 isTargeted 滞后导致的二次暂存面。
-            ShelfDropSession.shared.endAfterDrop(reason: "dropComplete", markCompleted: true)
-            IslandController.shared?.noteShelfDropFinished(reason: "dropComplete")
-            AppLog.warn("Shelf", "拖入完成", ["added": n, "urls": urls.count])
-        }
-        return claimed
     }
 }

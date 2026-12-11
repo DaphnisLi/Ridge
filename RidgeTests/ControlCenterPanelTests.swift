@@ -25,8 +25,19 @@ final class ControlCenterPanelTests: XCTestCase {
             screenFrame: screen,
             visibleFrame: visible
         )
-        // 玻璃贴屏幕最底；内容抬到坞上沿 + 空隙；滑入自屏底之下。
+        // 玻璃贴屏幕最底；宽=可见区 80% 居中；内容抬到坞上沿 + 空隙；滑入自屏底之下。
         XCTAssertEqual(place.travelFrame.minY, screen.minY, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetWidthFraction, 0.80, accuracy: 0.001)
+        XCTAssertEqual(
+            place.travelFrame.width,
+            visible.width * ControlCenterChrome.bottomSheetWidthFraction,
+            accuracy: 0.1
+        )
+        XCTAssertEqual(
+            place.travelFrame.midX,
+            visible.midX,
+            accuracy: 0.1
+        )
         XCTAssertEqual(
             place.contentBottomInset,
             (visible.minY - screen.minY) + ControlCenterChrome.bottomSheetDockClearance,
@@ -46,7 +57,15 @@ final class ControlCenterPanelTests: XCTestCase {
         )
         XCTAssertEqual(start.minY, screen.minY - place.travelFrame.height, accuracy: 0.1)
         XCTAssertEqual(start.maxY, screen.minY, accuracy: 0.1)
-        XCTAssertGreaterThan(ControlCenterChrome.bottomSheetDockClearance, 8)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetDockClearance, 6, accuracy: 0.1)
+        // 内容区吞点击：坞带以下才点穿（PRODUCT §6.1）。
+        let pass = ControlCenterBottomSheetPassthroughView(
+            frame: NSRect(x: 0, y: 0, width: 800, height: 300)
+        )
+        pass.passthroughHeight = 100
+        pass.allowsDockPassthrough = true
+        XCTAssertNil(pass.hitTest(NSPoint(x: 10, y: 40)), "坞带应点穿")
+        XCTAssertNotNil(pass.hitTest(NSPoint(x: 10, y: 150)), "内容区应吞点击")
         XCTAssertEqual(ControlCenterChrome.bottomSheetTopCornerRadius, 16, accuracy: 0.1)
         XCTAssertGreaterThan(ControlCenterChrome.bottomSheetSlideDuration, 0)
         // popUpMenu 高于程序坞；整窗偏白半透明（非全透明）。
@@ -61,11 +80,29 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(ControlCenterChrome.bottomSheetShadowOpacity, 0.234, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetShadowRadius, 37.44, accuracy: 0.01)
         XCTAssertEqual(ControlCenterChrome.bottomSheetShadowY, -9.36, accuracy: 0.01)
-        // 浅色内容区 + 右上角深灰圆钮（PRODUCT §6.1）。
+        // 屏底控件 = 控制中心同款玻璃 + 近白文案（PRODUCT §6.1）。
         XCTAssertEqual(ControlCenterChrome.bottomSheetActionDiameter, 28, accuracy: 0.1)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetPanelFillOpacity, 0.82, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetTitleWhite, 0.18, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetActionIconWhite, 0.38, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterSize, 26, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetPanelFillOpacity, 0, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetTitleWhite, 1.0, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetActionIconWhite, 1.0, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardColumns, 2)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardGridSpacing, 6, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterLeadingGap, 14, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterSpacing, 8, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardSearchWidthFraction, 0.40, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterTipOpacity, 0.72, accuracy: 0.001)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY, -16, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardToolbarTopPadding, 28, accuracy: 0.1)
+        // tip 上移量 + 约半高气泡 < 顶留白，避免裁切。
+        XCTAssertLessThan(
+            abs(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY) + 12,
+            ControlCenterChrome.bottomSheetClipboardToolbarTopPadding + 0.1
+        )
+        XCTAssertEqual(ClipboardCategory.filterCases, [.all, .text, .link, .color, .image, .code])
+        XCTAssertFalse(ClipboardCategory.filterCases.contains(.screenshot))
+        XCTAssertTrue(ClipboardCategory.looksLikeCode("func foo() { return 1 }"))
+        XCTAssertFalse(ClipboardCategory.looksLikeCode("普通一句话"))
     }
 
     func test_controlCenter_panelLayout_keepsTopAnchoredWhenTall() {

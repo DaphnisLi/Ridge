@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 货架模块配置（无岛预览；入口在控制中心底栏）。
+/// 剪贴板模块配置（无岛预览；入口在控制中心底栏）。磁吸仅隔空传送。
 struct ShelfWidgetConfigSection: View {
     @ObservedObject private var shelfSettings = ShelfSettings.shared
 
@@ -31,7 +31,7 @@ struct ShelfWidgetConfigSection: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(SettingsChrome.pageBackground)
         .onAppear {
-            AppLog.debug("ControlDeck", "货架配置页已显示", [
+            AppLog.debug("ControlDeck", "剪贴板配置页已显示", [
                 "magneticDrop": shelfSettings.magneticDropCaptureEnabled
             ])
         }
