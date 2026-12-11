@@ -24,7 +24,7 @@ enum ControlCenterChrome {
     static let sectionSpacing: CGFloat = 10
     /// 快捷磁贴区与下方外设 / 世界时钟常驻区间距（大于行距）。
     static let tileToResidentSpacing: CGFloat = 20
-    /// 控制中心世界时钟摘要最多展示城市数（底栏弹层 / 设置固钉可更多）。
+    /// 控制中心世界时钟摘要最多展示城市数（与 `WorldClockSettings.maxCities` 对齐）。
     static let worldClockSummaryMaxCities: Int = 4
     /// 内容相对雾框内边：0 = 雾宽仅包按钮列，禁左右再留空边外延。
     static let contentInset: CGFloat = 0

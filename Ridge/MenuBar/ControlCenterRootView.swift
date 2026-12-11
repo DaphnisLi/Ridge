@@ -35,11 +35,12 @@ struct ControlCenterRootView: View {
 
             if layout.showsPeripherals || layout.showsWorldClock {
                 VStack(alignment: .leading, spacing: ControlCenterChrome.sectionSpacing) {
-                    if layout.showsPeripherals {
-                        residentVisibleChrome(.peripherals) { batteryDevicesRow }
-                    }
+                    // PRODUCT §6.1：世界时钟在上，外设电量在下。
                     if layout.showsWorldClock {
-                        residentVisibleChrome(.worldClock) { worldClockFooter }
+                        residentChrome(.worldClock, isMinus: true)
+                    }
+                    if layout.showsPeripherals {
+                        residentChrome(.peripherals, isMinus: true)
                     }
                 }
                 .padding(.top, ControlCenterChrome.tileToResidentSpacing - ControlCenterChrome.sectionSpacing)
@@ -48,11 +49,12 @@ struct ControlCenterRootView: View {
             if layout.isEditing, layout.hasHiddenItems {
                 editZoneDivider
                 tileSection(rows: layout.hiddenRows, zone: .hidden)
-                if !layout.showsPeripherals {
-                    residentHiddenCard(.peripherals)
-                }
+                // 未显示区与显示区同款样式，仅 + / − 不同。
                 if !layout.showsWorldClock {
-                    residentHiddenCard(.worldClock)
+                    residentChrome(.worldClock, isMinus: false)
+                }
+                if !layout.showsPeripherals {
+                    residentChrome(.peripherals, isMinus: false)
                 }
             }
 
@@ -206,50 +208,23 @@ struct ControlCenterRootView: View {
         .accessibilityLabel(isMinus ? L10n.ControlCenter.editHideTile : L10n.ControlCenter.editShowTile)
     }
 
-    /// 编辑态仍展示常驻；− 贴内角。编辑中禁用内容点按，只留 ±。
-    private func residentVisibleChrome<Content: View>(
-        _ id: ControlCenterResidentID,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        content()
-            .allowsHitTesting(!layout.isEditing)
-            .overlay(alignment: .topTrailing) {
-                if layout.isEditing {
-                    residentEditBadge(id, isMinus: true)
-                        .padding(ControlCenterChrome.editBadgeEdgeInset)
-                }
+    /// 显示区 / 未显示区同款真实样式；编辑态贴 ±，并禁用内容点按。
+    @ViewBuilder
+    private func residentChrome(_ id: ControlCenterResidentID, isMinus: Bool) -> some View {
+        Group {
+            switch id {
+            case .worldClock:
+                worldClockFooter
+            case .peripherals:
+                batteryDevicesRow
             }
-    }
-
-    private func residentHiddenCard(_ id: ControlCenterResidentID) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: id.symbolName)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(ControlCenterChrome.onTile)
-            Text(residentTitle(id))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(ControlCenterChrome.onTileSecondary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background { ControlCenterClearGlassBackground() }
-        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
-        .contentShape(Capsule())
+        .allowsHitTesting(!layout.isEditing)
         .overlay(alignment: .topTrailing) {
-            residentEditBadge(id, isMinus: false)
-                .padding(ControlCenterChrome.editBadgeEdgeInset)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(residentTitle(id))
-    }
-
-    private func residentTitle(_ id: ControlCenterResidentID) -> String {
-        switch id {
-        case .peripherals: return L10n.ControlCenter.peripheralsSection
-        case .worldClock: return L10n.ControlCenter.worldClockSection
+            if layout.isEditing {
+                residentEditBadge(id, isMinus: isMinus)
+                    .padding(ControlCenterChrome.editBadgeEdgeInset)
+            }
         }
     }
 
@@ -411,7 +386,7 @@ struct ControlCenterRootView: View {
 
         return navigateChrome(id: "worldClock") { body }
             .onTapGesture {
-                ControlCenterActions.presentBottomSheet(.worldClock)
+                ControlCenterActions.openWorldClockSettings()
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(L10n.ControlCenter.worldClockSection)

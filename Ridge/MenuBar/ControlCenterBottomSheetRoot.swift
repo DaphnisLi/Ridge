@@ -59,11 +59,6 @@ struct ControlCenterBottomSheetRoot: View {
                     SoundMixerDeckView()
                 case .projects:
                     ProjectReleaseDeckView()
-                case .worldClock:
-                    WorldClockIslandView(
-                        session: WorldClockSession.shared,
-                        settings: WorldClockSettings.shared
-                    )
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -89,8 +84,6 @@ struct ControlCenterBottomSheetRoot: View {
                 SoundSession.shared.start()
             case .projects:
                 ProjectReleaseSession.shared.start()
-            case .worldClock:
-                WorldClockSession.shared.start()
             }
         }
     }
@@ -101,7 +94,6 @@ struct ControlCenterBottomSheetRoot: View {
         case .stocks: return L10n.ControlCenter.stocks
         case .volume: return L10n.ControlCenter.volume
         case .projects: return L10n.ControlCenter.projects
-        case .worldClock: return L10n.ControlCenter.worldClockSection
         }
     }
 
@@ -115,8 +107,6 @@ struct ControlCenterBottomSheetRoot: View {
             return ControlDeckSettings.pageIDPrefix + ".volume"
         case .projects:
             return ControlDeckSettings.pageIDPrefix + ".projects"
-        case .worldClock:
-            return "builtin.worldClock"
         }
     }
 

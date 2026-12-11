@@ -45,16 +45,17 @@ enum MenuControlCenterTileID: String, CaseIterable, Identifiable {
 }
 
 /// 控制中心底栏常驻模块（编辑控制可显隐；不参与磁贴拖排）。
+/// 展示顺序：世界时钟 → 外设电量（PRODUCT §6.1）。
 enum ControlCenterResidentID: String, CaseIterable, Identifiable {
-    case peripherals
     case worldClock
+    case peripherals
 
     var id: String { rawValue }
 
     var symbolName: String {
         switch self {
-        case .peripherals: return "battery.100"
         case .worldClock: return "globe"
+        case .peripherals: return "battery.100"
         }
     }
 }
@@ -64,7 +65,6 @@ enum MenuControlCenterSheetKind: String, Identifiable {
     case stocks
     case volume
     case projects
-    case worldClock
 
     var id: String { rawValue }
 

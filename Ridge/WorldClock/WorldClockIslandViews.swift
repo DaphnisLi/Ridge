@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 世界时钟底栏弹层：全部固钉城市等分；≤4 均分行宽，>4 按约 4 格宽横滑（根视图无外圈 padding）。
+/// 世界时钟样张 / 遗留展开：固钉城市等分展示（根视图无外圈 padding；产品主入口为控制中心摘要）。
 struct WorldClockIslandView: View {
     @ObservedObject var session: WorldClockSession
     @ObservedObject var settings: WorldClockSettings
@@ -131,11 +131,7 @@ private struct WorldClockIslandPreviewHost: View {
     }
 
     private static var fallbackCities: [WorldClockCity] {
-        ["London", "San Francisco", "Tokyo"].compactMap { name in
-            WorldClockCatalog.entries.first(where: { $0.cityName == name }).map {
-                WorldClockCatalog.makeCity(from: $0, alias: "")
-            }
-        }
+        WorldClockSettings.defaultCities()
     }
 }
 

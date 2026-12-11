@@ -896,7 +896,7 @@ enum L10n {
         static var pinnedSubtitle: String {
             tr(
                 "world_clock.pinned.subtitle",
-                "拖拽左侧手柄调整顺序，可修改别名；控制中心摘要最多显示前 4 个，其余在底栏弹层左右滑动查看"
+                "拖拽左侧手柄调整顺序，可修改别名；最多固钉 4 个，与控制中心摘要一致"
             )
         }
         static var pinnedEmpty: String {

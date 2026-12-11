@@ -69,6 +69,7 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertFalse(ControlCenterChrome.tileGlassEffectInteractive)
     }
 
+    @MainActor
     func test_controlCenter_panelWash_andTileSmoke_andHairlines() {
         // 无整板雾底；缝隙吞点击；磁贴=clear 玻璃+淡黑罩；缘线保留。
         XCTAssertFalse(ControlCenterChrome.panelFogDrawsWash)
@@ -100,10 +101,18 @@ final class ControlCenterPanelTests: XCTestCase {
             ControlCenterChrome.sectionSpacing
         )
         XCTAssertEqual(ControlCenterChrome.worldClockSummaryMaxCities, 4)
-        // 摘要上限 ≠ 固钉上限：弹层可展示更多城市。
-        XCTAssertGreaterThan(
+        XCTAssertEqual(
             WorldClockSettings.maxCities,
             ControlCenterChrome.worldClockSummaryMaxCities
+        )
+        XCTAssertEqual(
+            WorldClockSettings.defaultCityNames,
+            ["London", "San Francisco", "Tokyo", "Paris"]
+        )
+        XCTAssertEqual(WorldClockSettings.defaultCities().count, 4)
+        XCTAssertEqual(
+            WorldClockSettings.defaultCities().map(\.cityName),
+            WorldClockSettings.defaultCityNames
         )
         XCTAssertEqual(BatteryDeviceKind.phone.systemSymbol, "iphone")
         XCTAssertEqual(BatteryDeviceKind.tablet.systemSymbol, "ipad")
@@ -223,7 +232,7 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertFalse(MenuControlCenterTileID.ocrSelect.opensBottomSheet)
         XCTAssertEqual(
             Set(ControlCenterActions.BottomSheet.allCases.map(\.rawValue)),
-            Set(["shelf", "stocks", "volume", "projects", "worldClock"])
+            Set(["shelf", "stocks", "volume", "projects"])
         )
     }
 

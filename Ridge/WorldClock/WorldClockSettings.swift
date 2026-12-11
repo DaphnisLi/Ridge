@@ -6,17 +6,21 @@ import Foundation
 final class WorldClockSettings: ObservableObject {
     static let shared = WorldClockSettings()
 
-    /// 设置可固钉的软上限（控制中心摘要另用 `ControlCenterChrome.worldClockSummaryMaxCities`=4）。
-    static let maxCities = 24
+    /// 固钉上限（与控制中心摘要 `worldClockSummaryMaxCities` 同为 4）。
+    static let maxCities = 4
 
     private enum Key {
-        /// v3：默认展示 3 城（别名为空）。
-        static let cities = "worldClock.cities.v3"
+        /// v4：默认固钉 4 城（伦敦 / 旧金山 / 东京 / 巴黎，别名为空）。
+        static let cities = "worldClock.cities.v4"
+        static let citiesLegacyV3 = "worldClock.cities.v3"
         static let primaryID = "worldClock.primaryID.v1"
         static let use24Hour = "worldClock.use24Hour.v1"
         static let showDayNight = "worldClock.showDayNight.v1"
         static let showOffset = "worldClock.showOffset.v1"
     }
+
+    /// 出厂 / 恢复默认的固钉城市名（与目录 `cityName` 对齐）。
+    static let defaultCityNames = ["London", "San Francisco", "Tokyo", "Paris"]
 
     private let defaults = UserDefaults.standard
 
@@ -47,9 +51,28 @@ final class WorldClockSettings: ObservableObject {
            !decoded.isEmpty
         {
             cities = Array(decoded.prefix(Self.maxCities))
+        } else if let legacy = defaults.data(forKey: Key.citiesLegacyV3),
+                  let decoded = try? JSONDecoder().decode([WorldClockCity].self, from: legacy),
+                  !decoded.isEmpty
+        {
+            // v3 → v4：保留用户列表；若仍是旧默认三城则补上巴黎。
+            var migrated = Array(decoded.prefix(Self.maxCities))
+            let names = migrated.map(\.cityName)
+            if names == ["London", "San Francisco", "Tokyo"],
+               let paris = Self.defaultCities().first(where: { $0.cityName == "Paris" }),
+               !migrated.contains(where: { $0.cityName == "Paris" })
+            {
+                migrated.append(paris)
+            }
+            cities = migrated
+            AppLog.info("WorldClock", "已从 v3 迁到默认四城口径", ["count": cities.count])
         } else {
             cities = Self.defaultCities()
-            AppLog.info("WorldClock", "使用默认城市（别名为空）", ["count": cities.count])
+            AppLog.info("WorldClock", "使用默认四城（别名为空）", ["count": cities.count])
+        }
+        if cities.count > Self.maxCities {
+            cities = Array(cities.prefix(Self.maxCities))
+            AppLog.info("WorldClock", "固钉超上限已截断", ["max": Self.maxCities])
         }
 
         var primary = defaults.string(forKey: Key.primaryID) ?? cities.first?.id
@@ -154,8 +177,8 @@ final class WorldClockSettings: ObservableObject {
         }
     }
 
-    private static func defaultCities() -> [WorldClockCity] {
-        ["London", "San Francisco", "Tokyo"].compactMap { city in
+    static func defaultCities() -> [WorldClockCity] {
+        defaultCityNames.compactMap { city in
             guard let entry = WorldClockCatalog.entries.first(where: { $0.cityName == city })
             else { return nil }
             return WorldClockCatalog.makeCity(from: entry, alias: "")

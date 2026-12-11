@@ -9,7 +9,6 @@ enum ControlCenterActions {
         case stocks
         case volume
         case projects
-        case worldClock
 
         var id: String { rawValue }
     }
@@ -81,6 +80,14 @@ enum ControlCenterActions {
         AppLog.info("ControlCenter", "打开底栏弹层", ["sheet": sheet.rawValue])
         ControlCenterPanelController.shared.dismiss(reason: "sheet:\(sheet.rawValue)")
         ControlCenterPanelController.shared.presentBottomSheet(sheet)
+    }
+
+    /// 世界时钟摘要 → 关控制中心并打开设置配置页（无屏底弹层）。
+    static func openWorldClockSettings() {
+        AppLog.info("ControlCenter", "世界时钟摘要打开设置")
+        ControlCenterPanelController.shared.dismiss(reason: "worldClockSettings")
+        ControlCenterPanelController.shared.dismissBottomSheet(reason: "worldClockSettings")
+        SettingsNavigator.shared.openWidgetPreview("builtin.worldClock")
     }
 
     /// 本机电池钮 → 系统电池设置。
