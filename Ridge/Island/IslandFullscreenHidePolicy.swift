@@ -29,16 +29,33 @@ enum IslandFullscreenHidePolicy {
         return displayIsFullscreenCovered && hideInFullscreenSetting
     }
 
+    /// 绿钮原生全屏：窗几乎贴齐 `CGDisplayBounds`（`sizeSlop`）。
+    static let nativeCoverSizeSlop: CGFloat = 4
+    /// 影视 / 沉浸全屏常留菜单栏带（实测约 28–37pt；再加余量）。
+    /// 过小会漏判（如 1470×923 对 1470×956）；过大易把普通最大化窗当成全屏。
+    static let menuBarCoverAllowance: CGFloat = 48
+
     /// 窗矩形（Quartz）是否铺满该显示屏的 `CGDisplayBounds`。
+    /// 含：① 原生全屏贴齐整屏；② 贴顶并盖住「整屏减菜单栏」的沉浸/影视全屏。
+    /// 仍须与该屏 bounds **相交盖满**，禁止只比宽高误伤外接屏。
     static func windowCoversDisplay(
         windowBounds: CGRect,
         displayBounds: CGRect,
-        sizeSlop: CGFloat = 4
+        sizeSlop: CGFloat = nativeCoverSizeSlop,
+        menuBarAllowance: CGFloat = menuBarCoverAllowance
     ) -> Bool {
         guard displayBounds.width > 0, displayBounds.height > 0 else { return false }
         let overlap = windowBounds.intersection(displayBounds)
         guard !overlap.isNull, !overlap.isEmpty else { return false }
-        return overlap.width >= displayBounds.width - sizeSlop
-            && overlap.height >= displayBounds.height - sizeSlop
+        let wideEnough = overlap.width >= displayBounds.width - sizeSlop
+        guard wideEnough else { return false }
+        // 原生：几乎整屏高。
+        if overlap.height >= displayBounds.height - sizeSlop {
+            return true
+        }
+        // 沉浸：贴显示屏顶缘（Quartz Y 向下），高度盖住菜单栏以下区域。
+        let nearTop = windowBounds.minY <= menuBarAllowance + sizeSlop
+        let tallPastMenuBar = overlap.height >= displayBounds.height - menuBarAllowance
+        return nearTop && tallPastMenuBar
     }
 }

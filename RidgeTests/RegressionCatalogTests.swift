@@ -3523,6 +3523,25 @@ final class RegressionCatalogTests: XCTestCase {
                 displayBounds: external
             )
         )
+        // 影视/沉浸全屏常留菜单栏带（约 33pt）：须仍判定为盖屏；普通可见区最大化则否。
+        let display = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let immersiveVideo = CGRect(x: 0, y: 33, width: 1470, height: 923)
+        XCTAssertTrue(
+            IslandFullscreenHidePolicy.windowCoversDisplay(
+                windowBounds: immersiveVideo,
+                displayBounds: display
+            ),
+            "菜单栏下沉浸全屏应隐藏岛"
+        )
+        let zoomedVisible = CGRect(x: 0, y: 33, width: 1470, height: 840)
+        XCTAssertFalse(
+            IslandFullscreenHidePolicy.windowCoversDisplay(
+                windowBounds: zoomedVisible,
+                displayBounds: display
+            ),
+            "仅铺满可见区（未过菜单栏余量）不应当全屏"
+        )
+        XCTAssertEqual(IslandFullscreenHidePolicy.menuBarCoverAllowance, 48, accuracy: 0.1)
     }
 
     func test_downloadComplete_openSuppressesHoverExpand() {

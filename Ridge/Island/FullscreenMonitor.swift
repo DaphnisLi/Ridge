@@ -103,7 +103,8 @@ final class FullscreenMonitor {
             "systemOverlay": overlay,
             "reason": reason,
             "app": frontName,
-            "bundle": frontID
+            "bundle": frontID,
+            "cover": Self.debugFrontmostCoverSummary()
         ])
         onChange?(covered, overlay)
     }
@@ -163,6 +164,49 @@ final class FullscreenMonitor {
             }
         }
         return covered
+    }
+
+    /// 调试：前台最大窗相对主屏的盖屏余量（排查「全屏时禁用」漏判）。
+    static func debugFrontmostCoverSummary() -> String {
+        guard let front = NSWorkspace.shared.frontmostApplication else { return "no-front" }
+        let pid = front.processIdentifier
+        guard let infoList = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else {
+            return "no-list"
+        }
+        var best: (CGRect, CGFloat) = (.zero, 0)
+        for info in infoList {
+            guard let ownerPID = info[kCGWindowOwnerPID as String] as? pid_t, ownerPID == pid else { continue }
+            let layer = info[kCGWindowLayer as String] as? Int ?? 0
+            guard layer == 0 else { continue }
+            let alpha = info[kCGWindowAlpha as String] as? CGFloat ?? 1
+            guard alpha > 0.05 else { continue }
+            guard let boundsDict = info[kCGWindowBounds as String] as? [String: CGFloat] else { continue }
+            let rect = CGRect(
+                x: boundsDict["X"] ?? 0,
+                y: boundsDict["Y"] ?? 0,
+                width: boundsDict["Width"] ?? 0,
+                height: boundsDict["Height"] ?? 0
+            )
+            let area = rect.width * rect.height
+            if area > best.1 { best = (rect, area) }
+        }
+        let displayID = CGMainDisplayID()
+        let displayBounds = CGDisplayBounds(displayID)
+        let covers = IslandFullscreenHidePolicy.windowCoversDisplay(
+            windowBounds: best.0,
+            displayBounds: displayBounds
+        )
+        return String(
+            format: "win=%.0fx%.0f@%.0f,%.0f disp=%.0fx%.0f cover=%d yGap=%.0f hGap=%.0f",
+            best.0.width, best.0.height, best.0.origin.x, best.0.origin.y,
+            displayBounds.width, displayBounds.height,
+            covers ? 1 : 0,
+            best.0.minY,
+            displayBounds.height - best.0.height
+        )
     }
 
     /// Dock「App」启动台：经 Siri / Apps.launcher 铺大遮罩；Ridge 层级更高时会盖住导致「打不开」。

@@ -622,6 +622,16 @@
 - **相关代码:** `FullscreenMonitor` / `IslandFullscreenHidePolicy.windowCoversDisplay` / `IslandOverlaySession.hidesForFullscreen`  
 - **自动化:** `test_islandFullscreenHide_perDisplayOnlyCoveredScreen`（occurrences=1 不强制 recurring）
 
+### hide-fullscreen-misses-menubar-gap — 全屏时禁用灵动岛对影视全屏无效
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-12：设置已开；夸克网盘播放器等沉浸全屏 1470×923@Y33，屏 1470×956；短暂判中又立刻恢复）  
+- **症状:** 「全屏时禁用灵动岛」打开后，绿钮/影视全屏时岛仍在；日志里 `fullscreen` 闪 true 再 false  
+- **根因倾向:** `windowCoversDisplay` 仅 `sizeSlop=4`，菜单栏下沉浸窗高度差约 33pt 判不成盖屏  
+- **防护:** `menuBarCoverAllowance=48` + 贴顶判定；原生整屏仍走原 slop；单测钉沉浸窗 vs 可见区最大化  
+- **相关代码:** `IslandFullscreenHidePolicy.windowCoversDisplay` / `FullscreenMonitor`  
+- **自动化:** `test_islandFullscreenHide_perDisplayOnlyCoveredScreen` 内沉浸全屏断言（occurrences=1 不强制 recurring）
+
 ### media-standby-preview-collapse — 媒体待命预览缩成小黑团
 
 - **recurring:** false  
@@ -768,6 +778,7 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-12 | 全屏隐藏岛放宽菜单栏带：`menuBarCoverAllowance=48`，修影视全屏漏判 |
 | 2026-12-12 | 剪贴板 `looksLikeCode` 去掉「长且无空格」规则，修中文误标代码图标 |
 | 2026-12-12 | 剪贴板搜索整行可点：`ShelfClipboardSearchContainer` 铺满行高，禁中线窄热区 |
 | 2026-12-12 | 二级面板：测高禁 `maxHeight:.infinity`；展示用 `TopPinnedHost` + `lockedFrame`，修上移看不见搜索 / 筛矮顶距暴增 |
