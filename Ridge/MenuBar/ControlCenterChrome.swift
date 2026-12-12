@@ -14,8 +14,12 @@ enum ControlCenterChrome {
     static let tileUsesLiveLiquidGlass = false
     /// 遗留：液态交互旗标（磁贴已不用液态玻璃）。
     static let tileGlassEffectInteractive = false
-    /// 单颗钮内容区最低高（电量 / 倒计时预设等）。
+    /// 单颗钮内容区最低高（电量 / 倒计时预设 / 剪贴板搜索行等）。
     static let tileMinHeight: CGFloat = 48
+    /// 剪贴板二级面板历史条目行高（搜索行仍用 `tileMinHeight`，条目为其一半）。
+    static let shelfSecondaryRowMinHeight: CGFloat = 24
+    /// 剪贴板二级面板条目上下内边距（配合矮行高）。
+    static let shelfSecondaryRowVerticalPadding: CGFloat = 4
     /// 快捷磁贴行最低高（略含内边，整体偏矮）。
     static let tileRowMinHeight: CGFloat = 56
     /// 编辑态 ± 钮相对磁贴右上角的内缩（须完整可见，禁外探出窗）。
@@ -78,6 +82,14 @@ enum ControlCenterChrome {
     /// 剪贴板历史每行格子数（二级面板单列）。
     static let bottomSheetClipboardColumns: Int = 1
     static let bottomSheetClipboardGridSpacing: CGFloat = 6
+    /// 二级面板搜索行最低高（与磁贴同，约 48；勿改矮）。
+    static var clipboardSearchRowMinHeight: CGFloat { tileMinHeight }
+    /// 二级面板历史条目行高：半高再 +30% ≈ 31（搜索行仍约 48；PRODUCT §5.4 / §6）。
+    static var clipboardItemRowMinHeight: CGFloat { tileMinHeight * 0.5 * 1.3 }
+    /// 条目行上下内边距（配合半高行）。
+    static let clipboardItemRowVerticalPadding: CGFloat = 4
+    /// 条目之间间距（略紧于 sectionSpacing）。
+    static let clipboardItemRowSpacing: CGFloat = 6
     /// 二级面板（剪贴板 / 股票 / 音量）内容过高时的兜底测高。
     static var estimatedSecondaryDeckPanelHeight: CGFloat { 360 }
     /// 顶栏上内边距（仅搜索，无需为筛选 tip 预留大空顶）。
@@ -272,8 +284,43 @@ enum ControlCenterPanelLayout {
 
 /// 可成为 key 的控制中心面板（玻璃要 key / active 才有液态折射）。
 final class ControlCenterGlassPanel: NSPanel {
+    /// 二级面板打开后钉死窗框，禁止搜索筛矮 / 获焦时被系统或 hosting 改高度导致顶边上移或下沉。
+    var lockedFrame: NSRect?
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        if let lockedFrame {
+            super.setFrame(lockedFrame, display: flag)
+            return
+        }
+        super.setFrame(frameRect, display: flag)
+    }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool, animate: Bool) {
+        if let lockedFrame {
+            super.setFrame(lockedFrame, display: flag, animate: false)
+            return
+        }
+        super.setFrame(frameRect, display: flag, animate: animate)
+    }
+}
+
+/// 展示态：把固有高内容顶对齐钉在固定画布高里（测高勿包这层，否则 infinity 撑爆）。
+struct ControlCenterTopPinnedHost<Content: View>: View {
+    var height: CGFloat
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .frame(width: ControlCenterChrome.panelWidth, alignment: .topLeading)
+            .frame(
+                width: ControlCenterChrome.panelWidth,
+                height: height,
+                alignment: .topLeading
+            )
+    }
 }
 
 /// 屏底弹层：无边框 `NSPanel` 默认 `canBecomeKey == false`，搜索/滚轮全废；须显式放开。
@@ -438,9 +485,10 @@ struct ControlCenterClearGlassBackground: View {
             let radius = min(geo.size.width, geo.size.height) * 0.5
             ZStack {
                 // 与音乐展开态同款：clear 玻璃打底，熏黑曲线压在玻璃上。
+                // 必须 interactive(false)：默认液态会随指针/焦点变色，主面板与二级面板都要外观恒定。
                 if #available(macOS 26.0, *) {
                     Color.clear
-                        .glassEffect(.clear, in: Capsule())
+                        .glassEffect(Self.stableClearGlass, in: Capsule())
                         .allowsHitTesting(false)
                 } else {
                     ControlCenterDesktopGlassView(cornerRadius: radius)
@@ -495,6 +543,14 @@ struct ControlCenterClearGlassBackground: View {
             endPoint: .bottom
         )
     }
+
+    /// 控制中心 clear 玻璃：一律非交互，禁随指针/窗焦点变色（PRODUCT §6.1）。
+    @available(macOS 26.0, *)
+    fileprivate static var stableClearGlass: Glass {
+        ControlCenterChrome.tileGlassEffectInteractive
+            ? Glass.clear.interactive(true)
+            : Glass.clear.interactive(false)
+    }
 }
 
 /// 关掉 NSGlassEffectView 交互高亮（26/27 API 不一，KVC 兜底）。
@@ -536,7 +592,7 @@ struct ControlCenterClearGlassRoundedRect: View {
             ZStack {
                 if #available(macOS 26.0, *) {
                     Color.clear
-                        .glassEffect(.clear, in: shape)
+                        .glassEffect(ControlCenterClearGlassBackground.stableClearGlass, in: shape)
                         .allowsHitTesting(false)
                 } else {
                     ControlCenterDesktopGlassView(cornerRadius: cornerRadius)

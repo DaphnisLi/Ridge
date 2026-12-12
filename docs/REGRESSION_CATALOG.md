@@ -768,6 +768,9 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-12 | 二级面板：测高禁 `maxHeight:.infinity`；展示用 `TopPinnedHost` + `lockedFrame`，修上移看不见搜索 / 筛矮顶距暴增 |
+| 2026-12-12 | 控制中心玻璃面板 `sizingOptions=[]`，修剪贴板搜索筛矮后顶距暴增 |
+| 2026-12-12 | 控制中心玻璃 `.interactive(false)` + 禁 transient；搜索结束恢复原窗级，修二级面板指针移出跳色 |
 | 2026-12-12 | 剪贴板/股票/音量改倒计时同款二级面板；单列；音量去设备；剪贴板仅搜索；`opensBottomSheet` 恒 false |
 | 2026-12-11 | 剪贴板搜索编辑期降 statusBar；NSTextField 对齐岛上；catalog →9 |
 | 2026-12-11 | 剪贴板搜索 makeKeyAndOrderFront + 异步重试；replace 不 demote；catalog →8 |

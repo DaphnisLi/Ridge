@@ -20,6 +20,12 @@ final class ControlCenterPanelController {
     private var detailGlobalMonitor: Any?
     private var sheetLocalMonitor: Any?
     private var sheetGlobalMonitor: Any?
+    /// 二级面板打开期间钉住 key，避免失焦玻璃发灰。
+    private var detailKeyObserver: NSObjectProtocol?
+    /// 等菜单栏那次点按松开后再夺焦点 / 装点外（否则 key 会被同一击抢回去）。
+    private var detailFocusMouseUpMonitor: Any?
+    private var detailFocusFallbackWork: DispatchWorkItem?
+    private var lastDetailKeyClaimAt: Date = .distantPast
     /// 截屏 / 录屏选区进行中：保留主面板可见，禁点外关闭（PRODUCT §5.5.1）。
     private var retainVisibleForCapture = false
     private var panelBehaviorBeforeCapture: NSWindow.CollectionBehavior?
@@ -51,18 +57,12 @@ final class ControlCenterPanelController {
         ])
     }
 
-    /// 选区结束后恢复 transient；不主动关面板。
+    /// 选区结束后恢复原先 collectionBehavior；不主动关面板。
     func endRetainVisibleForCapture(reason: String) {
         guard retainVisibleForCapture else { return }
         retainVisibleForCapture = false
-        if let panel {
-            if let saved = panelBehaviorBeforeCapture {
-                panel.collectionBehavior = saved
-            } else {
-                var next = panel.collectionBehavior
-                next.insert(.transient)
-                panel.collectionBehavior = next
-            }
+        if let panel, let saved = panelBehaviorBeforeCapture {
+            panel.collectionBehavior = saved
         }
         panelBehaviorBeforeCapture = nil
         AppLog.info("ControlCenter", "截屏期间保留结束", [
@@ -147,8 +147,8 @@ final class ControlCenterPanelController {
     ) {
         dismissBottomSheet(reason: reason)
         dismissMain(reason: reason)
-        let root = content()
-        let contentHeight = measurePreferredHeight(root, fallback: fallbackHeight)
+        // 测高只用固有高内容，禁止包 TopPinnedHost（会按提案高撑满）。
+        let contentHeight = measurePreferredHeight(content(), fallback: fallbackHeight)
         let place = placement(preferredHeight: contentHeight, statusButton: lastStatusButton)
         let hosting: NSViewController
         if place.needsScroll {
@@ -158,22 +158,159 @@ final class ControlCenterPanelController {
                 }
             )
         } else {
-            hosting = makeHosting(root)
+            hosting = makeHosting(
+                ControlCenterTopPinnedHost(height: place.size.height) {
+                    content()
+                }
+            )
         }
         let framed = Self.frameWithFogBleed(contentPlacement: place)
-        let panel = makeGlassPanel(size: framed.size, hosting: hosting)
-        panel.setFrameOrigin(framed.origin)
+        let panel = makeGlassPanel(size: framed.size, hosting: hosting, claimsFocus: true)
+        let locked = NSRect(origin: framed.origin, size: framed.size)
+        panel.setFrame(locked, display: true)
+        panel.lockedFrame = locked
         panel.orderFrontRegardless()
-        IslandInteractionFocus.makeKeyOnly(window: panel, reason: "controlCenter:\(reason)")
         detailPanel = panel
         detailHosting = hosting
-        installDetailClickOutsideMonitors()
+        // 点外监视等松手后再装，避免召唤那一击把面板秒关 / 抢 key。
+        armSecondaryFocusWhenIdle(panel: panel, reason: reason)
         AppLog.info("ControlCenter", "二级面板已打开", [
             "reason": reason,
-            "x": Int(framed.origin.x),
-            "y": Int(framed.origin.y),
-            "h": Int(framed.size.height),
-            "scroll": place.needsScroll
+            "x": Int(locked.origin.x),
+            "y": Int(locked.origin.y),
+            "h": Int(locked.size.height),
+            "scroll": place.needsScroll,
+            "pinnedTop": 1,
+            "isKey": panel.isKeyWindow,
+            "buttons": NSEvent.pressedMouseButtons
+        ])
+    }
+
+    /// 菜单栏点按松开后再夺焦点：把指针移到面板中心，并装点外关闭。
+    private func armSecondaryFocusWhenIdle(panel: NSPanel, reason: String) {
+        panel.becomesKeyOnlyIfNeeded = false
+        removeSecondaryFocusArm()
+
+        let apply: () -> Void = { [weak self, weak panel] in
+            guard let self, let panel, self.detailPanel === panel, panel.isVisible else { return }
+            self.removeSecondaryFocusArm()
+            self.applySecondaryPanelFocus(panel, reason: reason)
+            self.installDetailClickOutsideMonitors()
+            self.installDetailKeyHold(for: panel, reason: reason)
+        }
+
+        if NSEvent.pressedMouseButtons == 0 {
+            apply()
+            return
+        }
+
+        AppLog.warn("ControlCenter", "二级面板等松手后再夺焦点", [
+            "reason": reason,
+            "buttons": NSEvent.pressedMouseButtons
+        ])
+        detailFocusMouseUpMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseUp, .rightMouseUp]
+        ) { event in
+            apply()
+            return event
+        }
+        let fallback = DispatchWorkItem(block: apply)
+        detailFocusFallbackWork = fallback
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: fallback)
+    }
+
+    private func applySecondaryPanelFocus(_ panel: NSPanel, reason: String) {
+        lastDetailKeyClaimAt = Date()
+        IslandInteractionFocus.prepare(window: panel, reason: "secondaryFocus:\(reason)")
+        Self.warpCursorToCenter(of: panel)
+        DispatchQueue.main.async { [weak self, weak panel] in
+            guard let self, let panel, self.detailPanel === panel, panel.isVisible else { return }
+            if !panel.isKeyWindow || !NSApp.isActive {
+                self.lastDetailKeyClaimAt = Date()
+                IslandInteractionFocus.prepare(window: panel, reason: "secondaryFocusRetry:\(reason)")
+            }
+            AppLog.warn("ControlCenter", "二级面板焦点已钉住", [
+                "reason": reason,
+                "isKey": panel.isKeyWindow,
+                "appActive": NSApp.isActive
+            ])
+        }
+    }
+
+    private func removeSecondaryFocusArm() {
+        if let detailFocusMouseUpMonitor {
+            NSEvent.removeMonitor(detailFocusMouseUpMonitor)
+            self.detailFocusMouseUpMonitor = nil
+        }
+        detailFocusFallbackWork?.cancel()
+        detailFocusFallbackWork = nil
+    }
+
+    private func installDetailKeyHold(for panel: NSPanel, reason: String) {
+        removeDetailKeyHold()
+        detailKeyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification,
+            object: panel,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let detail = self.detailPanel, detail === panel, detail.isVisible else { return }
+                // 搜索/自定义分钟编辑中：禁止 prepare（会结束编辑、抖焦点）；仅必要时 makeKey。
+                if IslandInteractionFocus.isEditing(in: detail) {
+                    if !detail.isKeyWindow {
+                        detail.makeKey()
+                        AppLog.debug("ControlCenter", "编辑中仅 makeKey，跳过 prepare", ["reason": reason])
+                    }
+                    return
+                }
+                // 指针已离开面板：勿死抢 key（会跟点外关闭 / 其它窗互撕导致玻璃跳色）。
+                guard Self.hitsContent(of: detail, point: NSEvent.mouseLocation) else {
+                    AppLog.debug("ControlCenter", "二级面板失焦且指针在外，不夺回", ["reason": reason])
+                    return
+                }
+                // 防抖：刚夺过就又 resign，多半是 activate 抖动，稍后再试。
+                if Date().timeIntervalSince(self.lastDetailKeyClaimAt) < 0.25 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [weak self] in
+                        guard let self, let d = self.detailPanel, d === panel, d.isVisible else { return }
+                        if IslandInteractionFocus.isEditing(in: d) { return }
+                        guard Self.hitsContent(of: d, point: NSEvent.mouseLocation) else { return }
+                        guard !d.isKeyWindow else { return }
+                        self.lastDetailKeyClaimAt = Date()
+                        IslandInteractionFocus.makeKeyOnly(window: d, reason: "secondaryHoldKeyDebounced:\(reason)")
+                        AppLog.warn("ControlCenter", "二级面板失焦防抖后夺回", [
+                            "reason": reason,
+                            "isKey": d.isKeyWindow
+                        ])
+                    }
+                    return
+                }
+                self.lastDetailKeyClaimAt = Date()
+                IslandInteractionFocus.makeKeyOnly(window: detail, reason: "secondaryHoldKey:\(reason)")
+                AppLog.warn("ControlCenter", "二级面板失焦后已夺回", [
+                    "reason": reason,
+                    "isKey": detail.isKeyWindow
+                ])
+            }
+        }
+    }
+
+    private func removeDetailKeyHold() {
+        if let detailKeyObserver {
+            NotificationCenter.default.removeObserver(detailKeyObserver)
+            self.detailKeyObserver = nil
+        }
+    }
+
+    /// AppKit 坐标 → Quartz，把指针移到窗中心。
+    private static func warpCursorToCenter(of window: NSWindow) {
+        let mid = NSPoint(x: window.frame.midX, y: window.frame.midY)
+        guard let primary = NSScreen.screens.first else { return }
+        let quartz = CGPoint(x: mid.x, y: primary.frame.maxY - mid.y)
+        CGWarpMouseCursorPosition(quartz)
+        CGAssociateMouseAndMouseCursorPosition(1)
+        AppLog.debug("ControlCenter", "指针已移到二级面板中心", [
+            "x": Int(mid.x),
+            "y": Int(mid.y)
         ])
     }
 
@@ -436,6 +573,9 @@ final class ControlCenterPanelController {
 
     private func makeHosting<Content: View>(_ root: Content) -> NSHostingController<Content> {
         let hosting = NSHostingController(rootView: root)
+        // 禁止随 SwiftUI 固有高自动改窗：剪贴板搜索筛矮后若缩窗且原点贴底，顶边下沉 → 顶距暴增。
+        // 窗高只在 present / relayout 里按顶锚重算（与屏底 `sizingOptions = []` 同因）。
+        hosting.sizingOptions = []
         hosting.view.wantsLayer = true
         hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
         // 雾蒙底无硬外形：禁止圆角裁切把淡雾裁成卡片。
@@ -444,23 +584,33 @@ final class ControlCenterPanelController {
         return hosting
     }
 
-    private func makeGlassPanel(size: NSSize, hosting: NSViewController) -> ControlCenterGlassPanel {
+    private func makeGlassPanel(
+        size: NSSize,
+        hosting: NSViewController,
+        claimsFocus: Bool = false
+    ) -> ControlCenterGlassPanel {
         // 须可 becomeKey：浮层上 NSGlassEffectView 才有液态折射。
+        // 二级面板去掉 nonactivating：打开即能真正拿到焦点（与主面板点按路径区分）。
+        let style: NSWindow.StyleMask = claimsFocus
+            ? [.borderless]
+            : [.borderless, .nonactivatingPanel]
         let panel = ControlCenterGlassPanel(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.borderless, .nonactivatingPanel],
+            styleMask: style,
             backing: .buffered,
             defer: false
         )
         panel.isFloatingPanel = true
         panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        // 禁 `.transient`：失焦时系统易改窗态，液态玻璃会随「指针在不在面板上」跳色（二级面板尤明显）。
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
-        panel.becomesKeyOnlyIfNeeded = true
+        // 二级：false 才能一打开就 key；主面板仍 onlyIfNeeded。
+        panel.becomesKeyOnlyIfNeeded = !claimsFocus
         panel.ignoresMouseEvents = false
         // 根视图吞缝隙点击：透明窗上空白区默认会穿透到浏览器。
         let absorb = ControlCenterHitAbsorbingView(frame: NSRect(origin: .zero, size: size))
@@ -534,12 +684,17 @@ final class ControlCenterPanelController {
 
     private func dismissDetail(reason: String) {
         removeDetailClickOutsideMonitors()
+        removeDetailKeyHold()
+        removeSecondaryFocusArm()
         guard let detailPanel else { return }
+        if let glass = detailPanel as? ControlCenterGlassPanel {
+            glass.lockedFrame = nil
+        }
         detailPanel.orderOut(nil)
         detailPanel.contentView = nil
         detailHosting = nil
         self.detailPanel = nil
-        AppLog.info("ControlCenter", "倒计时二级面板已关闭", ["reason": reason])
+        AppLog.info("ControlCenter", "二级面板已关闭", ["reason": reason])
     }
 
     /// 测内容固有高（随内容收束；禁把无限高提案当成面板高）。

@@ -92,18 +92,23 @@ struct ShelfClipboardSearchField: NSViewRepresentable {
     }
 }
 
-/// 编辑期临时降窗级：默认 `popUpMenu` 压坞，但经常导致击键/IME 进不了搜索。
+/// 编辑期临时降窗级：屏底 `popUpMenu` 常挡 IME，须降到 `statusBar`。
+/// 二级面板本身已是 `statusBar`：须记住并恢复原级，禁止结束编辑时误抬到 `popUpMenu`（玻璃外观会跳变）。
 enum ShelfClipboardSearchFocus {
     private static var isEditing = false
+    private static var levelBeforeEditing: NSWindow.Level?
 
     static func enterEditing(window: NSWindow?) {
         guard !isEditing else { return }
         isEditing = true
         guard let window else { return }
-        let previous = window.level
-        window.level = .statusBar
+        levelBeforeEditing = window.level
+        // 仅当高于 statusBar（如屏底 popUpMenu）才降级；二级玻璃面板保持原级。
+        if window.level.rawValue > NSWindow.Level.statusBar.rawValue {
+            window.level = .statusBar
+        }
         AppLog.warn("Clipboard", "搜索编辑降窗级", [
-            "from": previous.rawValue,
+            "from": levelBeforeEditing?.rawValue ?? -1,
             "to": window.level.rawValue,
             "isKey": window.isKeyWindow
         ])
@@ -113,18 +118,25 @@ enum ShelfClipboardSearchFocus {
         guard isEditing else { return }
         isEditing = false
         guard let window else { return }
-        window.level = ControlCenterChrome.bottomSheetWindowLevel
+        if let previous = levelBeforeEditing {
+            window.level = previous
+        }
+        levelBeforeEditing = nil
         AppLog.warn("Clipboard", "搜索结束恢复窗级", [
             "level": window.level.rawValue
         ])
     }
 
-    /// 关弹层时复位，避免下次开层仍停在 statusBar。
+    /// 关弹层时复位编辑旗标；窗级恢复进入编辑前的值（禁写死 popUpMenu）。
     static func resetIfNeeded(window: NSWindow?) {
-        isEditing = false
-        guard let window else { return }
-        if window.level != ControlCenterChrome.bottomSheetWindowLevel {
-            window.level = ControlCenterChrome.bottomSheetWindowLevel
+        defer {
+            isEditing = false
+            levelBeforeEditing = nil
+        }
+        guard let window, let previous = levelBeforeEditing else { return }
+        if window.level != previous {
+            window.level = previous
+            AppLog.debug("Clipboard", "关层复位窗级", ["level": previous.rawValue])
         }
     }
 }

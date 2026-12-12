@@ -132,6 +132,15 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardColumns, 1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardGridSpacing, 6, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardToolbarTopPadding, 8, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.clipboardSearchRowMinHeight, 48, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.clipboardItemRowMinHeight, 31.2, accuracy: 0.1)
+        XCTAssertEqual(
+            ControlCenterChrome.clipboardItemRowMinHeight,
+            ControlCenterChrome.clipboardSearchRowMinHeight * 0.5 * 1.3,
+            accuracy: 0.1
+        )
+        XCTAssertEqual(ControlCenterChrome.clipboardItemRowVerticalPadding, 4, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.clipboardItemRowSpacing, 6, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.estimatedSecondaryDeckPanelHeight, 360, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardBounceInset, 10, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardPageHorizontalPadding, 10, accuracy: 0.1)
@@ -164,7 +173,10 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertGreaterThan(ControlCenterChrome.panelCorner, 20)
         XCTAssertTrue(ControlCenterChrome.tileAppearanceIgnoresHover)
         XCTAssertFalse(ControlCenterChrome.tileUsesLiveLiquidGlass)
+        // SwiftUI clear 玻璃路径须跟此旗走 interactive(false)，禁指针移出跳色。
         XCTAssertFalse(ControlCenterChrome.tileGlassEffectInteractive)
+        XCTAssertFalse(ControlCenterChrome.tileUsesLiveLiquidGlass)
+        XCTAssertTrue(ControlCenterChrome.tileAppearanceIgnoresHover)
     }
 
     @MainActor
