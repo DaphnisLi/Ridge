@@ -182,7 +182,6 @@ struct FocusTimerSnapshot: Equatable {
     var overtimeSeconds: Int
     var elapsedSeconds: Int
     var remainingSeconds: Int
-    var noteDraft: String
     var customMinutes: Int
     var selectedPresetID: String?
     /// 仅正计时：暂停中不累加。
@@ -211,7 +210,6 @@ struct FocusTimerSnapshot: Equatable {
         overtimeSeconds: 0,
         elapsedSeconds: 0,
         remainingSeconds: 15 * 60,
-        noteDraft: "",
         customMinutes: 25,
         selectedPresetID: nil,
         isPaused: false,
@@ -224,7 +222,6 @@ struct FocusTimerSnapshot: Equatable {
         overtimeSeconds: 0,
         elapsedSeconds: 6 * 60 + 18,
         remainingSeconds: 23 * 60 + 42,
-        noteDraft: "",
         customMinutes: 30,
         selectedPresetID: "tomato",
         isPaused: false,
@@ -237,7 +234,6 @@ struct FocusTimerSnapshot: Equatable {
         overtimeSeconds: 10 * 60,
         elapsedSeconds: 35 * 60 + 30,
         remainingSeconds: 4 * 60 + 30,
-        noteDraft: "",
         customMinutes: 30,
         selectedPresetID: "tomato",
         isPaused: false,
@@ -250,7 +246,6 @@ struct FocusTimerSnapshot: Equatable {
         overtimeSeconds: 0,
         elapsedSeconds: 1 * 3600 + 27 * 60 + 32,
         remainingSeconds: 0,
-        noteDraft: "",
         customMinutes: 25,
         selectedPresetID: nil,
         isPaused: false,
@@ -263,7 +258,6 @@ struct FocusTimerSnapshot: Equatable {
         overtimeSeconds: 1 * 60,
         elapsedSeconds: 25 * 60,
         remainingSeconds: 0,
-        noteDraft: "",
         customMinutes: 25,
         selectedPresetID: "tomato",
         isPaused: false,
@@ -277,7 +271,6 @@ struct FocusTimerSnapshot: Equatable {
         overtimeSeconds: 0,
         elapsedSeconds: 1 * 3600 + 11 * 60 + 18,
         remainingSeconds: 0,
-        noteDraft: "",
         customMinutes: 25,
         selectedPresetID: nil,
         isPaused: false,

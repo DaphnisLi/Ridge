@@ -228,7 +228,6 @@
 		BFD1361FDE8022664B1C8B4F /* MediaRemoteAdapter in Frameworks */ = {isa = PBXBuildFile; productRef = 50ACDF56D1EE171B3B1BF118 /* MediaRemoteAdapter */; };
 		C01D56F615E1DBAF18A8595E /* WidgetPermissionGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08E50F16624A03338786CE93 /* WidgetPermissionGate.swift */; };
 		C136996698E114F34F6A7AEE /* IslandTestHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF4F9D292FDED0A5A63D643 /* IslandTestHarness.swift */; };
-		C1B1AFA73442854CFBA98E1E /* IslandTestLabSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BEC48C8703592B7A3A3F681 /* IslandTestLabSettings.swift */; };
 		C22161C7F9B4B8F0A87B1C65 /* MediaCompactStandbyMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B84E88941D2190C4D6D2E5D /* MediaCompactStandbyMetrics.swift */; };
 		C3616D999C1E12C1F7D29C9C /* BatteryListeningModeBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 81FA823E3DD358069BCD1369 /* BatteryListeningModeBridge.m */; };
 		C598D08747403D15CEF6C488 /* ControlDeckIslandView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFB846F3F80DAD594DDC63DD /* ControlDeckIslandView.swift */; };
@@ -351,7 +350,6 @@
 		1B52CD9FF67D002B4FED7477 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		1B90FA6C86EB1EF42A7D0C60 /* MoveReminderIdleProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveReminderIdleProbe.swift; sourceTree = "<group>"; };
 		1B971DE7978B73EEA55C59DC /* MoveReminderAvoidProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveReminderAvoidProbe.swift; sourceTree = "<group>"; };
-		1BEC48C8703592B7A3A3F681 /* IslandTestLabSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandTestLabSettings.swift; sourceTree = "<group>"; };
 		1D424EF6227B7F050BF3D294 /* AIUsageSettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIUsageSettingsPane.swift; sourceTree = "<group>"; };
 		1D56FB4F19610DC867EEC63E /* DownloadCompleteSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadCompleteSettings.swift; sourceTree = "<group>"; };
 		1F5CAB6EDEF2BE36B0610B26 /* WorldClockSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldClockSettings.swift; sourceTree = "<group>"; };
@@ -653,7 +651,6 @@
 				2EF4F9D292FDED0A5A63D643 /* IslandTestHarness.swift */,
 				6A45C6AA64F3A7F280A138EB /* IslandTestLabMeetingSeeder.swift */,
 				FB41CF2662A9CC15202945D7 /* IslandTestLabPane.swift */,
-				1BEC48C8703592B7A3A3F681 /* IslandTestLabSettings.swift */,
 				8A94876F8051BE7EAB8D1FB7 /* SettingsVisualVerify.swift */,
 			);
 			path = Debug;
@@ -1397,7 +1394,6 @@
 				C136996698E114F34F6A7AEE /* IslandTestHarness.swift in Sources */,
 				E48E6DF11CD1C9470B1C4BF3 /* IslandTestLabMeetingSeeder.swift in Sources */,
 				ECB8EA97896F9D8A6750E35C /* IslandTestLabPane.swift in Sources */,
-				C1B1AFA73442854CFBA98E1E /* IslandTestLabSettings.swift in Sources */,
 				0A5B9B60AA7D728483C7BB2E /* IslandTheme.swift in Sources */,
 				AB44A1546E0B044B6B617F08 /* IslandWidget.swift in Sources */,
 				DAC712683CEC87ED9E2577F6 /* IslandWindow.swift in Sources */,

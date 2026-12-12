@@ -91,10 +91,11 @@ final class LockedInvariantsTests: XCTestCase {
         XCTAssertEqual(LockedInvariants.Notice.emptyWidgetID, "system.empty")
         XCTAssertEqual(SystemWidgetID.islandNotice, LockedInvariants.Notice.widgetID)
         XCTAssertEqual(SystemWidgetID.empty, LockedInvariants.Notice.emptyWidgetID)
+        // 锁定基线 3s 仅作历史记录；实际停留时长由设置页「灵动岛提示时间」决定（默认 2s）。
         XCTAssertEqual(LockedInvariants.Notice.standardDisplayNanoseconds, 3_000_000_000)
         XCTAssertEqual(
             IslandNoticeAutoDismissPolicy.standardNanoseconds,
-            LockedInvariants.Notice.standardDisplayNanoseconds
+            UInt64(IslandTipDuration.defaultSeconds) * 1_000_000_000
         )
         XCTAssertEqual(
             LockedInvariants.PriorityGrade.gradeDChannelID,

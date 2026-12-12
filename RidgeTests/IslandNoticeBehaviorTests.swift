@@ -135,7 +135,11 @@ final class IslandNoticeBehaviorTests: XCTestCase {
             )
         )
 
-        XCTAssertEqual(IslandNoticeAutoDismissPolicy.standardNanoseconds, 3_000_000_000)
+        // 瞬时 tip 停留统一取设置页「灵动岛提示时间」（默认 2s）。
+        XCTAssertEqual(
+            IslandNoticeAutoDismissPolicy.standardNanoseconds,
+            UInt64(IslandTipDuration.defaultSeconds) * 1_000_000_000
+        )
         XCTAssertEqual(
             IslandNoticeAutoDismissPolicy.copiedNoticeNanoseconds,
             IslandChrome.notchRightOrbAutoDismissNanoseconds

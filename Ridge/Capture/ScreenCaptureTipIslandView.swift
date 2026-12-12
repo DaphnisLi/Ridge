@@ -31,7 +31,16 @@ struct ScreenCaptureTipIslandView: View {
         return NotchGeometry.compactPanelHeight(notchHeight: max(envNotchHeight, 1))
     }
 
-    private var wingWidth: CGFloat { compact ? 100 : 112 }
+    private var wingWidth: CGFloat {
+        switch kind {
+        case .screenshot:
+            // 双 pill + Tab 键帽需要更宽。
+            return compact ? 100 : 112
+        case .screenRecord:
+            // 只有「红点 + 时长 | 结束」，翼宽按内容收窄，禁照搬截屏双 pill 宽。
+            return ScreenCaptureTipMetrics.screenRecordWingWidth
+        }
+    }
 
     private var totalWidth: CGFloat {
         IslandChrome.wingTipContentWidth(
@@ -39,6 +48,11 @@ struct ScreenCaptureTipIslandView: View {
             notchWidth: notchWidth,
             isCapsulePresentation: usesCapsulePresentation
         )
+    }
+
+    /// 长截屏已开始滚动拼接：模式锁定，只留「长截屏中 | Esc 停止」。
+    private var showsLongCaptureProgress: Bool {
+        kind == .screenshot && !compact && session.isCaptureCommitted && session.mode == .long
     }
 
     /// 预览样张：当作「截屏」模式，右侧出 Tab。
@@ -65,12 +79,21 @@ struct ScreenCaptureTipIslandView: View {
         ) {
             switch kind {
             case .screenshot:
-                modePill(
-                    title: L10n.ControlCenter.screenshotModeShort,
-                    selected: effectiveMode == .short,
-                    showsTabKeycap: effectiveMode != .short
-                ) {
-                    session.setScreenshotMode(.short)
+                if showsLongCaptureProgress {
+                    Text(L10n.ControlCenter.screenshotLongInProgress)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .padding(.horizontal, 8)
+                } else {
+                    modePill(
+                        title: L10n.ControlCenter.screenshotModeShort,
+                        selected: effectiveMode == .short,
+                        showsTabKeycap: effectiveMode != .short
+                    ) {
+                        session.setScreenshotMode(.short)
+                    }
                 }
             case .screenRecord:
                 HStack(spacing: 6) {
@@ -87,12 +110,30 @@ struct ScreenCaptureTipIslandView: View {
         } right: {
             switch kind {
             case .screenshot:
-                modePill(
-                    title: L10n.ControlCenter.screenshotModeLong,
-                    selected: effectiveMode == .long,
-                    showsTabKeycap: effectiveMode != .long
-                ) {
-                    session.setScreenshotMode(.long)
+                if showsLongCaptureProgress {
+                    Button {
+                        session.cancelScreenshot(reason: "islandStop")
+                    } label: {
+                        HStack(spacing: 6) {
+                            keycap(L10n.ControlCenter.screenshotLongStopKeycap)
+                            Text(L10n.ControlCenter.screenshotLongStop)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(Color.white)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 8)
+                    }
+                    .buttonStyle(.plain)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel(L10n.ControlCenter.screenshotLongStopHint)
+                } else {
+                    modePill(
+                        title: L10n.ControlCenter.screenshotModeLong,
+                        selected: effectiveMode == .long,
+                        showsTabKeycap: effectiveMode != .long
+                    ) {
+                        session.setScreenshotMode(.long)
+                    }
                 }
             case .screenRecord:
                 Button {
@@ -112,14 +153,18 @@ struct ScreenCaptureTipIslandView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityTitle)
-        .accessibilityHint(
-            kind == .screenshot ? L10n.ControlCenter.screenshotModeToggleHint : ""
-        )
+        .accessibilityHint(accessibilityHint)
+    }
+
+    private var accessibilityHint: String {
+        if showsLongCaptureProgress { return L10n.ControlCenter.screenshotLongStopHint }
+        return kind == .screenshot ? L10n.ControlCenter.screenshotModeToggleHint : ""
     }
 
     private var accessibilityTitle: String {
         switch kind {
         case .screenshot:
+            if showsLongCaptureProgress { return L10n.ControlCenter.screenshotLongInProgress }
             return effectiveMode == .long
                 ? L10n.ControlCenter.screenshotModeLong
                 : L10n.ControlCenter.screenshotModeShort
@@ -193,7 +238,12 @@ struct ScreenCaptureTipIslandView: View {
     }
 
     private var tabKeycap: some View {
-        Text(L10n.ControlCenter.screenshotModeToggleHint)
+        keycap(L10n.ControlCenter.screenshotModeToggleHint)
+    }
+
+    /// 小键帽（Tab / Esc 共用）：等宽字 + 浅底细描边。
+    private func keycap(_ text: String) -> some View {
+        Text(text)
             .font(.system(size: 11, weight: .medium, design: .monospaced))
             .foregroundStyle(Color.white.opacity(ScreenCaptureTipMetrics.tabKeycapForeground))
             .padding(.horizontal, 6)
@@ -225,4 +275,6 @@ enum ScreenCaptureTipMetrics {
     static let tabKeycapStroke: CGFloat = 0.12
     /// Tab 键帽圆角。
     static let tabKeycapRadius: CGFloat = 4
+    /// 录屏 tip 单侧翼宽：容得下「红点 + 至多 `1:02:03`」与「结束」钮，不再留大块空翼。
+    static let screenRecordWingWidth: CGFloat = 78
 }

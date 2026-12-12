@@ -28,7 +28,7 @@ enum FocusTimerContentSize {
         case .picking, .running, .overtime, .countUp:
             return 28
         case .completed:
-            return FocusTimerCompletedView.noteRowHeight
+            return FocusTimerCompletedView.rowHeight
         }
     }
 
@@ -71,8 +71,6 @@ struct FocusTimerIslandCardView: View {
     var onExtend: () -> Void = {}
     var onFinishEarly: () -> Void = {}
     var onToggleCountUpPause: () -> Void = {}
-    var onNoteChange: (String) -> Void = { _ in }
-    var onSave: () -> Void = {}
     var presets: [FocusTimerPreset] = FocusTimerPreset.defaults
     var extendStepMinutes: Int = 5
     /// 设置样张终局略收翼宽。
@@ -120,8 +118,6 @@ struct FocusTimerIslandCardView: View {
         case .completed:
             FocusTimerCompletedView(
                 snapshot: snapshot,
-                onNoteChange: onNoteChange,
-                onSave: onSave,
                 compact: previewCompactCompleted
             )
         }
@@ -164,6 +160,10 @@ struct FocusTimerStandbyView: View {
     /// AppKit 钮按下期间钉住 morph，避免 mouseDown 瞬间 onHover false 把钮 `allowsHitTesting` 掐掉。
     @State private var isWingActionPressing = false
     @State private var wingHoverDismissWork: DispatchWorkItem?
+    /// 正计时满岛：悬停才出鼠操作钮（静止只留绿图标 + 右端时长）。
+    @State private var isStandbyHovering = false
+    @State private var isStandbyPressing = false
+    @State private var standbyHoverDismissWork: DispatchWorkItem?
     @ObservedObject private var trailingWingHover = FocusTrailingWingHover.shared
 
     /// Controller 右翼命中 ∪ 本翼 onHover ∪ 按下钉住。
@@ -223,51 +223,20 @@ struct FocusTimerStandbyView: View {
         }
     }
 
+    /// 正计时满岛悬停出钮：本翼 onHover ∪ 按下钉住。
+    private var showsStandbyActions: Bool {
+        isCountUp && (isStandbyHovering || isStandbyPressing)
+    }
+
     private var fullStandbyBody: some View {
-        // 倒计时：左环+剩余，右 +Nm / 停止；正计时：左绿环+已过，右暂停 / 停止。
-        // 左右 padding 写在内容内，外层勿再叠，否则固定岛宽会被吃掉导致芯片裁切。
-        HStack(spacing: 0) {
-            HStack(spacing: 8) {
-                FocusTimerProgressRing(
-                    progress: snapshot.progress,
-                    stroke: ringColor,
-                    icon: ringIcon,
-                    iconColor: ringIconColor,
-                    fill: ringFill
-                )
-                Text(clockText)
-                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color.white)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(1)
-                    // 正计时：先按分秒占位，出小时再加宽；禁止随「仅秒」文案缩列导致被裁。
-                    .frame(
-                        minWidth: isCountUp
-                            ? NotchGeometry.focusTimerCountUpClockMinWidth(
-                                elapsedSeconds: snapshot.elapsedSeconds
-                            )
-                            : nil,
-                        alignment: .leading
-                    )
-                    .fixedSize(horizontal: true, vertical: false)
+        // 倒计时 / 加时：左环+剩余，右 +Nm / 停止（常显）。
+        // 正计时：静止左绿图标、右端时长；悬停左「绿图标+暂停」、右端「结束」。
+        Group {
+            if isCountUp {
+                countUpStandbyBody
+            } else {
+                countdownStandbyBody
             }
-            .layoutPriority(2)
-            Spacer(minLength: 16)
-            HStack(spacing: 8) {
-                if isCountUp {
-                    FocusTimerStandbyPauseButton(
-                        isPaused: snapshot.isPaused,
-                        action: onTogglePause
-                    )
-                    FocusTimerStandbyStopButton(action: onFinishEarly)
-                } else {
-                    FocusTimerStandbyExtendButton(minutes: extendStepMinutes, action: onExtend)
-                    FocusTimerStandbyStopButton(action: onFinishEarly)
-                }
-            }
-            .fixedSize(horizontal: true, vertical: false)
-            .layoutPriority(1)
         }
         .padding(.leading, NotchGeometry.focusTimerStandbyLeadingPadding)
         .padding(.trailing, NotchGeometry.focusTimerStandbyTrailingPadding)
@@ -283,6 +252,106 @@ struct FocusTimerStandbyView: View {
                 "countUp": isCountUp,
                 "clock": clockText
             ])
+        }
+    }
+
+    private var countdownStandbyBody: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 8) {
+                progressRing
+                clockLabel(minWidth: nil, alignment: .leading)
+            }
+            .layoutPriority(2)
+            Spacer(minLength: 16)
+            HStack(spacing: 8) {
+                FocusTimerStandbyExtendButton(minutes: extendStepMinutes, action: onExtend)
+                FocusTimerStandbyStopButton(action: onFinishEarly)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .layoutPriority(1)
+        }
+    }
+
+    private var countUpStandbyBody: some View {
+        ZStack {
+            // 静止：绿图标居左、时长贴右端，不展示按钮。
+            HStack(spacing: 0) {
+                progressRing
+                Spacer(minLength: 16)
+                clockLabel(
+                    minWidth: NotchGeometry.focusTimerCountUpClockMinWidth(
+                        elapsedSeconds: snapshot.elapsedSeconds
+                    ),
+                    alignment: .trailing
+                )
+            }
+            .opacity(showsStandbyActions ? 0 : 1)
+            .allowsHitTesting(!showsStandbyActions)
+
+            // 悬停：绿图标保留，左出暂停，右端结束。
+            HStack(spacing: 10) {
+                progressRing
+                FocusTimerStandbyPauseButton(
+                    isPaused: snapshot.isPaused,
+                    action: onTogglePause,
+                    onPressingChanged: pinStandbyPressing
+                )
+                Spacer(minLength: 12)
+                FocusTimerStandbyStopButton(
+                    action: onFinishEarly,
+                    onPressingChanged: pinStandbyPressing
+                )
+            }
+            .opacity(showsStandbyActions ? 1 : 0)
+            .allowsHitTesting(showsStandbyActions)
+        }
+        .contentShape(Rectangle())
+        .animation(.easeOut(duration: 0.14), value: showsStandbyActions)
+        .onHover { hovering in
+            standbyHoverDismissWork?.cancel()
+            standbyHoverDismissWork = nil
+            if hovering {
+                isStandbyHovering = true
+            } else if !isStandbyPressing {
+                // 贴边离开略延迟，避免 hover 抖动把钮闪没。
+                let work = DispatchWorkItem {
+                    guard !self.isStandbyPressing else { return }
+                    self.isStandbyHovering = false
+                }
+                standbyHoverDismissWork = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: work)
+            }
+        }
+    }
+
+    private var progressRing: some View {
+        FocusTimerProgressRing(
+            progress: snapshot.progress,
+            stroke: ringColor,
+            icon: ringIcon,
+            iconColor: ringIconColor,
+            fill: ringFill
+        )
+    }
+
+    private func clockLabel(minWidth: CGFloat?, alignment: Alignment) -> some View {
+        Text(clockText)
+            .font(.system(size: 15, weight: .semibold, design: .monospaced))
+            .foregroundStyle(Color.white)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(1)
+            // 正计时：先按分秒占位，出小时再加宽；禁止随「仅秒」文案缩列导致被裁。
+            .frame(minWidth: minWidth, alignment: alignment)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func pinStandbyPressing(_ pressing: Bool) {
+        standbyHoverDismissWork?.cancel()
+        standbyHoverDismissWork = nil
+        isStandbyPressing = pressing
+        if pressing {
+            isStandbyHovering = true
         }
     }
 
@@ -964,199 +1033,25 @@ private final class FocusTimerIslandTextField: NSTextField {
     }
 }
 
-/// 终局备注宿主：铺满灰底热区；内部字段与自定义分钟同一套（不 refuses）。
-private final class FocusTimerNoteFieldHost: NSView, IslandEditableTextHosting {
-    let textField: FocusTimerIslandTextField
-    var editableField: NSView { textField }
+// MARK: - 3. 终局收拢（贴刘海双翼 tip：左完成图标 · 右时长）
 
-    init(textField: FocusTimerIslandTextField) {
-        self.textField = textField
-        super.init(frame: .zero)
-        wantsLayer = true
-        // 明确可点，避免被 SwiftUI 透明层当成「无内容」。
-        layer?.backgroundColor = NSColor.clear.cgColor
-        addSubview(textField)
-        textField.translatesAutoresizingMaskIntoConstraints = false
-        // 铺满宿主，垂直居中交给 FocusTimerVerticallyCenteredCell。
-        NSLayoutConstraint.activate([
-            textField.leadingAnchor.constraint(equalTo: leadingAnchor),
-            textField.trailingAnchor.constraint(equalTo: trailingAnchor),
-            textField.topAnchor.constraint(equalTo: topAnchor),
-            textField.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
-
-    override var acceptsFirstResponder: Bool { true }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        guard !isHidden, alphaValue > 0.01, bounds.contains(point) else { return nil }
-        return textField
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        // 点在左右内边距时仍交给字段，与点在文字区同一路径。
-        AppLog.warn("FocusTimer", "终局备注宿主 mouseDown", [
-            "w": Int(bounds.width),
-            "h": Int(bounds.height)
-        ])
-        textField.mouseDown(with: event)
-    }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: FocusTimerCompletedView.noteRowHeight)
-    }
-
-    override func layout() {
-        super.layout()
-        // 布局完成后打一次尺寸，方便对照 editableHit=nil。
-        if bounds.width > 1, bounds.height > 1 {
-            AppLog.debug("FocusTimer", "终局备注宿主已布局", [
-                "w": Int(bounds.width),
-                "h": Int(bounds.height)
-            ])
-        }
-    }
-}
-
-/// 终局备注：铺满热区 Host + 与自定义分钟相同的 TextField（无 refuses 抢跑）。
-private struct FocusTimerNoteField: NSViewRepresentable {
-    @Binding var text: String
-    var placeholder: String
-    var onSubmit: () -> Void
-
-    private static let caretColor = NSColor(red: 0.325, green: 0.882, blue: 0.435, alpha: 1)
-    private static let textColor = NSColor.white
-    private static let placeholderColor = NSColor.white.withAlphaComponent(0.4)
-
-    private static func placeholderAttributes() -> [NSAttributedString.Key: Any] {
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .left
-        return [
-            .foregroundColor: placeholderColor,
-            .font: NSFont.systemFont(ofSize: 13, weight: .regular),
-            .paragraphStyle: paragraph
-        ]
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
-    }
-
-    func makeNSView(context: Context) -> FocusTimerNoteFieldHost {
-        let field = FocusTimerIslandTextField(string: text, verticallyCentered: true)
-        field.logTag = "终局备注"
-        field.isBordered = false
-        field.isBezeled = false
-        field.drawsBackground = false
-        field.focusRingType = .none
-        field.font = .systemFont(ofSize: 13, weight: .regular)
-        field.textColor = Self.textColor
-        field.caretColor = Self.caretColor
-        field.alignment = .left
-        field.delegate = context.coordinator
-        field.maximumNumberOfLines = 1
-        field.cell?.isScrollable = true
-        field.cell?.wraps = false
-        field.allowsEditingTextAttributes = false
-        field.refusesFirstResponder = false
-        field.placeholderAttributedString = NSAttributedString(
-            string: placeholder,
-            attributes: Self.placeholderAttributes()
-        )
-        // cell 替换后补一次属性，避免 convenience init 时序漏设。
-        if let cell = field.cell as? FocusTimerVerticallyCenteredCell {
-            cell.font = field.font
-            cell.textColor = Self.textColor
-            cell.alignment = .left
-            cell.placeholderAttributedString = field.placeholderAttributedString
-            cell.isScrollable = true
-            cell.wraps = false
-        }
-        let host = FocusTimerNoteFieldHost(textField: field)
-        AppLog.warn("FocusTimer", "终局备注字段已创建", [
-            "refuses": field.refusesFirstResponder,
-            "centeredCell": field.cell is FocusTimerVerticallyCenteredCell
-        ])
-        return host
-    }
-
-    func updateNSView(_ nsView: FocusTimerNoteFieldHost, context: Context) {
-        context.coordinator.parent = self
-        let field = nsView.textField
-        // 编辑中勿回写，否则打断 field editor（与自定义分钟一致）。
-        if field.currentEditor() == nil, field.stringValue != text {
-            field.stringValue = text
-        }
-        if field.placeholderAttributedString?.string != placeholder {
-            field.placeholderAttributedString = NSAttributedString(
-                string: placeholder,
-                attributes: Self.placeholderAttributes()
-            )
-        }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: FocusTimerNoteFieldHost, context: Context) -> CGSize? {
-        CGSize(width: max(80, proposal.width ?? 240), height: FocusTimerCompletedView.noteRowHeight)
-    }
-
-    final class Coordinator: NSObject, NSTextFieldDelegate {
-        var parent: FocusTimerNoteField
-
-        init(_ parent: FocusTimerNoteField) {
-            self.parent = parent
-        }
-
-        func controlTextDidBeginEditing(_ obj: Notification) {
-            guard let field = obj.object as? FocusTimerIslandTextField else { return }
-            IslandInteractionFocus.prepare(window: field.window, reason: "终局备注Begin")
-            field.applyCaretColor()
-            AppLog.warn("FocusTimer", "终局备注开始编辑")
-        }
-
-        func controlTextDidChange(_ obj: Notification) {
-            guard let field = obj.object as? NSTextField else { return }
-            parent.text = field.stringValue
-        }
-
-        func control(
-            _ control: NSControl,
-            textView: NSTextView,
-            doCommandBy commandSelector: Selector
-        ) -> Bool {
-            if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-                parent.onSubmit()
-                return true
-            }
-            return false
-        }
-    }
-}
-
-// MARK: - 3. 终局收拢（贴刘海双翼 tip：左勾+时长 · 右备注+回车）
-
+/// 终局：备注改到设置页历史看板补填，岛内只留「左勾 + 右时长」；
+/// 到「灵动岛提示时间」由 session 自动收岛。
 struct FocusTimerCompletedView: View {
     let snapshot: FocusTimerSnapshot
-    let onNoteChange: (String) -> Void
-    let onSave: () -> Void
     /// 设置样张略收翼宽。
     var compact: Bool = false
     var previewNotchWidth: CGFloat = 110
-    @State private var draft: String = ""
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
 
     /// 翼 tip 内容高下限（真岛以刘海高为准，勿再加底距）。
-    static let noteRowHeight: CGFloat = 32
+    static let rowHeight: CGFloat = 32
 
     /// 完成勾选圆：与稿面 mint 描边勾一致（约 #7EE3A9）。
     private let green = Color(red: 0.494, green: 0.890, blue: 0.663)
-    private let muted = Color.white.opacity(0.45)
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -1179,7 +1074,7 @@ struct FocusTimerCompletedView: View {
 
     private var totalWidth: CGFloat { wingWidth * 2 + centerClearWidth }
 
-    /// 终局左翼时长文案（正计时墙钟 / 倒计时整分）。
+    /// 终局右翼时长文案（正计时墙钟 / 倒计时整分）。
     private var durationLabel: String {
         FocusTimerFormatting.completedDurationLabel(
             elapsedSeconds: snapshot.elapsedSeconds,
@@ -1197,17 +1092,16 @@ struct FocusTimerCompletedView: View {
             leftAlignment: .leading,
             rightAlignment: .trailing
         ) {
-            leftCluster
+            completionIcon
         } right: {
-            rightCluster
+            durationText
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
             "\(L10n.FocusTimer.completedTitle)，\(durationLabel)"
         )
         .onAppear {
-            draft = snapshot.noteDraft
-            AppLog.warn("FocusTimer", "终局翼 tip 备注区已显示（默认不聚焦）", [
+            AppLog.warn("FocusTimer", "终局翼 tip 已显示（左完成图标 · 右时长）", [
                 "wingW": Int(wingWidth),
                 "notchW": Int(notchWidth),
                 "center": Int(centerClearWidth),
@@ -1220,71 +1114,30 @@ struct FocusTimerCompletedView: View {
         }
     }
 
-    private var leftCluster: some View {
-        // 描边勾选圆（checkmark.circle）+ 时长；靠左，图标与数字留间距。
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(green)
-                .symbolRenderingMode(.monochrome)
-                .accessibilityHidden(true)
-
-            Text(durationLabel)
-                // 正计时墙钟用等宽数字；倒计时 `Xm` 用默认体，避免「1h 12m」被撑缝。
-                .font(.system(
-                    size: 14,
-                    weight: .semibold,
-                    design: snapshot.kind == .countUp ? .monospaced : .default
-                ))
-                .foregroundStyle(.white)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .fixedSize(horizontal: true, vertical: false)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    /// 左翼：描边勾选圆（checkmark.circle），靠左。
+    private var completionIcon: some View {
+        Image(systemName: "checkmark.circle")
+            .font(.system(size: 16, weight: .medium))
+            .foregroundStyle(green)
+            .symbolRenderingMode(.monochrome)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHidden(true)
     }
 
-    private var rightCluster: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "list.bullet.clipboard")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(muted)
-                .accessibilityHidden(true)
-            FocusTimerNoteField(
-                text: $draft,
-                placeholder: L10n.FocusTimer.notePlaceholder,
-                onSubmit: commitSave
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Button(action: commitSave) {
-                Image(systemName: "return")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.92))
-                    .frame(width: 28, height: 28)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(Color.white.opacity(0.12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .stroke(Color.white.opacity(0.10), lineWidth: 1)
-                            )
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L10n.FocusTimer.saveRecord)
+    /// 右翼：真实时长；正计时走等宽数字，倒计时 `Xm` 用默认体避免撑缝。
+    private var durationText: some View {
+        Text(durationLabel)
+            .font(.system(
+                size: 14,
+                weight: .semibold,
+                design: snapshot.kind == .countUp ? .monospaced : .default
+            ))
+            .foregroundStyle(.white)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
             .fixedSize(horizontal: true, vertical: false)
-        }
-        // 回车钮实心外缘贴齐翼尾时，下圆角弦会吃掉视觉右边距；略收 2pt 与左勾光学对齐。
-        .padding(.trailing, 2)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-
-    /// 保存时才回写 session，避免逐字 objectWillChange 拆掉 field editor。
-    private func commitSave() {
-        onNoteChange(draft)
-        onSave()
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 

@@ -3,6 +3,9 @@ import SwiftUI
 struct IslandSettingsPane: View {
     @ObservedObject var settings: IslandSettings
     @State private var connectedScreens: [IslandDisplayPolicy.ScreenInfo] = IslandDisplayPolicy.connectedScreens()
+    /// 提示时间输入草稿（秒）；提交时钳制回 `IslandTipDuration.range`。
+    @State private var tipDurationText = ""
+    @FocusState private var tipDurationFocused: Bool
 
     /// 下圆角曲率预设（仅 pt；默认 18）。
     private enum CornerRadiusPreset: Double, CaseIterable, Identifiable {
@@ -28,6 +31,7 @@ struct IslandSettingsPane: View {
                             motionCard
                         }
                     }
+                    tipDurationCard
                     fullscreenCard
                 }
                 .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
@@ -79,6 +83,12 @@ struct IslandSettingsPane: View {
         }
         .onAppear {
             refreshConnectedScreens()
+            tipDurationText = "\(settings.tipDurationSeconds)"
+        }
+        .onChange(of: settings.tipDurationSeconds) { _, value in
+            if !tipDurationFocused {
+                tipDurationText = "\(value)"
+            }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
@@ -405,6 +415,72 @@ struct IslandSettingsPane: View {
                 SettingsHairline.flush
             }
         }
+    }
+
+    // MARK: - Tip duration
+
+    /// 瞬时提示与专注终局的统一停留时长；只此一处，别在各功能页再放时长设置。
+    private var tipDurationCard: some View {
+        SettingsBentoCard {
+            HStack(alignment: .center) {
+                SettingsBentoCardTitle(
+                    symbol: "timer",
+                    tint: Color(red: 0.30, green: 0.62, blue: 0.95),
+                    title: L10n.Settings.tipDurationTitle
+                )
+                Spacer(minLength: 8)
+                Text("\(settings.tipDurationSeconds) \(L10n.Settings.tipDurationUnit)")
+                    .font(SettingsChrome.Font.monoEmphasis)
+                    .foregroundStyle(SettingsChrome.onSurface)
+                    .monospacedDigit()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(SettingsChrome.surfaceContainer.opacity(0.9)))
+            }
+
+            Text(L10n.Settings.tipDurationSubtitle)
+                .font(SettingsChrome.Font.caption)
+                .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                TextField("", text: $tipDurationText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 56)
+                    .multilineTextAlignment(.center)
+                    .font(.system(size: 12).monospacedDigit())
+                    .focused($tipDurationFocused)
+                    .onSubmit { commitTipDuration() }
+                    .onChange(of: tipDurationText) { _, newValue in
+                        let filtered = String(newValue.filter(\.isNumber).prefix(2))
+                        if filtered != newValue { tipDurationText = filtered }
+                        guard let seconds = Int(filtered) else { return }
+                        settings.tipDurationSeconds = IslandTipDuration.clamped(seconds)
+                    }
+                Text(L10n.Settings.tipDurationUnit)
+                    .font(SettingsChrome.Font.label)
+                    .foregroundStyle(SettingsChrome.onSurface)
+                Spacer(minLength: 8)
+                Text(L10n.Settings.tipDurationRangeHint)
+                    .font(SettingsChrome.Font.footnote)
+                    .foregroundStyle(SettingsChrome.onSurfaceVariant)
+            }
+            .onChange(of: tipDurationFocused) { _, focused in
+                if !focused { commitTipDuration() }
+            }
+        }
+    }
+
+    private func commitTipDuration() {
+        guard let seconds = Int(tipDurationText) else {
+            tipDurationText = "\(settings.tipDurationSeconds)"
+            return
+        }
+        settings.tipDurationSeconds = IslandTipDuration.clamped(seconds)
+        tipDurationText = "\(settings.tipDurationSeconds)"
+        AppLog.info("Settings", "灵动岛提示时间已更新", [
+            "seconds": settings.tipDurationSeconds
+        ])
     }
 
     // MARK: - Fullscreen

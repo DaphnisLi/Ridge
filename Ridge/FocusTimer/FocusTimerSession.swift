@@ -9,7 +9,6 @@ final class FocusTimerSession: ObservableObject {
 
     @Published private(set) var phase: FocusTimerPhase = .picking
     @Published private(set) var snapshot: FocusTimerSnapshot = .pickingPreview
-    @Published var noteDraft: String = ""
     @Published var customMinutes: Int = 25
     @Published var selectedPresetID: String? = nil
 
@@ -21,7 +20,7 @@ final class FocusTimerSession: ObservableObject {
         isWidgetEnabled && (phase == .running || phase == .overtime || phase == .countUp)
     }
 
-    /// 终局全岛展示：不因指针离开收掉（含从音乐+专注半岛结束），直到保存或主动离开。
+    /// 终局全岛展示：不因指针离开收掉（含从音乐+专注半岛结束），直到提示时间到或主动离开。
     var keepsIslandExpandedWithoutHover: Bool {
         LockedInvariants.FocusTimer.keepsExpandedWithoutHover(phaseIsCompleted: phase == .completed)
     }
@@ -49,8 +48,10 @@ final class FocusTimerSession: ObservableObject {
     private var startedAt: Date?
     private var sessionTitle: String = ""
     private var sessionKind: FocusTimerKind = .preset
-    /// 终局已落库的记录 id；「保存」只把备注写回这条，不再二次建档。
+    /// 终局已落库的记录 id；备注改由设置页历史看板补填，岛内不再输入。
     private var pendingRecordID: UUID?
+    /// 终局按「灵动岛提示时间」自动收岛。
+    private var completionDismissTask: Task<Void, Never>?
     private var observers: Set<AnyCancellable> = []
 
     private init() {
@@ -105,6 +106,7 @@ final class FocusTimerSession: ObservableObject {
         if phase == .completed {
             pendingRecordID = nil
         }
+        cancelCompletionDismiss()
         selectedPresetID = nil
         plannedSeconds = 0
         overtimeSeconds = 0
@@ -116,7 +118,6 @@ final class FocusTimerSession: ObservableObject {
         sessionTitle = L10n.FocusTimer.countUpSessionTitle
         sessionKind = .countUp
         phase = .countUp
-        noteDraft = ""
         startTicking()
         publishSnapshot()
         AppLog.info("FocusTimer", "开始正计时")
@@ -124,10 +125,11 @@ final class FocusTimerSession: ObservableObject {
     }
 
     func startTimer(minutes: Int? = nil, title: String? = nil, kind: FocusTimerKind? = nil) {
-        // 上一轮终局若未点保存，记录已在 complete 时入库；清掉待写备注态再开新钟。
+        // 上一轮终局记录已在 complete 时入库；清掉待写态再开新钟。
         if phase == .completed {
             pendingRecordID = nil
         }
+        cancelCompletionDismiss()
         let mins = minutes ?? customMinutes
         let clamped = min(max(mins, 1), 180)
         let preset = settings.presets.first { $0.id == selectedPresetID }
@@ -143,7 +145,6 @@ final class FocusTimerSession: ObservableObject {
             ?? L10n.FocusTimer.customSessionTitle
         sessionKind = kind ?? (selectedPresetID == nil ? .custom : .preset)
         phase = .running
-        noteDraft = ""
         startTicking()
         publishSnapshot()
         AppLog.info("FocusTimer", "开始计时", [
@@ -203,35 +204,37 @@ final class FocusTimerSession: ObservableObject {
         complete(reason: "finishEarly")
     }
 
-    /// 保存用户填入的备注文案（计时记录在结束时已入库）。
-    func saveCompletion(note: String?) {
-        guard phase == .completed else { return }
-        let trimmed = (note ?? noteDraft).trimmingCharacters(in: .whitespacesAndNewlines)
-        noteDraft = trimmed
-        if let id = pendingRecordID, !trimmed.isEmpty {
-            settings.updateRecordTitle(id: id, title: trimmed)
-            AppLog.info("FocusTimer", "终局备注已保存", [
-                "id": String(id.uuidString.prefix(8)),
-                "len": trimmed.count
-            ])
-        } else {
-            AppLog.info("FocusTimer", "终局确认（无备注）", [
-                "hasPending": pendingRecordID != nil
-            ])
-        }
-        pendingRecordID = nil
-        resetToPicking(reason: "noteSaved")
-    }
-
     /// 收起 / 离开终局：不丢记录（结束时已落库），只回到选时。
     func dismissCompletion() {
         guard phase == .completed else { return }
+        cancelCompletionDismiss()
         AppLog.info("FocusTimer", "离开终局，保留已入库记录", [
-            "id": pendingRecordID.map { String($0.uuidString.prefix(8)) } ?? "nil",
-            "hadNote": !noteDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            "id": pendingRecordID.map { String($0.uuidString.prefix(8)) } ?? "nil"
         ])
         pendingRecordID = nil
         resetToPicking(reason: "dismissed")
+    }
+
+    /// 终局停留 = 设置页「灵动岛提示时间」；到时收起岛并回到选时。
+    private func scheduleCompletionDismiss() {
+        cancelCompletionDismiss()
+        let seconds = IslandSettings.shared.tipDurationSeconds
+        completionDismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000)
+            guard !Task.isCancelled, let self, self.phase == .completed else { return }
+            AppLog.info("FocusTimer", "终局提示到时收岛", ["seconds": seconds])
+            // collapse 内部会 dismissCompletion；记录已在结束时入库，不会丢。
+            IslandController.shared?.collapse(reason: "focusCompletionTimeout")
+            if self.phase == .completed {
+                // 设置预览等挡收起时，至少退出终局，避免岛挂着不放。
+                self.dismissCompletion()
+            }
+        }
+    }
+
+    private func cancelCompletionDismiss() {
+        completionDismissTask?.cancel()
+        completionDismissTask = nil
     }
 
     // MARK: - Tick
@@ -286,9 +289,8 @@ final class FocusTimerSession: ObservableObject {
             elapsedSeconds = min(elapsedSeconds, plannedSeconds + overtimeSeconds)
         }
         isPaused = false
-        // 一结束就落库；备注可稍后点「保存」写入，不点也不丢本条计时。
-        pendingRecordID = finalizeRecord(note: "", endedEarly: endedEarly, isCountUp: wasCountUp)
-        noteDraft = ""
+        // 一结束就落库；备注改由设置页历史看板补填，岛内不再输入。
+        pendingRecordID = finalizeRecord(endedEarly: endedEarly, isCountUp: wasCountUp)
         phase = .completed
         publishSnapshot()
         AppLog.warn("FocusTimer", "计时结束并已入库", [
@@ -312,12 +314,14 @@ final class FocusTimerSession: ObservableObject {
             reason: "focusTimerComplete"
         )
         IslandController.shared?.expand(reason: "focusTimerComplete")
-        // 展开后再强制终局画布，避免可点区停在进行中 ~80pt，备注落在框外点不着。
+        // 展开后再强制终局画布，避免可点区停在进行中 ~80pt。
         IslandController.shared?.applyFocusTimerCompletedLayout(reason: "focusTimerCompleteLayout")
+        // 终局停留走设置页「灵动岛提示时间」，到时自动收岛。
+        scheduleCompletionDismiss()
     }
 
     @discardableResult
-    private func finalizeRecord(note: String, endedEarly: Bool, isCountUp: Bool) -> UUID? {
+    private func finalizeRecord(endedEarly: Bool, isCountUp: Bool) -> UUID? {
         guard let startedAt else { return nil }
         let endedAt = Date()
         let tickSec = max(0, elapsedSeconds)
@@ -333,14 +337,14 @@ final class FocusTimerSession: ObservableObject {
             let elapsedMin = max(1, actualSec / 60)
             record = FocusTimerRecord(
                 id: id,
-                title: note,
+                title: "",
                 kind: .countUp,
                 plannedMinutes: elapsedMin,
                 overtimeMinutes: 0,
                 elapsedMinutes: elapsedMin,
                 startedAt: startedAt,
                 endedAt: endedAt,
-                note: note,
+                note: "",
                 completedOnTime: true,
                 endedEarly: false
             )
@@ -366,14 +370,14 @@ final class FocusTimerSession: ObservableObject {
             record = FocusTimerRecord(
                 id: id,
                 // 备注为空则记为未命名，设置看板可事后补填；不再用预设名顶替。
-                title: note,
+                title: "",
                 kind: overtimeMin > 0 ? .overtimeSprint : sessionKind,
                 plannedMinutes: plannedMin,
                 overtimeMinutes: overtimeMin,
                 elapsedMinutes: elapsedMin,
                 startedAt: startedAt,
                 endedAt: endedAt,
-                note: note,
+                note: "",
                 // 提前结束不算「按时」。
                 completedOnTime: !endedEarly && overtimeMin == 0,
                 endedEarly: endedEarly
@@ -395,6 +399,7 @@ final class FocusTimerSession: ObservableObject {
     }
 
     private func resetToPicking(reason: String) {
+        cancelCompletionDismiss()
         stopTicking()
         phase = .picking
         plannedSeconds = 0
@@ -405,7 +410,6 @@ final class FocusTimerSession: ObservableObject {
         pauseStartedAt = nil
         startedAt = nil
         pendingRecordID = nil
-        noteDraft = ""
         publishSnapshot()
         AppLog.info("FocusTimer", "回到选时态", ["reason": reason])
     }
@@ -427,7 +431,6 @@ final class FocusTimerSession: ObservableObject {
         pauseStartedAt = nil
         startedAt = nil
         pendingRecordID = nil
-        noteDraft = ""
         publishSnapshot()
         AppLog.warn("FocusTimer", "取消会话", ["reason": reason])
     }
@@ -449,7 +452,6 @@ final class FocusTimerSession: ObservableObject {
             overtimeSeconds: overtimeSeconds,
             elapsedSeconds: elapsedSeconds,
             remainingSeconds: remaining,
-            noteDraft: noteDraft,
             customMinutes: customMinutes,
             selectedPresetID: selectedPresetID,
             isPaused: isPaused,

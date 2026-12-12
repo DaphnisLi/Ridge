@@ -102,6 +102,19 @@ enum L10n {
         static var speedSmooth: String { tr("settings.island.speed_smooth", "丝滑") }
         static var hapticIntensity: String { tr("settings.island.haptic_intensity", "震感强度") }
         static var hapticTapticHint: String { tr("settings.island.haptic_taptic", "Taptic") }
+        static var tipDurationTitle: String {
+            tr("settings.island.tip_duration_title", "灵动岛提示时间")
+        }
+        static var tipDurationSubtitle: String {
+            tr(
+                "settings.island.tip_duration_subtitle",
+                "瞬时提示与专注结束后的灵动岛停留时长，到时自动收起"
+            )
+        }
+        static var tipDurationUnit: String { tr("settings.island.tip_duration_unit", "秒") }
+        static var tipDurationRangeHint: String {
+            tr("settings.island.tip_duration_range_hint", "可输入 1–10 秒，默认 2 秒")
+        }
         static var hideInFullscreen: String { tr("settings.island.hide_in_fullscreen", "全屏时禁用灵动岛") }
         static var hideFullscreenBadge: String {
             tr("settings.island.hide_fullscreen_badge", "智能避让免打扰")
@@ -2921,16 +2934,11 @@ enum L10n {
         static var remaining: String { tr("focus_timer.remaining", "剩余") }
         static var finishEarly: String { tr("focus_timer.finish_early", "结束") }
         static var finishDone: String { tr("focus_timer.finish_done", "完成收工") }
-        /// 终局按钮：把用户填入的标题写回已入库记录。
-        static var saveRecord: String { tr("focus_timer.save_record", "完成命名") }
         static var completedTitle: String {
             tr("focus_timer.completed.title", "计时完成")
         }
         static var autoArchivedBadge: String {
             tr("focus_timer.auto_archived_badge", "已自动归档")
-        }
-        static var notePlaceholder: String {
-            tr("focus_timer.note_placeholder", "添加备注…")
         }
         /// 终局加时旁注，如 `(+1m)`。
         static func completedOvertimeParen(_ minutes: Int) -> String {
@@ -3238,30 +3246,13 @@ enum L10n {
         static var clearAllSubtitle: String {
             tr(
                 "test_lab.clear_all.subtitle",
-                "撤掉岛上 tip、假媒体、外设注入、进程监视、测试日历会议，并复位专注与 tip 时长覆盖。"
+                "撤掉岛上 tip、假媒体、外设注入、进程监视、测试日历会议，并复位专注。"
             )
         }
         static var clearAllAction: String { tr("test_lab.clear_all.action", "一键清除全部测试数据") }
         static var statusClearedAll: String {
             tr("test_lab.status.cleared_all", "已清除测试数据")
         }
-
-        static var tipDurationTitle: String { tr("test_lab.tip.title", "提示停留时间") }
-        static var tipDurationSubtitle: String {
-            tr(
-                "test_lab.tip.subtitle",
-                "仅覆盖瞬时 D tip 默认约 3 秒；不影响浏览器下载常驻、会议与已复制。"
-            )
-        }
-        static var tipOverrideSwitch: String { tr("test_lab.tip.override", "启用时长覆盖") }
-        static var tipOverrideHint: String {
-            tr(
-                "test_lab.tip.override_hint",
-                "关闭后恢复默认 3 秒；下载完成态仍固定约 3 秒，不受此项影响。"
-            )
-        }
-        static var tipSecondsLabel: String { tr("test_lab.tip.seconds", "停留秒数") }
-        static var tipReset: String { tr("test_lab.tip.reset", "恢复默认 3 秒") }
 
         static var mediaTitle: String { tr("test_lab.media.title", "媒体") }
         static var mediaSubtitle: String {
@@ -3772,6 +3763,17 @@ enum L10n {
             tr("control_center.screenshot_mode_toggle_hint", "Tab")
         }
         static var screenshotCopied: String { tr("control_center.screenshot_copied", "已复制截图") }
+        /// 长截屏已开始滚动拼接：只提示「进行中 + 停止键」，不再给切换模式的 pill。
+        static var screenshotLongInProgress: String {
+            tr("control_center.screenshot_long_in_progress", "长截屏中")
+        }
+        static var screenshotLongStop: String { tr("control_center.screenshot_long_stop", "停止") }
+        static var screenshotLongStopKeycap: String {
+            tr("control_center.screenshot_long_stop_keycap", "Esc")
+        }
+        static var screenshotLongStopHint: String {
+            tr("control_center.screenshot_long_stop_hint", "按 Esc 停止长截屏")
+        }
         static var screenshotNeedScreenCapture: String {
             tr(
                 "control_center.screenshot_need_screen_capture",

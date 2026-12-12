@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import CoreGraphics
 import XCTest
 @testable import Ridge
 
@@ -36,6 +37,8 @@ final class ScreenshotCaptureTests: XCTestCase {
         XCTAssertEqual(ScreenCaptureTipMetrics.tabKeycapFill, 0.06, accuracy: 0.001)
         XCTAssertEqual(ScreenCaptureTipMetrics.tabKeycapStroke, 0.12, accuracy: 0.001)
         XCTAssertEqual(ScreenCaptureTipMetrics.tabKeycapRadius, 4, accuracy: 0.001)
+        // 录屏 tip 翼宽按内容收窄（只有红点+时长 | 结束），禁照搬截屏双 pill 宽。
+        XCTAssertEqual(ScreenCaptureTipMetrics.screenRecordWingWidth, 78, accuracy: 0.1)
     }
 
     @MainActor
@@ -130,5 +133,148 @@ final class ScreenshotCaptureTests: XCTestCase {
         XCTAssertNil(slots.primary)
         let after = IslandNoticeSlotPolicy.applying(incoming: copy, to: slots)
         XCTAssertEqual(after?.secondary?.id, copy.id)
+    }
+
+    /// 长截屏须滚到选区内容不再变化为止（2026-12-12 修「只滚一小段就停」）。
+    func test_longCapture_scrollToBottomPolicy() {
+        XCTAssertGreaterThanOrEqual(ScreenshotScrollStitcher.maxFrames, 48, "帧数上限须够长页滚到底")
+        XCTAssertGreaterThanOrEqual(ScreenshotScrollStitcher.scrollStepRatio, 0.4, "步长过小永远滚不到底")
+        XCTAssertLessThanOrEqual(ScreenshotScrollStitcher.scrollStepRatio, 0.75, "步长过大可缝合重合不足")
+        XCTAssertEqual(ScreenshotScrollStitcher.noProgressLimit, 2, "连续两次没动才停，防惯性/丢事件误停")
+        XCTAssertGreaterThanOrEqual(ScreenshotScrollStitcher.settleNanoseconds, 250_000_000)
+        XCTAssertEqual(ScreenshotScrollStitcher.minNewContentPx, 6)
+        XCTAssertEqual(ScreenshotScrollStitcher.maxHeightPx, 16_000)
+    }
+
+    /// 大步长滚动的两帧重合远超旧 180px 搜索窗，仍须准确还原；同帧须判成满重合。
+    func test_longCapture_overlapFindsLargeOverlap() throws {
+        let page = try XCTUnwrap(makeRowCodedImage(height: 1200, width: 40))
+        let previous = try XCTUnwrap(page.cropping(to: CGRect(x: 0, y: 0, width: 40, height: 900)))
+        let current = try XCTUnwrap(page.cropping(to: CGRect(x: 0, y: 260, width: 40, height: 900)))
+
+        let analysis = ScreenshotScrollStitcher.analyzeOverlap(previous: previous, current: current)
+        XCTAssertEqual(analysis.overlap, 640, accuracy: 1, "向下滚 260 行后重合应为 640 行")
+        XCTAssertGreaterThan(analysis.frameDiff, ScreenshotScrollStitcher.stationaryFrameDiff)
+
+        let still = ScreenshotScrollStitcher.analyzeOverlap(previous: previous, current: previous)
+        XCTAssertGreaterThanOrEqual(still.overlap, 899, "同帧须判成满重合（到底）")
+        XCTAssertLessThan(still.frameDiff, ScreenshotScrollStitcher.stationaryFrameDiff)
+    }
+
+    /// 选区确认后（长截屏滚动拼接中）禁止再切短/长模式。
+    func test_screenshotModeLockedAfterCaptureStarts() {
+        XCTAssertTrue(
+            ScreenCaptureSession.canSwitchMode(isBusy: true, isCapturing: true, isCommitted: false),
+            "选区未确认前仍可切模式"
+        )
+        XCTAssertFalse(
+            ScreenCaptureSession.canSwitchMode(isBusy: true, isCapturing: true, isCommitted: true),
+            "已开始出图后必须锁模式"
+        )
+        XCTAssertFalse(
+            ScreenCaptureSession.canSwitchMode(isBusy: false, isCapturing: true, isCommitted: false),
+            "会话结束时不得再切"
+        )
+    }
+
+    /// 顶部固定带（工具栏/粘性头及其投影）不算滚动内容：须量出来并在拼接时裁掉。
+    func test_longCapture_fixedTopBandIgnoredAsContent() throws {
+        let header = 120
+        let previous = try XCTUnwrap(makeFrame(originY: 0, height: 800, width: 40, header: header))
+        let current = try XCTUnwrap(makeFrame(originY: 200, height: 800, width: 40, header: header))
+
+        let analysis = ScreenshotScrollStitcher.analyzeOverlap(previous: previous, current: current)
+        XCTAssertEqual(analysis.fixedTopBand, header, "两帧同屏位一致的顶栏须整段识别")
+        XCTAssertEqual(analysis.overlap, 600, "顶栏下方内容仍须按真实重合 600 行还原")
+
+        // 重合搜到固定 UI 时（464 < 564）：裁切须推进到固定带末尾+2，接缝才不留横线。
+        XCTAssertEqual(
+            ScreenshotScrollStitcher.trimRows(overlap: 464, fixedTopBand: 564, frameHeight: 1030),
+            566
+        )
+        // 正常情形裁切量不变，且始终给内容留出最小新内容。
+        XCTAssertEqual(
+            ScreenshotScrollStitcher.trimRows(overlap: 600, fixedTopBand: 120, frameHeight: 900),
+            600
+        )
+        XCTAssertEqual(
+            ScreenshotScrollStitcher.trimRows(overlap: 985, fixedTopBand: 0, frameHeight: 990),
+            984
+        )
+    }
+
+    /// 帧内容 = 行编码页面从 `originY` 起；顶部 `header` 行覆盖成两帧一致的渐变顶栏。
+    private func makeFrame(originY: Int, height: Int, width: Int, header: Int) -> CGImage? {
+        let bytesPerRow = width * 4
+        var buffer = [UInt8](repeating: 0, count: bytesPerRow * height)
+        for y in 0..<height {
+            let r: UInt8
+            let g: UInt8
+            let b: UInt8
+            if y < header {
+                let v = UInt8(250 - (y % 5))
+                r = v; g = v; b = v
+            } else {
+                let hash = UInt32(truncatingIfNeeded: originY + y) &* 2_654_435_761
+                r = UInt8(truncatingIfNeeded: hash & 0xFF)
+                g = UInt8(truncatingIfNeeded: (hash >> 8) & 0xFF)
+                b = UInt8(truncatingIfNeeded: (hash >> 16) & 0xFF)
+            }
+            for x in 0..<width {
+                let i = y * bytesPerRow + x * 4
+                buffer[i] = r
+                buffer[i + 1] = g
+                buffer[i + 2] = b
+                buffer[i + 3] = 255
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(buffer) as CFData) else { return nil }
+        return CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        )
+    }
+
+    /// 每行用哈希编码成互不相同的行图，保证纵向平移可唯一还原（避免周期性纹理制造别名）。
+    private func makeRowCodedImage(height: Int, width: Int) -> CGImage? {
+        let bytesPerRow = width * 4
+        var buffer = [UInt8](repeating: 0, count: bytesPerRow * height)
+        for y in 0..<height {
+            let hash = UInt32(truncatingIfNeeded: y) &* 2_654_435_761
+            let r = UInt8(truncatingIfNeeded: hash & 0xFF)
+            let g = UInt8(truncatingIfNeeded: (hash >> 8) & 0xFF)
+            let b = UInt8(truncatingIfNeeded: (hash >> 16) & 0xFF)
+            for x in 0..<width {
+                let i = y * bytesPerRow + x * 4
+                buffer[i] = r
+                buffer[i + 1] = g
+                buffer[i + 2] = b
+                buffer[i + 3] = 255
+            }
+        }
+        let data = Data(buffer)
+        guard let provider = CGDataProvider(data: data as CFData) else { return nil }
+        return CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        )
     }
 }

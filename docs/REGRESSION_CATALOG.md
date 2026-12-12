@@ -432,11 +432,21 @@
 
 - **recurring:** false  
 - **occurrences:** 1（2026-11-23：左音乐右专注半岛结束，完成态未占满全岛 / 秒收）  
-- **症状:** 双翼待命点结束或倒计时归零后，看不到全岛终局（绿勾+时长+备注），或闪一下被 hoverEnd 收掉  
+- **症状:** 双翼待命点结束或倒计时归零后，看不到全岛终局（绿勾 + 时长），或闪一下被 hoverEnd 收掉  
 - **根因倾向:** 终局 `expand` 后指针不在保展开区 → `scheduleCollapse` → `dismissCompletion`；媒体闸未关可能抢页  
-- **防护:** `keepsIslandExpandedWithoutHover`（`phase==completed`）；`hoverEnd` / 收起前复查与会议 tip 同挡；完成时 `close` 媒体闸；未展开则 sticky 强制全岛终局  
+- **防护:** `keepsIslandExpandedWithoutHover`（`phase==completed`）；`hoverEnd` / 收起前复查与会议 tip 同挡；完成时 `close` 媒体闸；未展开则 sticky 强制全岛终局；停留上限由「灵动岛提示时间」到期收起（`scheduleCompletionDismiss`）  
 - **相关代码:** `FocusTimerSession.complete`、`keepsIslandExpandedWithoutHover`、`IslandController.keepsExpandedWithoutHoverNow`  
 - **自动化:** `IslandNoticeBehaviorTests.test_islandNoticeBehavior_focusCompactStandbyOnlyWhileTiming`（含终局 keep）
+
+### focus-completed-note-removed — 终局岛内备注输入与「提示时长」重复设置
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-12：终局右侧备注框 + 回车钮点不着 / 岛内不该再填备注；多处 tip 时长各写 3s）  
+- **症状:** 终局把刘海右侧塞满输入框，操作难命中；备注之后想改只能重开一轮；各功能页 / 测试台各自定义提示停留时长，用户无统一入口  
+- **根因倾向:** 终局把「落库」和「命名」耦在岛上；瞬时 tip 时长硬编码 `LockedInvariants.Notice.standardDisplayNanoseconds`（3s），另加 DEBUG 覆盖  
+- **防护:** 终局固定「左完成图标 / 右时长」，记录 seal 时已入库，备注统一到「专注计时」设置页历史看板补填（`FocusTimerTitleBackfillCard`）；停留时长唯一来源 `IslandTipDuration`（设置页「灵动岛提示时间」，默认 2s，非隔离读 UserDefaults），`IslandNoticeAutoDismissPolicy.standardNanoseconds` 与终局 `scheduleCompletionDismiss` 共读；测试台覆盖已删除  
+- **相关代码:** `FocusTimerCompletedView`、`FocusTimerSession.scheduleCompletionDismiss`、`IslandTipDuration`、`IslandNoticeAutoDismissPolicy`、`IslandSettingsPane.tipDurationCard`  
+- **自动化:** `LockedInvariantsTests.test_lockedInvariants_noticeChannelAndTiming`、`IslandNoticeBehaviorTests` 时长断言（默认 2s）
 
 ### peripheral-wing-floor-meeting-width — 外设收窄后左右间距仍不对
 
@@ -632,6 +642,26 @@
 - **相关代码:** `IslandFullscreenHidePolicy.windowCoversDisplay` / `FullscreenMonitor`  
 - **自动化:** `test_islandFullscreenHide_perDisplayOnlyCoveredScreen` 内沉浸全屏断言（occurrences=1 不强制 recurring）
 
+### long-capture-stops-early — 长截屏只滚一小段就停
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-12：长截屏自动滚动几百 px 就收尾，远未到底）  
+- **症状:** 选区确定后自动向下滚一小段就停，拼接图只有一两屏；短页面正常  
+- **根因倾向:** ① 每步仅 `-4` 行滚轮（约一百多 px），36 帧封顶；② 高度上限用「帧高 − 固定 40px」估算，实际重合远大于 40，估算高度虚高，约 9 帧就撞 16000px 上限提前 break；③ 到底判定只看底部 48px，阈值 0.992 易把固定底栏/空白误判为到底  
+- **防护:** `scrollStepRatio=0.55` 像素滚轮大步长 + `maxFrames=60`；高度按每帧真实重合累加；到底须连续 `noProgressLimit=2` 次「无新内容且整帧轮廓差 < `stationaryFrameDiff`」；重合搜索改逐行 4 带轮廓全范围粗搜 + 密采样细搜，放开旧 180px 窗口  
+- **相关代码:** `ScreenshotScrollStitcher.captureScrollingRegion` / `analyzeOverlap` / `rowProfile`  
+- **自动化:** `test_longCapture_scrollToBottomPolicy` / `test_longCapture_overlapFindsLargeOverlap`（occurrences=1 不强制 recurring）
+
+### long-capture-seam-line — 长截屏每条接缝留一条横线
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-12：拼接图每隔约 566px 出现一条淡灰横线，背景由 255 跳到 247 再渐回白）  
+- **症状:** 内容本身连续无重复，但每处接缝顶部有一段约 100px 的浅灰渐变带，观感像一条横线  
+- **根因倾向:** 选区顶部有贴在视口上的固定带（工具栏 / 粘性头 + 其投影）。它每帧都在同一屏位出现，重合搜索会把「空白固定带」当内容重合，裁切量（464）小于固定带末端（564），把投影尾巴留在新帧顶部  
+- **防护:** `analyzeOverlap` 额外汇总 `fixedTopBand`（两帧同屏位逐行一致、容差 `fixedBandRowTolerance=1.5`、上限 `maxFixedTopBandPx=480`）；`trimRows(overlap:fixedTopBand:frameHeight:)` 取两者更大者（固定带 +2），保证投影整段裁掉且始终留 `minNewContentPx`  
+- **相关代码:** `ScreenshotScrollStitcher.trimRows` / `analyzeOverlap` / `captureScrollingRegion`  
+- **自动化:** `test_longCapture_fixedTopBandIgnoredAsContent`
+
 ### media-standby-preview-collapse — 媒体待命预览缩成小黑团
 
 - **recurring:** false  
@@ -779,6 +809,8 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-12-12 | 全屏隐藏岛放宽菜单栏带：`menuBarCoverAllowance=48`，修影视全屏漏判 |
+| 2026-12-12 | 长截屏改滚到底：半屏步长 + 真实重合计高 + 连续两次无新内容才停；重合搜索放开 180px 上限 |
+| 2026-12-12 | 录屏中 tip 翼宽 112→78；完成后不再上岛提示，撤引导直接收岛 |
 | 2026-12-12 | 剪贴板 `looksLikeCode` 去掉「长且无空格」规则，修中文误标代码图标 |
 | 2026-12-12 | 剪贴板搜索整行可点：`ShelfClipboardSearchContainer` 铺满行高，禁中线窄热区 |
 | 2026-12-12 | 二级面板：测高禁 `maxHeight:.infinity`；展示用 `TopPinnedHost` + `lockedFrame`，修上移看不见搜索 / 筛矮顶距暴增 |

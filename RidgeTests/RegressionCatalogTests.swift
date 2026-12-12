@@ -819,7 +819,7 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertTrue(ram.expandsDuringSettingsSession)
         XCTAssertTrue(ram.keepsExpandedWithoutHover)
-        XCTAssertEqual(ram.autoDismissNanoseconds, 3_000_000_000)
+        XCTAssertEqual(ram.autoDismissNanoseconds, UInt64(IslandTipDuration.defaultSeconds) * 1_000_000_000)
         // Ø32 圆岛不得被当成「展开态缩回刘海」异常。
         let orb = IslandChrome.preparedNotchRightOrbPanelSize()
         XCTAssertFalse(
@@ -1923,7 +1923,7 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertTrue(move.keepsExpandedWithoutHover)
         XCTAssertTrue(move.usesNotchWingChrome)
-        XCTAssertEqual(move.autoDismissNanoseconds, 3_000_000_000)
+        XCTAssertEqual(move.autoDismissNanoseconds, UInt64(IslandTipDuration.defaultSeconds) * 1_000_000_000)
         XCTAssertEqual(move.preemptionRank, 50)
 
         let notchW: CGFloat = 179
@@ -2166,7 +2166,7 @@ final class RegressionCatalogTests: XCTestCase {
             )
         )
         XCTAssertEqual(ram.displayLane, .secondary)
-        XCTAssertEqual(ram.autoDismissNanoseconds, 3_000_000_000)
+        XCTAssertEqual(ram.autoDismissNanoseconds, UInt64(IslandTipDuration.defaultSeconds) * 1_000_000_000)
         XCTAssertFalse(ram.usesDualFlushSoloChrome)
         XCTAssertFalse(ram.usesDualFlushTrailingOnlyChrome)
         XCTAssertTrue(ram.usesNotchWingChrome)
@@ -2234,8 +2234,8 @@ final class RegressionCatalogTests: XCTestCase {
                 detail: "已连接"
             )
         )
-        XCTAssertEqual(ai.autoDismissNanoseconds, 3_000_000_000)
-        XCTAssertEqual(peripheral.autoDismissNanoseconds, 3_000_000_000)
+        XCTAssertEqual(ai.autoDismissNanoseconds, UInt64(IslandTipDuration.defaultSeconds) * 1_000_000_000)
+        XCTAssertEqual(peripheral.autoDismissNanoseconds, UInt64(IslandTipDuration.defaultSeconds) * 1_000_000_000)
 
         let first = IslandNoticeSlotPolicy.applying(incoming: ai, to: IslandNoticeSlots())
         XCTAssertEqual(first?.secondary?.id, ai.id)
@@ -3709,7 +3709,7 @@ final class RegressionCatalogTests: XCTestCase {
             detail: "connected"
         )
         let payload = IslandNoticePayload.peripheralConnected(notice)
-        XCTAssertEqual(payload.autoDismissNanoseconds, 3_000_000_000)
+        XCTAssertEqual(payload.autoDismissNanoseconds, UInt64(IslandTipDuration.defaultSeconds) * 1_000_000_000)
         XCTAssertEqual(payload.sourceTag, "battery.connect")
         XCTAssertTrue(payload.usesNotchWingChrome)
         XCTAssertEqual(

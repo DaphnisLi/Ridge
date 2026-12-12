@@ -38,7 +38,6 @@ final class IslandTestHarness: ObservableObject {
             AppLog.warn("TestLab", "清理测试会议失败", ["error": error.localizedDescription])
         }
 
-        IslandTestLabSettings.shared.resetTipDuration()
         IslandController.shared?.collapse(reason: "testLabClearAll")
 
         note(L10n.TestLab.statusClearedAll)

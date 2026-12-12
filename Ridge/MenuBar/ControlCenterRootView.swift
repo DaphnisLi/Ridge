@@ -423,33 +423,39 @@ struct ControlCenterRootView: View {
             }
     }
 
-    /// 最底一行：左设置 · 中编辑控制/完成 · 右退出（极小纯文字，无大卡）。
+    /// 最底一行：左设置 · 中编辑控制/完成 · 右退出（与磁贴同款胶囊玻璃小钮）。
     private var editControlsButton: some View {
-        HStack(spacing: 0) {
-            footerTextButton(L10n.Common.settings) {
+        HStack(spacing: ControlCenterChrome.gridSpacing) {
+            footerGlassButton(L10n.Common.settings) {
                 ControlCenterActions.openSettings()
             }
-            Spacer(minLength: 8)
-            footerTextButton(
+            footerGlassButton(
                 layout.isEditing ? L10n.ControlCenter.editDone : L10n.ControlCenter.editControls
             ) {
                 layout.setEditing(!layout.isEditing)
             }
-            Spacer(minLength: 8)
-            footerTextButton(L10n.Common.quitApp) {
+            footerGlassButton(L10n.Common.quitApp) {
                 ControlCenterActions.quitApp()
             }
         }
+        // 底距留白：面板高按 SwiftUI 测高结算，内容常溢出几 pt，玻璃下圆弧不能被窗缘平切。
         .padding(.top, 2)
+        .padding(.bottom, 6)
     }
 
-    private func footerTextButton(_ title: String, action: @escaping () -> Void) -> some View {
+    /// 底栏小玻璃钮：沿用磁贴 clear 玻璃 + 缘线，只收矮收窄，别再画大卡。
+    private func footerGlassButton(_ title: String, action: @escaping () -> Void) -> some View {
         Text(title)
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(ControlCenterChrome.onTileSecondary)
-            .padding(.vertical, 2)
-            .padding(.horizontal, 4)
-            .contentShape(Rectangle())
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 5)
+            .padding(.horizontal, 8)
+            .background { ControlCenterClearGlassBackground() }
+            .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+            .contentShape(Capsule())
             .onTapGesture(perform: action)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(title)

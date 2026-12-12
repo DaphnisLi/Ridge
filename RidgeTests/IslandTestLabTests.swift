@@ -4,47 +4,6 @@ import XCTest
 /// 岛测试台：DEBUG 策略与播种参数；不测 UI。
 final class IslandTestLabTests: XCTestCase {
     #if DEBUG
-    func test_tipDurationClamp() {
-        XCTAssertEqual(IslandTestLabSettings.clampTipSeconds(0.1), 0.5, accuracy: 0.001)
-        XCTAssertEqual(IslandTestLabSettings.clampTipSeconds(3), 3, accuracy: 0.001)
-        XCTAssertEqual(IslandTestLabSettings.clampTipSeconds(99), 30, accuracy: 0.001)
-    }
-
-    func test_tipDurationOverrideReadsUserDefaults() {
-        let enabledKey = "debug.islandTestLab.tipOverrideEnabled"
-        let secondsKey = "debug.islandTestLab.tipSeconds"
-        let defaults = UserDefaults.standard
-        let oldEnabled = defaults.object(forKey: enabledKey)
-        let oldSeconds = defaults.object(forKey: secondsKey)
-        defer {
-            if let oldEnabled {
-                defaults.set(oldEnabled, forKey: enabledKey)
-            } else {
-                defaults.removeObject(forKey: enabledKey)
-            }
-            if let oldSeconds {
-                defaults.set(oldSeconds, forKey: secondsKey)
-            } else {
-                defaults.removeObject(forKey: secondsKey)
-            }
-        }
-
-        defaults.set(false, forKey: enabledKey)
-        XCTAssertNil(IslandTestLabSettings.resolvedTipDurationNanoseconds())
-
-        defaults.set(true, forKey: enabledKey)
-        defaults.set(1.5, forKey: secondsKey)
-        XCTAssertEqual(
-            IslandTestLabSettings.resolvedTipDurationNanoseconds(),
-            UInt64(1.5 * 1_000_000_000)
-        )
-
-        let payload = IslandNoticePayload.moveReminder(
-            .init(id: "lab.move.test", activeMinutes: 30, restMinutes: 5)
-        )
-        XCTAssertEqual(payload.autoDismissNanoseconds, UInt64(1.5 * 1_000_000_000))
-    }
-
     func test_meetingSeederUrgencyOffsetsMatchLeadRules() {
         let relaxed = IslandTestLabMeetingSeeder.secondsUntilStart(for: .relaxed)
         let warning = IslandTestLabMeetingSeeder.secondsUntilStart(for: .warning)
@@ -66,7 +25,7 @@ final class IslandTestLabTests: XCTestCase {
     }
 
     @MainActor
-    func test_clearAllTestDataDismissesNoticesAndResetsTipOverride() {
+    func test_clearAllTestDataDismissesNotices() {
         let center = IslandNoticeCenter.shared
         center.dismiss(id: nil)
         defer { center.dismiss(id: nil) }
@@ -84,23 +43,10 @@ final class IslandTestLabTests: XCTestCase {
         )
         XCTAssertNotNil(center.current)
 
-        let defaults = UserDefaults.standard
-        let enabledKey = "debug.islandTestLab.tipOverrideEnabled"
-        let oldEnabled = defaults.object(forKey: enabledKey)
-        defer {
-            if let oldEnabled {
-                defaults.set(oldEnabled, forKey: enabledKey)
-            } else {
-                defaults.removeObject(forKey: enabledKey)
-            }
-        }
-        defaults.set(true, forKey: enabledKey)
-
         IslandTestHarness.shared.clearAllTestData()
 
         XCTAssertNil(center.current)
         XCTAssertNil(center.slots.secondary)
-        XCTAssertFalse(defaults.bool(forKey: enabledKey))
         XCTAssertEqual(IslandTestHarness.shared.statusMessage, L10n.TestLab.statusClearedAll)
     }
     #else

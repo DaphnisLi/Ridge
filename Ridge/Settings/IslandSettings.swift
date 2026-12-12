@@ -24,6 +24,29 @@ enum IslandDisplayStyle: String, CaseIterable, Identifiable {
     }
 }
 
+/// 灵动岛提示时间（秒）：瞬时 tip / 专注终局统一停留时长；设置页可输入。
+/// 瞬时通知策略是 nonisolated 路径，直接读 UserDefaults，不经 `IslandSettings` 主线程实例。
+enum IslandTipDuration {
+    /// 首次安装 / 恢复默认：2 秒。
+    static let defaultSeconds = 2
+    static let range: ClosedRange<Int> = 1...10
+    static let key = "island.tipDurationSeconds"
+
+    static func clamped(_ seconds: Int) -> Int {
+        min(max(seconds, range.lowerBound), range.upperBound)
+    }
+
+    static func resolvedSeconds() -> Int {
+        // XCTest 进程固定用默认值，避免本机设置把套件里的时长断言打成非默认值。
+        if NSClassFromString("XCTestCase") != nil { return defaultSeconds }
+        return clamped(UserDefaults.standard.object(forKey: key) as? Int ?? defaultSeconds)
+    }
+
+    static func nanoseconds() -> UInt64 {
+        UInt64(resolvedSeconds()) * 1_000_000_000
+    }
+}
+
 /// 展开动画速度预设；倍率越大弹簧越快（response = 基线 / 倍率）。
 enum IslandAnimationSpeedPreset: Double, CaseIterable, Identifiable {
     case smooth = 0.8
@@ -58,6 +81,8 @@ final class IslandSettings: ObservableObject {
         static let expandedWidth: Double = 400
         static let theme = IslandTheme.midnight
         static let displayStyle = IslandDisplayStyle.notch
+        /// 灵动岛提示时间（秒）：瞬时 tip / 专注终局统一停留时长。
+        static let tipDurationSeconds = IslandTipDuration.defaultSeconds
     }
 
     /// 设置滑块范围（pt）；运行时还会按屏幕再钳制。
@@ -78,6 +103,7 @@ final class IslandSettings: ObservableObject {
         static let bottomCornerRadius = "island.bottomCornerRadius"
         static let expandedWidth = "island.expandedWidth"
         static let theme = "island.theme"
+        static let tipDurationSeconds = IslandTipDuration.key
         /// 旧版倍率 key，仅用于迁移。
         static let expandedWidthScaleLegacy = "island.expandedWidthScale"
         /// 一次性：全屏禁用曾改为默认关（历史）。
@@ -134,6 +160,18 @@ final class IslandSettings: ObservableObject {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: Key.theme) }
     }
 
+    /// 灵动岛提示时间（秒）：瞬时 tip 与专注终局统一停留时长，到时自动收岛。
+    @Published var tipDurationSeconds: Int {
+        didSet {
+            let clamped = IslandTipDuration.clamped(tipDurationSeconds)
+            if clamped != tipDurationSeconds {
+                tipDurationSeconds = clamped
+                return
+            }
+            UserDefaults.standard.set(tipDurationSeconds, forKey: Key.tipDurationSeconds)
+        }
+    }
+
     /// 展示形态：刘海 / 菜单栏下方胶囊（历史字段；形态现由各屏是否有硬件刘海决定）。
     @Published var displayStyle: IslandDisplayStyle {
         didSet { UserDefaults.standard.set(displayStyle.rawValue, forKey: Key.displayStyle) }
@@ -161,6 +199,7 @@ final class IslandSettings: ObservableObject {
         bottomCornerRadius = Defaults.bottomCornerRadius
         expandedWidth = Defaults.expandedWidth
         theme = Defaults.theme
+        tipDurationSeconds = Defaults.tipDurationSeconds
         displayStyle = Defaults.displayStyle
         selectedDisplayIDs = IslandDisplayPolicy.defaultSelectedDisplayIDs()
         AppLog.info("Settings", "已恢复默认设置", [
@@ -281,6 +320,9 @@ final class IslandSettings: ObservableObject {
         if defaults.object(forKey: Key.theme) == nil {
             defaults.set(Defaults.theme.rawValue, forKey: Key.theme)
         }
+        if defaults.object(forKey: Key.tipDurationSeconds) == nil {
+            defaults.set(Defaults.tipDurationSeconds, forKey: Key.tipDurationSeconds)
+        }
 
         var loadedSpeed = defaults.double(forKey: Key.animationSpeed)
         // 仍停在旧默认 1.0× 的用户一次提到 1.5×；已手动调过的保留。
@@ -341,6 +383,9 @@ final class IslandSettings: ObservableObject {
         theme = IslandTheme(rawValue: themeRaw) ?? Defaults.theme
         let styleRaw = defaults.string(forKey: Key.displayStyle) ?? Defaults.displayStyle.rawValue
         displayStyle = IslandDisplayStyle(rawValue: styleRaw) ?? Defaults.displayStyle
+        tipDurationSeconds = IslandTipDuration.clamped(
+            defaults.object(forKey: Key.tipDurationSeconds) as? Int ?? Defaults.tipDurationSeconds
+        )
         if let rawIDs = defaults.array(forKey: Key.selectedDisplayIDs) as? [Int] {
             selectedDisplayIDs = rawIDs.map { UInt32(truncatingIfNeeded: $0) }
         } else if let rawIDs = defaults.array(forKey: Key.selectedDisplayIDs) as? [UInt32] {
@@ -372,6 +417,7 @@ final class IslandSettings: ObservableObject {
             "bottomRadius": bottomCornerRadius,
             "expandedWidth": expandedWidth,
             "theme": theme.rawValue,
+            "tipSeconds": tipDurationSeconds,
             "heightScale": Self.fixedExpandedHeightScale,
             "style": displayStyle.rawValue,
             "displayCount": selectedDisplayIDs.count

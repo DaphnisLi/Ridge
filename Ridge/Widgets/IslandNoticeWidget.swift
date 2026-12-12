@@ -8,7 +8,10 @@ import SwiftUI
 /// 注意：`refresh` 不得再调 `requestDisplay`，否则会与 `applyPage` 形成重入栈溢出。
 @MainActor
 final class IslandNoticeWidget: IslandWidget {
-    private static let defaultDisplayNanoseconds = IslandNoticeAutoDismissPolicy.standardNanoseconds
+    /// 默认停留时长走设置页「灵动岛提示时间」，故用 nonisolated 计算属性（默认参数在非隔离上下文求值）。
+    nonisolated private static var defaultDisplayNanoseconds: UInt64 {
+        IslandNoticeAutoDismissPolicy.standardNanoseconds
+    }
     private static let hoverPollNanoseconds = IslandNoticeAutoDismissPolicy.pollNanoseconds
 
     static let manifest = WidgetManifest(

@@ -95,22 +95,17 @@ enum IslandNoticePayload: Identifiable, Hashable {
         }
     }
 
-    /// 多数瞬时 tip 约 3s；「已复制」跟入场动效约 1.05s；会议 / 取色 / OCR 仍手动收。
-    /// DEBUG 测试台可覆盖停留时长（`IslandTestLabSettings`）。
+    /// 停留时长统一取设置页「灵动岛提示时间」（默认 2s）；
+    /// 「已复制」跟入场动效约 1.05s；会议 / 取色 / OCR 仍手动收。
     var autoDismissNanoseconds: UInt64? {
         switch self {
         case .colorPickTip, .ocrSelectTip, .screenCaptureTip, .screenRecordTip, .meetingLead:
             return nil
         case .clipboardCaptureHint(let id, _, _):
-            // 「已复制」固定跟圆岛入场+定格，不受测试台 tip 时长覆盖（否则会闪没或拖太久）。
+            // 「已复制」固定跟圆岛入场+定格，不跟随全局提示时长（否则会闪没或拖太久）。
             if LockedInvariants.CopiedNotice.isCopiedTipID(id) {
                 return IslandNoticeAutoDismissPolicy.copiedNoticeNanoseconds
             }
-            #if DEBUG
-            if let override = IslandTestLabSettings.resolvedTipDurationNanoseconds() {
-                return override
-            }
-            #endif
             return IslandNoticeAutoDismissPolicy.standardNanoseconds
         case .moveReminder, .ramPressure,
              .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected,
@@ -119,11 +114,6 @@ enum IslandNoticePayload: Identifiable, Hashable {
              .networkWifiDisconnected, .networkVPNDisconnected,
              .systemFocusOn, .systemFocusOff,
              .aiUsageAlert:
-            #if DEBUG
-            if let override = IslandTestLabSettings.resolvedTipDurationNanoseconds() {
-                return override
-            }
-            #endif
             return IslandNoticeAutoDismissPolicy.standardNanoseconds
         }
     }

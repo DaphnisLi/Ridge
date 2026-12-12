@@ -11,12 +11,35 @@ enum ScreenshotScrollStitcher {
         case cancelled
     }
 
-    private static let maxFrames = 36
-    private static let maxHeightPx = 16_000
-    private static let settleNanoseconds: UInt64 = 180_000_000
-    private static let scrollWheelTicks: Int32 = -4
-    private static let overlapSearchMax = 180
-    private static let stopSimilarity: Double = 0.992
+    /// 安全上限：帧数 / 拼接高度（像素）/ 单步等待（等平滑滚动落定）。
+    static let maxFrames = 60
+    static let maxHeightPx = 16_000
+    static let settleNanoseconds: UInt64 = 350_000_000
+    /// 每步滚动约占选区高度的比例：太小永远滚不到底，太大可缝合的重合不足。
+    static let scrollStepRatio: CGFloat = 0.55
+    /// 连续两次「画面确实停在原地」才判定到底：惯性滚动未停 / 丢一次滚轮事件都不误停。
+    static let noProgressLimit = 2
+    /// 少于此像素数视为这一步没滚出新内容。
+    static let minNewContentPx = 6
+    /// 整帧轮廓平均差低于该值 = 画面真的没动（排除重复纹理把重合搜索误导成满重合）。
+    static let stationaryFrameDiff: Double = 4
+    /// 画面在变却始终对不上重合时（首屏动画等）的兜底次数，超过按到底收尾。
+    static let ambiguousRetryLimit = 3
+    /// 顶部固定带（工具栏 / 粘性头 / 其投影）最大裁切像素：滚动后同屏位不变的行不算内容。
+    static let maxFixedTopBandPx = 480
+    /// 判「同屏位一行没变」的容差（0–255），略留抗锯齿余量。
+    static let fixedBandRowTolerance: Double = 1.5
+
+    private static let profileBands = 4
+
+    struct OverlapAnalysis {
+        /// 上一帧底部与当前帧顶部的重合行数（等于整帧高 = 完全没动）。
+        let overlap: Int
+        /// 整帧逐行轮廓平均差（0–255），越小越接近「没动」。
+        let frameDiff: Double
+        /// 当前帧顶部「两帧同屏位逐行一致」的行数：固定 UI 及其投影，拼接须一并裁掉。
+        let fixedTopBand: Int
+    }
 
     @MainActor
     static func captureScrollingRegion(
@@ -28,36 +51,110 @@ enum ScreenshotScrollStitcher {
             throw StitchError.empty
         }
 
+        let scrollPoint = CGPoint(x: appKitRect.midX, y: appKitRect.midY)
+        // 滚轮按指针所在窗口投递：先落指针并留一点时间，否则整段会滚到别的窗口。
+        moveCursor(atAppKitPoint: scrollPoint)
+        try? await Task.sleep(nanoseconds: 60_000_000)
+
+        let stepPoints = max(40, appKitRect.height * scrollStepRatio)
         var frames: [CGImage] = []
-        var previous: CGImage?
+        /// 与 frames 对齐：第 i 帧顶部需裁掉的与上一帧重合行数（首帧 0）。
+        var trims: [Int] = []
+        var stitchedHeight = 0
+        var noProgressStreak = 0
+        var ambiguousStreak = 0
 
         for index in 0..<maxFrames {
             guard shouldContinue() else { throw StitchError.cancelled }
-
             let frame = try await capture(cgRect: cgRect)
-            if let previous, similarity(previous, frame) >= stopSimilarity {
-                AppLog.info("ScreenCapture", "长截屏到达底部（帧近似）", ["frames": frames.count])
+
+            if let previous = frames.last {
+                let analysis = analyzeOverlap(previous: previous, current: frame)
+                let newContent = frame.height - analysis.overlap
+
+                if newContent >= minNewContentPx {
+                    noProgressStreak = 0
+                    ambiguousStreak = 0
+                    // 固定顶带（工具栏/粘性头及其投影）不算滚动内容，须一并裁掉，否则接缝留一条横线。
+                    let trim = trimRows(
+                        overlap: analysis.overlap,
+                        fixedTopBand: analysis.fixedTopBand,
+                        frameHeight: frame.height
+                    )
+                    frames.append(frame)
+                    trims.append(trim)
+                    stitchedHeight += frame.height - trim
+                    if analysis.fixedTopBand > analysis.overlap {
+                        AppLog.info("ScreenCapture", "长截屏裁掉固定顶带", [
+                            "frames": frames.count,
+                            "fixedBand": analysis.fixedTopBand,
+                            "overlap": analysis.overlap
+                        ])
+                    }
+                } else if analysis.frameDiff < stationaryFrameDiff {
+                    // 画面与上一帧几乎一致：这一滚确实没动，累计两次即到底。
+                    noProgressStreak += 1
+                    AppLog.info("ScreenCapture", "长截屏未滚出新内容", [
+                        "frames": frames.count,
+                        "streak": noProgressStreak,
+                        "overlap": analysis.overlap,
+                        "frameDiff": String(format: "%.1f", analysis.frameDiff)
+                    ])
+                    if noProgressStreak >= noProgressLimit {
+                        AppLog.info("ScreenCapture", "长截屏滚动到底", [
+                            "frames": frames.count,
+                            "h": stitchedHeight
+                        ])
+                        break
+                    }
+                } else {
+                    ambiguousStreak += 1
+                    guard ambiguousStreak <= ambiguousRetryLimit else {
+                        AppLog.warn("ScreenCapture", "长截屏重合持续失配，按到底收尾", ["frames": frames.count])
+                        break
+                    }
+                    // 画面明显变了却搜到满重合：重复纹理误判，按一步滚动的期望新内容兜底。
+                    let scale = CGFloat(frame.height) / max(1, appKitRect.height)
+                    let expectedNew = max(minNewContentPx, Int((stepPoints * scale).rounded()))
+                    let trim = max(
+                        trimRows(
+                            overlap: max(0, frame.height - expectedNew),
+                            fixedTopBand: analysis.fixedTopBand,
+                            frameHeight: frame.height
+                        ),
+                        0
+                    )
+                    noProgressStreak = 0
+                    frames.append(frame)
+                    trims.append(trim)
+                    stitchedHeight += frame.height - trim
+                }
+            } else {
+                frames.append(frame)
+                trims.append(0)
+                stitchedHeight = frame.height
+                if index < maxFrames - 1 {
+                    scrollDown(byPoints: stepPoints, atAppKitPoint: scrollPoint)
+                    try await Task.sleep(nanoseconds: settleNanoseconds)
+                }
+                continue
+            }
+
+            if stitchedHeight >= maxHeightPx {
+                AppLog.warn("ScreenCapture", "长截屏达高度上限", ["h": stitchedHeight])
                 break
             }
-            frames.append(frame)
-            previous = frame
 
-            let stitchedH = frames.reduce(0) { $0 + $1.height } - max(0, frames.count - 1) * 40
-            if stitchedH >= maxHeightPx {
-                AppLog.warn("ScreenCapture", "长截屏达高度上限", ["h": stitchedH])
-                break
+            if index < maxFrames - 1 {
+                scrollDown(byPoints: stepPoints, atAppKitPoint: scrollPoint)
+                try await Task.sleep(nanoseconds: settleNanoseconds)
             }
-
-            if index == maxFrames - 1 { break }
-
-            scrollDown(atAppKitPoint: CGPoint(x: appKitRect.midX, y: appKitRect.midY))
-            try await Task.sleep(nanoseconds: settleNanoseconds)
         }
 
         guard let first = frames.first else { throw StitchError.empty }
         if frames.count == 1 { return first }
 
-        let stitched = try stitch(frames)
+        let stitched = try stitch(frames, trims: trims)
         AppLog.info("ScreenCapture", "长截屏拼接完成", [
             "frames": frames.count,
             "w": stitched.width,
@@ -77,7 +174,7 @@ enum ScreenshotScrollStitcher {
     }
 
     @MainActor
-    private static func scrollDown(atAppKitPoint point: CGPoint) {
+    private static func moveCursor(atAppKitPoint point: CGPoint) {
         let cgPoint = ScreenshotWindowHitTest.cgPoint(fromAppKit: point)
         let move = CGEvent(
             mouseEventSource: nil,
@@ -86,12 +183,17 @@ enum ScreenshotScrollStitcher {
             mouseButton: .left
         )
         move?.post(tap: .cghidEventTap)
+    }
 
+    @MainActor
+    private static func scrollDown(byPoints points: CGFloat, atAppKitPoint point: CGPoint) {
+        // 指针可能被用户挪走：每次滚动前先确认它落在选区内。
+        moveCursor(atAppKitPoint: point)
         guard let scroll = CGEvent(
             scrollWheelEvent2Source: nil,
-            units: .line,
+            units: .pixel,
             wheelCount: 1,
-            wheel1: scrollWheelTicks,
+            wheel1: Int32(clamping: Int(-max(1, points.rounded()))),
             wheel2: 0,
             wheel3: 0
         ) else {
@@ -101,17 +203,22 @@ enum ScreenshotScrollStitcher {
         scroll.post(tap: .cghidEventTap)
     }
 
-    private static func stitch(_ frames: [CGImage]) throws -> CGImage {
-        guard let first = frames.first else { throw StitchError.empty }
-        let width = first.width
-        var strips: [(image: CGImage, trimTop: Int)] = [(first, 0)]
+    /// 实际裁掉的行数：内容重合与顶部固定带取更大者（固定带宽于重合时说明重合搜到了固定 UI，
+    /// 只按重合裁会把固定带末尾的投影残留成接缝横线）。
+    static func trimRows(overlap: Int, fixedTopBand: Int, frameHeight: Int) -> Int {
+        min(frameHeight - minNewContentPx, max(overlap, fixedTopBand + 2))
+    }
 
-        for index in 1..<frames.count {
-            let prev = frames[index - 1]
-            let curr = frames[index]
-            let overlap = bestOverlap(previous: prev, current: curr)
-            let trim = min(overlap, curr.height - 1)
-            strips.append((curr, trim))
+    private static func stitch(_ frames: [CGImage], trims: [Int]) throws -> CGImage {
+        guard let first = frames.first, trims.count == frames.count else {
+            throw StitchError.empty
+        }
+        let width = first.width
+        var strips: [(image: CGImage, trimTop: Int)] = []
+        strips.reserveCapacity(frames.count)
+        for (index, image) in frames.enumerated() {
+            let trim = min(max(0, trims[index]), image.height - 1)
+            strips.append((image, trim))
         }
 
         let totalHeight = strips.reduce(0) { partial, item in
@@ -150,91 +257,154 @@ enum ScreenshotScrollStitcher {
         return result
     }
 
-    /// 在 previous 底部与 current 顶部找最佳纵向重合行数。
-    private static func bestOverlap(previous: CGImage, current: CGImage) -> Int {
-        let w = min(previous.width, current.width)
-        let maxSearch = min(overlapSearchMax, previous.height / 2, current.height / 2)
-        guard w > 8, maxSearch > 8 else { return min(40, current.height / 5) }
+    /// 在上一帧底部与当前帧顶部找最佳纵向重合行数（全范围粗到细），并给整帧差异。
+    static func analyzeOverlap(previous: CGImage, current: CGImage) -> OverlapAnalysis {
+        let prev = rowProfile(previous)
+        let curr = rowProfile(current)
+        let bands = min(prev.bands, curr.bands)
+        let hPrev = previous.height
+        let hCurr = current.height
+        let maxOverlap = min(hPrev, hCurr)
+        guard bands > 0, maxOverlap > 12 else {
+            return OverlapAnalysis(overlap: min(40, hCurr / 5), frameDiff: 0, fixedTopBand: 0)
+        }
 
-        var best = min(40, maxSearch)
-        var bestScore = Double.greatestFiniteMagnitude
+        // 顶部固定带：两帧同一屏位逐行一致 = 贴在视口顶的工具栏 / 粘性头及其投影；
+        // 只按重叠行数裁会把它残留成一条横线，故单独量出来一起裁掉。
+        var fixedTopBand = 0
+        if hPrev == hCurr {
+            let limit = min(hCurr / 2, maxFixedTopBandPx)
+            var y = 0
+            while y < limit {
+                var sum = 0.0
+                for band in 0..<bands {
+                    sum += abs(prev.rows[y * bands + band] - curr.rows[y * bands + band])
+                }
+                if sum / Double(bands) > fixedBandRowTolerance { break }
+                fixedTopBand = y + 1
+                y += 1
+            }
+        }
 
-        for overlap in stride(from: maxSearch, through: 12, by: -4) {
-            guard let prevStrip = previous.cropping(
-                to: CGRect(x: 0, y: previous.height - overlap, width: w, height: overlap)
-            ),
-            let currStrip = current.cropping(
-                to: CGRect(x: 0, y: 0, width: w, height: overlap)
-            ) else { continue }
+        // 整帧平均差：同高时逐行比，用来确认「画面真的停在原地」。
+        var frameDiff = 0.0
+        if hPrev == hCurr {
+            let rowStep = max(1, hCurr / 128)
+            var sum = 0.0
+            var count = 0.0
+            var y = 0
+            while y < hCurr {
+                for band in 0..<bands {
+                    sum += abs(prev.rows[y * bands + band] - curr.rows[y * bands + band])
+                }
+                count += Double(bands)
+                y += rowStep
+            }
+            frameDiff = count > 0 ? sum / count : 0
+        }
 
-            let score = meanAbsoluteDiff(prevStrip, currStrip)
-            if score < bestScore {
-                bestScore = score
+        // 密采样：逐行差异，采样够密才不会让行距 / 表格之类的重复纹理把错误偏移采成近似满分。
+        // 顶部固定带两帧同一屏位，永远「对得上」，必须跳过，否则会把重合搜歪（接缝留横线）。
+        func denseCost(_ overlap: Int) -> Double {
+            let rowStep = max(1, overlap / 256)
+            var sum = 0.0
+            var count = 0.0
+            var k = min(fixedTopBand, overlap)
+            while k < overlap {
+                let pBase = (hPrev - overlap + k) * bands
+                let cBase = k * bands
+                for band in 0..<bands {
+                    sum += abs(prev.rows[pBase + band] - curr.rows[cBase + band])
+                }
+                count += Double(bands)
+                k += rowStep
+            }
+            return count > 0 ? sum / count : .greatestFiniteMagnitude
+        }
+
+        // 粗采样：便宜地扫全范围候选，先定位真重合大致落点（同样跳过顶部固定带）。
+        func coarseCost(_ overlap: Int) -> Double {
+            let rowStep = max(1, overlap / 24)
+            var sum = 0.0
+            var count = 0.0
+            var k = min(fixedTopBand, overlap)
+            while k < overlap {
+                let pBase = (hPrev - overlap + k) * bands
+                let cBase = k * bands
+                for band in 0..<bands {
+                    sum += abs(prev.rows[pBase + band] - curr.rows[cBase + band])
+                }
+                count += Double(bands)
+                k += rowStep
+            }
+            return count > 0 ? sum / count : .greatestFiniteMagnitude
+        }
+
+        // 全范围粗搜：候选步长小（真实重合不会被跳过），等分时保留更大的重合，避免叠出双份。
+        let coarseStride = max(2, maxOverlap / 512)
+        var best = maxOverlap
+        var bestCost = Double.greatestFiniteMagnitude
+        var overlap = maxOverlap
+        while overlap >= 8 {
+            let value = coarseCost(overlap)
+            if value < bestCost {
+                bestCost = value
                 best = overlap
             }
+            overlap -= coarseStride
         }
-        return best
-    }
-
-    private static func similarity(_ a: CGImage, _ b: CGImage) -> Double {
-        let w = min(a.width, b.width)
-        let h = min(a.height, b.height)
-        let sampleH = min(48, h)
-        guard let aa = a.cropping(to: CGRect(x: 0, y: h - sampleH, width: w, height: sampleH)),
-              let bb = b.cropping(to: CGRect(x: 0, y: h - sampleH, width: w, height: sampleH))
-        else { return 0 }
-        let mad = meanAbsoluteDiff(aa, bb)
-        return max(0, 1 - mad / 255)
-    }
-
-    private static func meanAbsoluteDiff(_ a: CGImage, _ b: CGImage) -> Double {
-        let w = min(a.width, b.width)
-        let h = min(a.height, b.height)
-        guard w > 0, h > 0 else { return 255 }
-
-        let bytesPerRow = w * 4
-        var bufA = [UInt8](repeating: 0, count: bytesPerRow * h)
-        var bufB = [UInt8](repeating: 0, count: bytesPerRow * h)
-        guard let ctxA = CGContext(
-            data: &bufA,
-            width: w,
-            height: h,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ),
-        let ctxB = CGContext(
-            data: &bufB,
-            width: w,
-            height: h,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return 255 }
-
-        ctxA.draw(a, in: CGRect(x: 0, y: 0, width: w, height: h))
-        ctxB.draw(b, in: CGRect(x: 0, y: 0, width: w, height: h))
-
-        // 降采样比较，避免卡顿。
-        var sum = 0.0
-        var count = 0.0
-        let step = max(1, min(w, h) / 64)
-        var y = 0
-        while y < h {
-            var x = 0
-            while x < w {
-                let i = (y * bytesPerRow) + x * 4
-                let dr = abs(Int(bufA[i]) - Int(bufB[i]))
-                let dg = abs(Int(bufA[i + 1]) - Int(bufB[i + 1]))
-                let db = abs(Int(bufA[i + 2]) - Int(bufB[i + 2]))
-                sum += Double(dr + dg + db) / 3.0
-                count += 1
-                x += step
+        // 细搜：在粗定位邻域用密采样逐行确认。
+        let lower = max(8, best - coarseStride)
+        let upper = min(maxOverlap, best + coarseStride)
+        var refinedBest = best
+        var refinedCost = Double.greatestFiniteMagnitude
+        if lower <= upper {
+            for candidate in lower...upper {
+                let value = denseCost(candidate)
+                if value < refinedCost {
+                    refinedCost = value
+                    refinedBest = candidate
+                }
             }
-            y += step
         }
-        return count > 0 ? sum / count : 255
+        return OverlapAnalysis(overlap: refinedBest, frameDiff: frameDiff, fixedTopBand: fixedTopBand)
+    }
+
+    /// 逐行分带亮度轮廓：每行 `profileBands` 个横向均值，避免纯色 / 重复行造成歧义。
+    private static func rowProfile(_ image: CGImage) -> (bands: Int, rows: [Double]) {
+        let h = image.height
+        let pw = min(64, image.width)
+        guard pw > 0, h > 0 else { return (0, []) }
+        let bytesPerRow = pw * 4
+        var buffer = [UInt8](repeating: 0, count: bytesPerRow * h)
+        buffer.withUnsafeMutableBytes { raw in
+            guard let context = CGContext(
+                data: raw.baseAddress,
+                width: pw,
+                height: h,
+                bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return }
+            context.interpolationQuality = .low
+            context.draw(image, in: CGRect(x: 0, y: 0, width: pw, height: h))
+        }
+
+        var rows = [Double](repeating: 0, count: h * profileBands)
+        for y in 0..<h {
+            let rowOffset = y * bytesPerRow
+            for band in 0..<profileBands {
+                let x0 = pw * band / profileBands
+                let x1 = max(x0 + 1, pw * (band + 1) / profileBands)
+                var sum = 0.0
+                for x in x0..<x1 {
+                    let i = rowOffset + x * 4
+                    sum += (Double(buffer[i]) + Double(buffer[i + 1]) + Double(buffer[i + 2])) / 3
+                }
+                rows[y * profileBands + band] = sum / Double(x1 - x0)
+            }
+        }
+        return (profileBands, rows)
     }
 }

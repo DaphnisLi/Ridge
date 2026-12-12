@@ -4,7 +4,6 @@ import SwiftUI
 /// 设置侧栏「岛测试台」：仅 DEBUG 编译；Release 无入口。
 /// 工具按组件分卡：每卡覆盖该组件全部可上岛状态。
 struct IslandTestLabPane: View {
-    @ObservedObject private var labSettings = IslandTestLabSettings.shared
     @ObservedObject private var harness = IslandTestHarness.shared
     @ObservedObject private var focus = FocusTimerSession.shared
     @ObservedObject private var meeting = MeetingCalendarService.shared
@@ -17,7 +16,6 @@ struct IslandTestLabPane: View {
             VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
                 header
 
-                tipDurationCard
                 clearAllCard
 
                 meetingCard
@@ -73,35 +71,6 @@ struct IslandTestLabPane: View {
                 .foregroundStyle(SettingsChrome.onSurface)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(cardPad)
-        }
-    }
-
-    // MARK: Tip duration（全局）
-
-    private var tipDurationCard: some View {
-        labCard(title: L10n.TestLab.tipDurationTitle, symbol: "timer", subtitle: L10n.TestLab.tipDurationSubtitle) {
-            SettingsSwitchRow(
-                title: L10n.TestLab.tipOverrideSwitch,
-                subtitle: L10n.TestLab.tipOverrideHint,
-                isOn: $labSettings.tipOverrideEnabled
-            )
-            .padding(.horizontal, -cardPad)
-
-            if labSettings.tipOverrideEnabled {
-                SettingsSliderRow(
-                    title: L10n.TestLab.tipSecondsLabel,
-                    valueText: String(format: "%.1fs", labSettings.tipSeconds),
-                    value: $labSettings.tipSeconds,
-                    range: 0.5...30,
-                    step: 0.5,
-                    leading: "0.5s",
-                    trailing: "30s"
-                )
-            }
-
-            labButton(L10n.TestLab.tipReset) {
-                labSettings.resetTipDuration()
-            }
         }
     }
 

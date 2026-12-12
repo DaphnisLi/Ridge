@@ -13,6 +13,8 @@ final class ScreenCaptureSession: ObservableObject {
 
     @Published private(set) var mode: ScreenshotMode = .default
     @Published private(set) var isCapturing = false
+    /// 选区已确认、正在滚动拼接 / 出图：此时禁止再切短/长模式（PRODUCT §5.5.1）。
+    @Published private(set) var isCaptureCommitted = false
     /// 区域流已在写盘（选区结束后）。
     @Published private(set) var isRecording = false
     /// 已录时长（秒）；岛上红点旁显示。
@@ -86,8 +88,26 @@ final class ScreenCaptureSession: ObservableObject {
         }
     }
 
+    /// 是否允许切短/长模式：选区确认后（滚动拼接中）一律锁定。
+    nonisolated static func canSwitchMode(isBusy: Bool, isCapturing: Bool, isCommitted: Bool) -> Bool {
+        isBusy && isCapturing && !isCommitted
+    }
+
     func setScreenshotMode(_ next: ScreenshotMode) {
-        guard isBusy, isCapturing else { return }
+        guard Self.canSwitchMode(
+            isBusy: isBusy,
+            isCapturing: isCapturing,
+            isCommitted: isCaptureCommitted
+        ) else {
+            // 已经开始出图（长截屏滚动拼接中）：模式锁定，切换无效。
+            if isCaptureCommitted {
+                AppLog.warn("ScreenCapture", "截屏已开始，忽略模式切换", [
+                    "next": next.rawValue,
+                    "mode": mode.rawValue
+                ])
+            }
+            return
+        }
         if next == .long {
             guard ensureAccessibilityForLongCapture(reason: "modeSwitch") else {
                 AppLog.warn("ScreenCapture", "长截屏模式切换失败：无辅助功能")
@@ -101,6 +121,10 @@ final class ScreenCaptureSession: ObservableObject {
 
     /// Tab 等快捷键：在截屏 / 长截屏间切换。
     func toggleScreenshotMode(reason: String = "hotkey") {
+        guard !isCaptureCommitted else {
+            AppLog.warn("ScreenCapture", "截屏已开始，忽略 Tab 切换", ["reason": reason])
+            return
+        }
         let next = mode.toggled()
         AppLog.info("ScreenCapture", "截屏模式快捷键切换", [
             "reason": reason,
@@ -160,6 +184,8 @@ final class ScreenCaptureSession: ObservableObject {
 
     private func captureCommittedRegion(_ appKitRect: CGRect, generation: Int) async {
         guard isBusy, captureGeneration == generation else { return }
+        // 选区一旦确认就锁模式：长截屏滚动中不允许再切回短截屏。
+        isCaptureCommitted = true
 
         try? await Task.sleep(nanoseconds: 60_000_000)
         guard isBusy, captureGeneration == generation else { return }
@@ -198,6 +224,7 @@ final class ScreenCaptureSession: ObservableObject {
         captureGeneration += 1
         isBusy = false
         isCapturing = false
+        isCaptureCommitted = false
         mode = .default
         removeSessionKeyMonitors()
         ScreenshotSelectionController.shared.abortSilently()
@@ -248,6 +275,7 @@ final class ScreenCaptureSession: ObservableObject {
     /// 强制清截屏 tip + 收岛（忙碌态异常时兜底）。
     private func clearScreenshotIsland(reason: String) {
         ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "clear:\(reason)")
+        isCaptureCommitted = false
         removeSessionKeyMonitors()
         ScreenshotSelectionController.shared.abortSilently()
         forceDismissScreenshotGuide(reason: "clear:\(reason)")
@@ -539,13 +567,10 @@ final class ScreenCaptureSession: ObservableObject {
 
         if let savedURL {
             NSWorkspace.shared.activateFileViewerSelecting([savedURL])
-            IslandNoticeCenter.shared.present(
-                .clipboardCaptureHint(
-                    id: "record.saved.\(UUID().uuidString)",
-                    text: L10n.ControlCenter.screenRecordSaved,
-                    symbol: "record.circle"
-                )
-            )
+            // 录屏完成不再上岛提示：撤引导后直接收岛（悬停中则等指针离开自然收）。
+            if IslandController.shared?.isHoveringIsland != true {
+                IslandController.shared?.collapse(reason: "screenRecord:\(reason)")
+            }
             AppLog.warn("ScreenCapture", "录屏完成已保存", [
                 "reason": reason,
                 "path": savedURL.path

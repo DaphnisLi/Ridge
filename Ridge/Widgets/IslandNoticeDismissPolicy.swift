@@ -2,8 +2,8 @@ import Foundation
 
 /// 瞬时通知自动收起 / 结束后是否收岛——调用入口；固定契约在 `LockedInvariants.Notice`。
 enum IslandNoticeAutoDismissPolicy {
-    /// 非会议类瞬时 tip 统一停留时长。
-    static let standardNanoseconds = LockedInvariants.Notice.standardDisplayNanoseconds
+    /// 非会议类瞬时 tip 统一停留时长：唯一来源是设置页「灵动岛提示时间」（默认 2s）。
+    static var standardNanoseconds: UInt64 { IslandTipDuration.nanoseconds() }
     /// 「已复制」圆岛：入场 + 定格（`IslandChrome.notchRightOrbAutoDismissNanoseconds`），勿再等 3s。
     static var copiedNoticeNanoseconds: UInt64 {
         IslandChrome.notchRightOrbAutoDismissNanoseconds
