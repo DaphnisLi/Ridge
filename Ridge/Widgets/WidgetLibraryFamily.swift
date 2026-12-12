@@ -23,7 +23,6 @@ enum WidgetLibraryLayout {
         "builtin.stocks",
         "system.controlDeck.shelf",
         "system.controlDeck.volume",
-        "system.controlDeck.projects",
         "system.controlDeck.battery",
     ]
 
@@ -67,7 +66,6 @@ enum WidgetLibraryLayout {
         "builtin.worldClock",
         "builtin.stocks",
         "system.controlDeck.volume",
-        "system.controlDeck.projects",
         "builtin.colorPick",
         "builtin.ocrSelect",
         "builtin.screenshot",
@@ -117,8 +115,7 @@ enum WidgetLibraryFamily: String, CaseIterable, Identifiable, Hashable {
         case "builtin.media":
             return .live
         case "system.controlDeck.volume",
-             "system.controlDeck.projects",
-             "system.controlDeck.shelf",
+                  "system.controlDeck.shelf",
              "system.controlDeck.battery",
              "builtin.focusTimer",
              "builtin.worldClock",

@@ -1,10 +1,14 @@
 import SwiftUI
 
-/// 岛上股票三卡（根视图无外圈 padding）。
+/// 屏底股票行情卡（根视图无外圈 padding）；自选不设上限，多只横滑。
 struct StockIslandView: View {
     @ObservedObject var session: StockSession
     @ObservedObject var settings: StockSettings
     @Environment(\.bottomSheetLightContent) private var lightContent
+
+    private static let columnSpacing: CGFloat = 8
+    /// 多于此时每卡按「可视 3 格」等分宽度横滑。
+    private static let equalSplitVisibleSlots = 3
 
     var body: some View {
         let items = displaySnapshots
@@ -18,20 +22,36 @@ struct StockIslandView: View {
                             : Color.white.opacity(0.55)
                     )
                     .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
             } else {
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(items) { snap in
-                        StockIslandCard(
-                            snap: snap,
-                            settings: settings
-                        )
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                GeometryReader { geo in
+                    let cardW = Self.equalCardWidth(count: items.count, containerWidth: geo.size.width)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: Self.columnSpacing) {
+                            ForEach(items) { snap in
+                                StockIslandCard(
+                                    snap: snap,
+                                    settings: settings
+                                )
+                                .frame(width: cardW, alignment: .leading)
+                            }
+                        }
                     }
                 }
             }
         }
-        .frame(minWidth: items.isEmpty ? 220 : CGFloat(max(items.count, 1)) * 168)
-        .fixedSize(horizontal: true, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: items.isEmpty ? 44 : 132)
+        .onAppear {
+            AppLog.debug("Stocks", "底栏行情卡", ["count": items.count])
+        }
+    }
+
+    /// ≤3：均分整行；>3：每卡宽度 = 行宽按 3 格等分（同宽横滑）。
+    static func equalCardWidth(count: Int, containerWidth: CGFloat) -> CGFloat {
+        let n = max(count, 1)
+        let slots = min(n, equalSplitVisibleSlots)
+        let gaps = columnSpacing * CGFloat(max(slots - 1, 0))
+        return max(1, (containerWidth - gaps) / CGFloat(slots))
     }
 
     private var displaySnapshots: [StockQuoteSnapshot] {
@@ -135,10 +155,6 @@ private struct StockIslandCard: View {
         lightContent ? ControlCenterChrome.bottomSheetTertiaryText : Color.white.opacity(0.4)
     }
 
-    private var cardFill: Color {
-        lightContent ? ControlCenterChrome.bottomSheetItemFill : Color.white.opacity(0.06)
-    }
-
     private var positiveTone: Bool {
         StockSession.isPositiveTone(isUp: snap.isUp, convention: settings.colorConvention)
     }
@@ -237,9 +253,22 @@ private struct StockIslandCard: View {
             }
         }
         .padding(pad)
-        .background(
-            RoundedRectangle(cornerRadius: compactChrome ? 12 : 14, style: .continuous)
-                .fill(cardFill)
+        // 屏底 / 预览：圆角矩形玻璃（PRODUCT §5.4）；禁胶囊大圆角、禁浅色实心底。
+        .background {
+            ControlCenterClearGlassRoundedRect(
+                cornerRadius: ControlCenterRoundedGlassChrome.stockCardCornerRadius
+            )
+        }
+        .overlay {
+            ControlCenterRoundedRectEdgeHairlinesOverlay(
+                cornerRadius: ControlCenterRoundedGlassChrome.stockCardCornerRadius
+            )
+        }
+        .clipShape(
+            RoundedRectangle(
+                cornerRadius: ControlCenterRoundedGlassChrome.stockCardCornerRadius,
+                style: .continuous
+            )
         )
         .opacity(snap.isStale ? 0.72 : 1)
         .fixedSize(horizontal: false, vertical: true)

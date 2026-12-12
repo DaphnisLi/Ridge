@@ -22,7 +22,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         IslandNoticeCenter.shared.dismiss(id: "moveReminder.debug.sticky")
         IslandNoticeCenter.shared.dismiss(id: "resource.ram.debug.sticky")
-        IslandNoticeCenter.shared.dismiss(id: "projects.watch.debug.sticky")
 
         island.start()
         menuBar.start(island: island)

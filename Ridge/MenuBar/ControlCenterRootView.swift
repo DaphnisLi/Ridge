@@ -26,6 +26,7 @@ struct ControlCenterRootView: View {
     /// 可跳转磁贴 / 设备钮悬停态（右侧箭头）。
     @State private var hoveredNavigateID: String?
     @State private var draggingTileID: MenuControlCenterTileID?
+    @State private var draggingResidentID: ControlCenterResidentID?
     /// 遗留：曾控制整板雾底；PRODUCT 已关 wash，忽略此旗标。
     var drawsPanelBackground: Bool = false
 
@@ -33,14 +34,11 @@ struct ControlCenterRootView: View {
         VStack(alignment: .leading, spacing: ControlCenterChrome.sectionSpacing) {
             tileSection(rows: layout.visibleRows, zone: .visible)
 
-            if layout.showsPeripherals || layout.showsWorldClock {
+            let visibleResidents = layout.visibleResidents
+            if !visibleResidents.isEmpty {
                 VStack(alignment: .leading, spacing: ControlCenterChrome.sectionSpacing) {
-                    // PRODUCT §6.1：世界时钟在上，外设电量在下。
-                    if layout.showsWorldClock {
-                        residentChrome(.worldClock, isMinus: true)
-                    }
-                    if layout.showsPeripherals {
-                        residentChrome(.peripherals, isMinus: true)
+                    ForEach(visibleResidents) { id in
+                        residentChrome(id, zone: .visible)
                     }
                 }
                 .padding(.top, ControlCenterChrome.tileToResidentSpacing - ControlCenterChrome.sectionSpacing)
@@ -49,12 +47,9 @@ struct ControlCenterRootView: View {
             if layout.isEditing, layout.hasHiddenItems {
                 editZoneDivider
                 tileSection(rows: layout.hiddenRows, zone: .hidden)
-                // 未显示区与显示区同款样式，仅 + / − 不同。
-                if !layout.showsWorldClock {
-                    residentChrome(.worldClock, isMinus: false)
-                }
-                if !layout.showsPeripherals {
-                    residentChrome(.peripherals, isMinus: false)
+                // 未显示区与显示区同款样式，仅 + / − 不同；顺序跟 residentOrder。
+                ForEach(layout.hiddenResidents) { id in
+                    residentChrome(id, zone: .hidden)
                 }
             }
 
@@ -182,8 +177,9 @@ struct ControlCenterRootView: View {
         }
     }
 
-    private func residentEditBadge(_ id: ControlCenterResidentID, isMinus: Bool) -> some View {
-        editBadgeButton(isMinus: isMinus) {
+    private func residentEditBadge(_ id: ControlCenterResidentID, zone: ControlCenterTileZone) -> some View {
+        let isMinus = zone == .visible
+        return editBadgeButton(isMinus: isMinus) {
             if isMinus {
                 layout.hideResident(id)
             } else {
@@ -208,10 +204,10 @@ struct ControlCenterRootView: View {
         .accessibilityLabel(isMinus ? L10n.ControlCenter.editHideTile : L10n.ControlCenter.editShowTile)
     }
 
-    /// 显示区 / 未显示区同款真实样式；编辑态贴 ±，并禁用内容点按。
+    /// 显示区 / 未显示区同款真实样式；编辑态贴 ±、同区可拖排，内容点按关闭。
     @ViewBuilder
-    private func residentChrome(_ id: ControlCenterResidentID, isMinus: Bool) -> some View {
-        Group {
+    private func residentChrome(_ id: ControlCenterResidentID, zone: ControlCenterTileZone) -> some View {
+        let content = Group {
             switch id {
             case .worldClock:
                 worldClockFooter
@@ -219,10 +215,38 @@ struct ControlCenterRootView: View {
                 batteryDevicesRow
             }
         }
-        .allowsHitTesting(!layout.isEditing)
+
+        Group {
+            if layout.isEditing {
+                // 内容禁点；拖排命中走透明层，± 叠在更上层。
+                content
+                    .allowsHitTesting(false)
+                    .opacity(draggingResidentID == id ? 0.45 : 1)
+                    .background {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onDrag {
+                                draggingResidentID = id
+                                AppLog.debug("ControlCenter", "开始拖拽常驻", ["id": id.rawValue])
+                                return NSItemProvider(object: id.rawValue as NSString)
+                            }
+                            .onDrop(
+                                of: [.text, .plainText, .utf8PlainText],
+                                delegate: ControlCenterResidentReorderDropDelegate(
+                                    targetID: id,
+                                    zone: zone,
+                                    draggingID: $draggingResidentID,
+                                    layout: layout
+                                )
+                            )
+                    }
+            } else {
+                content
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if layout.isEditing {
-                residentEditBadge(id, isMinus: isMinus)
+                residentEditBadge(id, zone: zone)
                     .padding(ControlCenterChrome.editBadgeEdgeInset)
             }
         }
@@ -440,8 +464,6 @@ struct ControlCenterRootView: View {
             ControlCenterActions.presentBottomSheet(.stocks)
         case .volume:
             ControlCenterActions.presentBottomSheet(.volume)
-        case .projects:
-            ControlCenterActions.presentBottomSheet(.projects)
         }
     }
 
@@ -456,7 +478,6 @@ struct ControlCenterRootView: View {
         case .shelf: return L10n.ControlCenter.shelf
         case .stocks: return L10n.ControlCenter.stocks
         case .volume: return L10n.ControlCenter.volume
-        case .projects: return L10n.ControlCenter.projects
         }
     }
 
@@ -487,27 +508,65 @@ private struct ControlCenterTileReorderDropDelegate: DropDelegate {
         DropProposal(operation: .move)
     }
 
+    /// 拖入即让位，后续项即时后移/前移（PRODUCT §6.1）。
+    func dropEntered(info: DropInfo) {
+        guard let draggingID, draggingID != targetID else { return }
+        guard isSameZone(draggingID) else { return }
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+            _ = layout.move(dragged: draggingID, onto: targetID, persistNow: false)
+        }
+    }
+
     func performDrop(info: DropInfo) -> Bool {
         let finished = draggingID
         draggingID = nil
-        guard let finished, finished != targetID else { return false }
-        let sameZone: Bool
+        guard finished != nil else { return false }
+        layout.persistPendingLayout(reason: "tileDrop")
+        return true
+    }
+
+    private func isSameZone(_ id: MenuControlCenterTileID) -> Bool {
         switch zone {
         case .visible:
-            sameZone = layout.visibleOrder.contains(finished) && layout.visibleOrder.contains(targetID)
+            return layout.visibleOrder.contains(id) && layout.visibleOrder.contains(targetID)
         case .hidden:
-            sameZone = layout.hiddenOrder.contains(finished) && layout.hiddenOrder.contains(targetID)
+            return layout.hiddenOrder.contains(id) && layout.hiddenOrder.contains(targetID)
         }
-        guard sameZone else {
-            AppLog.debug("ControlCenter", "拒绝跨区拖拽磁贴", [
-                "id": finished.rawValue,
-                "onto": targetID.rawValue
-            ])
-            return false
-        }
+    }
+}
+
+private struct ControlCenterResidentReorderDropDelegate: DropDelegate {
+    let targetID: ControlCenterResidentID
+    let zone: ControlCenterTileZone
+    @Binding var draggingID: ControlCenterResidentID?
+    let layout: ControlCenterLayoutStore
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func dropEntered(info: DropInfo) {
+        guard let draggingID, draggingID != targetID else { return }
+        guard isSameZone(draggingID) else { return }
         withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-            _ = layout.move(dragged: finished, onto: targetID)
+            _ = layout.moveResident(dragged: draggingID, onto: targetID, persistNow: false)
         }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let finished = draggingID
+        draggingID = nil
+        guard finished != nil else { return false }
+        layout.persistPendingLayout(reason: "residentDrop")
         return true
+    }
+
+    private func isSameZone(_ id: ControlCenterResidentID) -> Bool {
+        switch zone {
+        case .visible:
+            return layout.isResidentVisible(id) && layout.isResidentVisible(targetID)
+        case .hidden:
+            return !layout.isResidentVisible(id) && !layout.isResidentVisible(targetID)
+        }
     }
 }

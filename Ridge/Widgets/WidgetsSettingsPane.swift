@@ -232,7 +232,6 @@ struct WidgetsSettingsPane: View {
         switch id {
         case "battery": return L10n.ControlDeck.moduleBatterySummary
         case "volume": return L10n.ControlDeck.moduleVolumeSummaryLive
-        case "projects": return L10n.Projects.widgetSummary
         case "shelf": return L10n.ControlDeck.moduleShelfSummary
         default: return ""
         }
@@ -764,8 +763,6 @@ private struct WidgetPreviewPane: View {
             }
         case .volume:
             VolumeWidgetConfigSection()
-        case .projects:
-            ProjectsWidgetConfigSection()
         case .shelf:
             ShelfWidgetConfigSection()
         }

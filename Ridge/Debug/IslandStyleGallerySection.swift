@@ -4,7 +4,7 @@ import SwiftUI
 /// 岛测试台各组件卡内嵌的样式样张（与调试按钮同卡）。
 /// 点击样张经 `IslandTestHarness` 投真岛。仅 DEBUG。
 enum IslandTestLabGalleryComponent: String, CaseIterable {
-    case meeting, ai, move, ram, process, peripheral, macBattery
+    case meeting, ai, move, ram, peripheral, macBattery
     case systemFocus, download, capture, media, focus, worldStocks, deck
 }
 
@@ -28,7 +28,6 @@ struct IslandTestLabGallerySamples: View {
         case .ai: tipAIRows
         case .move: tipMoveRows
         case .ram: tipRAMRows
-        case .process: tipProcessRows
         case .peripheral: tipPeripheralRows
         case .macBattery: tipMacBatteryRows
         case .systemFocus: tipSystemFocusRows
@@ -198,29 +197,6 @@ struct IslandTestLabGallerySamples: View {
                         .padding(.horizontal, IslandChrome.contentHorizontal)
                         .padding(.bottom, IslandChrome.compactTipBottom)
                 }
-            }
-        }
-    }
-
-    private var tipProcessRows: some View {
-        galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
-            tipCell(
-                label: L10n.TestLab.galleryProcessOK,
-                onTap: { harness.presentProcessEndedTip(outcome: .succeeded) }
-            ) {
-                ProcessEndedNoticeCard.previewSample(outcome: .succeeded)
-            }
-            tipCell(
-                label: L10n.TestLab.galleryProcessFail,
-                onTap: { harness.presentProcessEndedTip(outcome: .failed(code: 1)) }
-            ) {
-                ProcessEndedNoticeCard.previewSample(outcome: .failed(code: 1))
-            }
-            tipCell(
-                label: L10n.TestLab.galleryProcessSignal,
-                onTap: { harness.presentProcessEndedTip(outcome: .signaled(signal: 15)) }
-            ) {
-                ProcessEndedNoticeCard.previewSample(outcome: .signaled(signal: 15))
             }
         }
     }
@@ -453,14 +429,6 @@ struct IslandTestLabGallerySamples: View {
                 onTap: { harness.openControlDeck(pane: .volume) }
             ) {
                 WidgetSamplePreview.content(for: "system.controlDeck.volume", compact: false)
-            }
-            panelCell(
-                label: L10n.TestLab.galleryDeckProjects,
-                maxWidth: NotchGeometry.controlDeckPreferredWidth,
-                hugs: false,
-                onTap: { harness.openControlDeck(pane: .projects) }
-            ) {
-                WidgetSamplePreview.content(for: "system.controlDeck.projects", compact: false)
             }
             panelCell(
                 label: L10n.TestLab.galleryDeckShelf,

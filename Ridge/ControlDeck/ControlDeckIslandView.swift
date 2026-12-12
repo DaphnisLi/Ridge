@@ -80,7 +80,7 @@ enum ControlDeckContentSize {
                 120,
                 volumePanelHeight(deviceCount: volumeDeviceCount, appCount: volumeAppCount) - chromeTotal
             )
-        case .shelf, .projects, nil:
+        case .shelf, nil:
             return max(120, NotchGeometry.controlDeckMinHeight - chromeTotal)
         }
     }
@@ -90,7 +90,7 @@ enum ControlDeckContentSize {
         switch pane {
         case .battery:
             return batteryContentWidth(deviceCount: batteryDeviceCount)
-        case .volume, .shelf, .projects, .none:
+        case .volume, .shelf, .none:
             return width
         }
     }
@@ -178,8 +178,6 @@ struct ControlDeckIslandView: View {
                 ShelfClipboardDeckView()
             case .volume:
                 SoundMixerDeckView()
-            case .projects:
-                ProjectReleaseDeckView()
             case .battery:
                 BatteryDeckView()
             case .none:

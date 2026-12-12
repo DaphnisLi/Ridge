@@ -159,23 +159,21 @@ struct SoundMixerDeckView: View {
         }
     }
 
+    @ViewBuilder
     private func selectedDeviceCard(_ device: SoundOutputDevice) -> some View {
-        // ZStack 铺满宽度画底，避免滚动时 `.background` 与对勾分层裁切。
+        let cardRadius = ControlCenterRoundedGlassChrome.cardCornerRadius
+        // ZStack 铺满宽度画玻璃底，避免滚动时分层裁切。
         ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(nsColor: NSColor(calibratedWhite: 0.14, alpha: 1)))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.black.opacity(0.08), lineWidth: 1)
-                )
+            ControlCenterClearGlassRoundedRect(cornerRadius: cardRadius)
+            ControlCenterRoundedRectEdgeHairlinesOverlay(cornerRadius: cardRadius)
 
             HStack(spacing: 8) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(accentGreen.opacity(0.15))
+                        .fill(accentGreen.opacity(0.18))
                         .overlay(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(accentGreen.opacity(0.25), lineWidth: 1)
+                                .strokeBorder(accentGreen.opacity(0.35), lineWidth: 1)
                         )
                     Image(systemName: deviceSymbol(for: device))
                         .font(.system(size: 14, weight: .semibold))
@@ -435,8 +433,9 @@ struct SoundMixerDeckView: View {
     }
 
     private var panelBackground: some View {
-        ControlCenterClearGlassBackground()
-            .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+        let radius = ControlCenterRoundedGlassChrome.panelCornerRadius
+        return ControlCenterClearGlassRoundedRect(cornerRadius: radius)
+            .overlay { ControlCenterRoundedRectEdgeHairlinesOverlay(cornerRadius: radius) }
     }
 
     private func percent(_ value: Double) -> Int {

@@ -11,7 +11,6 @@ enum MenuControlCenterTileID: String, CaseIterable, Identifiable {
     case shelf
     case stocks
     case volume
-    case projects
 
     var id: String { rawValue }
 
@@ -26,14 +25,13 @@ enum MenuControlCenterTileID: String, CaseIterable, Identifiable {
         case .shelf: return "tray.full.fill"
         case .stocks: return "chart.line.uptrend.xyaxis"
         case .volume: return "speaker.wave.2.fill"
-        case .projects: return "internaldrive.fill"
         }
     }
 
     /// 点按后升起屏底弹层的磁贴。
     var opensBottomSheet: Bool {
         switch self {
-        case .shelf, .stocks, .volume, .projects: return true
+        case .shelf, .stocks, .volume: return true
         default: return false
         }
     }
@@ -44,8 +42,8 @@ enum MenuControlCenterTileID: String, CaseIterable, Identifiable {
     }
 }
 
-/// 控制中心底栏常驻模块（编辑控制可显隐；不参与磁贴拖排）。
-/// 展示顺序：世界时钟 → 外设电量（PRODUCT §6.1）。
+/// 控制中心底栏常驻模块（编辑控制可显隐；同区可拖排，不与快捷磁贴混排）。
+/// 默认顺序：世界时钟 → 外设电量（PRODUCT §6.1）。
 enum ControlCenterResidentID: String, CaseIterable, Identifiable {
     case worldClock
     case peripherals
@@ -64,7 +62,6 @@ enum MenuControlCenterSheetKind: String, Identifiable {
     case shelf
     case stocks
     case volume
-    case projects
 
     var id: String { rawValue }
 
@@ -73,7 +70,6 @@ enum MenuControlCenterSheetKind: String, Identifiable {
         case .shelf: self = .shelf
         case .stocks: self = .stocks
         case .volume: self = .volume
-        case .projects: self = .projects
         default: return nil
         }
     }

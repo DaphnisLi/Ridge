@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import SwiftUI
 
-/// 股票行情：固钉最多三席，岛上并排展示现价 / 涨跌 / 分时。
+/// 股票行情：自选不设上限；屏底玻璃卡展示现价 / 涨跌 / 分时（多只横滑）。
 @MainActor
 final class StockWidget: IslandWidget {
     static let manifest = WidgetManifest(

@@ -1,7 +1,7 @@
 import Foundation
 
-/// 轻量外部命令封装（lsof / ps / docker）。
-enum ProjectShell {
+/// 轻量外部命令封装（ps / purge 等）。
+enum ResourceShell {
     struct Result {
         let exitCode: Int32
         let stdout: String
@@ -57,7 +57,7 @@ enum ProjectShell {
             process.terminate()
             try? outHandle.close()
             try? errHandle.close()
-            AppLog.warn("Projects", "命令超时已终止", [
+            AppLog.warn("ResourceMonitor", "命令超时已终止", [
                 "bin": launchPath,
                 "args": arguments.prefix(4).joined(separator: " ")
             ])

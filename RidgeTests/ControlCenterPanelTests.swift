@@ -8,7 +8,7 @@ final class ControlCenterPanelTests: XCTestCase {
             "ocrSelect", "colorPick",
             "screenshot", "screenRecord",
             "countUp", "countdown",
-            "shelf", "stocks", "volume", "projects"
+            "shelf", "stocks", "volume"
         ]
         XCTAssertEqual(Set(MenuControlCenterTileID.allCases.map(\.rawValue)), expected)
         XCTAssertFalse(expected.contains("settings"), "设置只走右键菜单，不进控制中心磁贴")
@@ -57,7 +57,7 @@ final class ControlCenterPanelTests: XCTestCase {
         )
         XCTAssertEqual(start.minY, screen.minY - place.travelFrame.height, accuracy: 0.1)
         XCTAssertEqual(start.maxY, screen.minY, accuracy: 0.1)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetDockClearance, 6, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetDockClearance, 3, accuracy: 0.1)
         // 内容区吞点击：坞带以下才点穿（PRODUCT §6.1）。
         let pass = ControlCenterBottomSheetPassthroughView(
             frame: NSRect(x: 0, y: 0, width: 800, height: 300)
@@ -67,6 +67,15 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertNil(pass.hitTest(NSPoint(x: 10, y: 40)), "坞带应点穿")
         XCTAssertNotNil(pass.hitTest(NSPoint(x: 10, y: 150)), "内容区应吞点击")
         XCTAssertEqual(ControlCenterChrome.bottomSheetTopCornerRadius, 16, accuracy: 0.1)
+        // 混音台左右栏 / 当前输出卡：圆角矩形玻璃（非胶囊）。
+        XCTAssertEqual(ControlCenterRoundedGlassChrome.panelCornerRadius, 14, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterRoundedGlassChrome.cardCornerRadius, 12, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterRoundedGlassChrome.stockCardCornerRadius, 10, accuracy: 0.1)
+        XCTAssertLessThan(
+            ControlCenterRoundedGlassChrome.stockCardCornerRadius,
+            ControlCenterRoundedGlassChrome.cardCornerRadius + 0.1,
+            "行情卡圆角须明显小于胶囊半圆，且不大于混音台小卡"
+        )
         XCTAssertGreaterThan(ControlCenterChrome.bottomSheetSlideDuration, 0)
         // popUpMenu 高于程序坞；整窗偏白半透明（非全透明）。
         XCTAssertEqual(ControlCenterChrome.bottomSheetWindowLevel, .popUpMenu)
@@ -110,21 +119,21 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(ControlCenterChrome.bottomSheetPanelFillOpacity, 0, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetTitleWhite, 1.0, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetActionIconWhite, 1.0, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardColumns, 2)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardColumns, 3)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardGridSpacing, 6, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterLeadingGap, 14, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterSpacing, 8, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardSearchWidthFraction, 0.40, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterTipOpacity, 0.72, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY, -16, accuracy: 0.1)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardToolbarTopPadding, 28, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY, -24, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardToolbarTopPadding, 30, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardBounceInset, 10, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardPageHorizontalPadding, 10, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardTapScale, 1.02, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardTapLiftY, -1, accuracy: 0.1)
-        // tip 上移量 + 约半高气泡 < 顶留白，避免裁切。
+        // overlay(alignment: .top) + offset：tip 顶缘 ≈ |offsetY|；顶留白须盖住，并留数 pt 余量。
         XCTAssertLessThan(
-            abs(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY) + 12,
+            abs(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY) + 4,
             ControlCenterChrome.bottomSheetClipboardToolbarTopPadding + 0.1
         )
         XCTAssertEqual(ClipboardCategory.filterCases, [.all, .text, .link, .color, .image, .code])
@@ -321,7 +330,7 @@ final class ControlCenterPanelTests: XCTestCase {
     }
 
     func test_controlCenter_sheetTiles_openBottomSheet() {
-        let sheetTiles: [MenuControlCenterTileID] = [.shelf, .stocks, .volume, .projects]
+        let sheetTiles: [MenuControlCenterTileID] = [.shelf, .stocks, .volume]
         for id in sheetTiles {
             XCTAssertTrue(id.opensBottomSheet, id.rawValue)
             XCTAssertNotNil(MenuControlCenterSheetKind(tile: id), id.rawValue)
@@ -330,7 +339,7 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertFalse(MenuControlCenterTileID.ocrSelect.opensBottomSheet)
         XCTAssertEqual(
             Set(ControlCenterActions.BottomSheet.allCases.map(\.rawValue)),
-            Set(["shelf", "stocks", "volume", "projects"])
+            Set(["shelf", "stocks", "volume"])
         )
     }
 
@@ -356,31 +365,64 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertTrue(store.showsWorldClock)
         XCTAssertFalse(store.hasHiddenItems)
 
-        store.hide(.projects)
-        XCTAssertFalse(store.visibleOrder.contains(.projects))
-        XCTAssertEqual(store.hiddenOrder, [.projects])
+        store.hide(.volume)
+        XCTAssertFalse(store.visibleOrder.contains(.volume))
+        XCTAssertEqual(store.hiddenOrder, [.volume])
         XCTAssertTrue(store.hasHiddenItems)
 
-        store.show(.projects)
-        XCTAssertEqual(store.visibleOrder.last, .projects)
+        store.show(.volume)
+        XCTAssertEqual(store.visibleOrder.last, .volume)
         XCTAssertTrue(store.hiddenOrder.isEmpty)
 
+        store.hide(.stocks)
         store.hide(.volume)
-        store.hide(.projects)
-        XCTAssertTrue(store.move(dragged: .projects, onto: .volume))
-        XCTAssertEqual(store.hiddenOrder, [.projects, .volume])
+        XCTAssertTrue(store.move(dragged: .volume, onto: .stocks))
+        XCTAssertEqual(store.hiddenOrder, [.volume, .stocks])
+
+        // 拖动过程即时让位：第 5 位拖到第 3 位，中间项后移。
+        store.restoreDefaults()
+        let before = store.visibleOrder
+        XCTAssertEqual(before.count, 9)
+        let from = before[4]
+        let onto = before[2]
+        XCTAssertTrue(store.move(dragged: from, onto: onto, persistNow: false))
+        var expected = before
+        expected.remove(at: 4)
+        expected.insert(from, at: 2)
+        XCTAssertEqual(store.visibleOrder, expected)
+        store.persistPendingLayout(reason: "testLiveReorder")
+
+        XCTAssertEqual(store.residentOrder, ControlCenterLayoutStore.defaultResidentOrder)
+        XCTAssertEqual(store.visibleResidents, [.worldClock, .peripherals])
+        XCTAssertTrue(store.moveResident(dragged: .peripherals, onto: .worldClock))
+        XCTAssertEqual(store.residentOrder, [.peripherals, .worldClock])
+        XCTAssertEqual(store.visibleResidents, [.peripherals, .worldClock])
 
         store.hideResident(.peripherals)
         store.hideResident(.worldClock)
         XCTAssertFalse(store.showsPeripherals)
         XCTAssertFalse(store.showsWorldClock)
         XCTAssertTrue(store.hasHiddenItems)
+        XCTAssertEqual(store.hiddenResidents, [.peripherals, .worldClock])
+        XCTAssertTrue(store.moveResident(dragged: .worldClock, onto: .peripherals))
+        XCTAssertEqual(store.hiddenResidents, [.worldClock, .peripherals])
         store.showResident(.worldClock)
         XCTAssertTrue(store.showsWorldClock)
+        // 跨区（显示↔隐藏）须拒绝。
+        XCTAssertFalse(store.moveResident(dragged: .worldClock, onto: .peripherals))
 
         store.restoreDefaults()
         XCTAssertTrue(store.showsPeripherals)
         XCTAssertTrue(store.showsWorldClock)
+        XCTAssertEqual(store.residentOrder, ControlCenterLayoutStore.defaultResidentOrder)
+        XCTAssertEqual(
+            ControlCenterLayoutStore.sanitizeResidentOrder(["peripherals", "bogus", "worldClock"]),
+            [.peripherals, .worldClock]
+        )
+        XCTAssertEqual(
+            ControlCenterLayoutStore.sanitizeResidentOrder([]),
+            ControlCenterLayoutStore.defaultResidentOrder
+        )
         XCTAssertTrue(ControlCenterLayoutStore.chunk([], size: 2).isEmpty)
         XCTAssertEqual(
             ControlCenterLayoutStore.chunk([.ocrSelect, .colorPick, .shelf], size: 2),
@@ -409,7 +451,7 @@ final class ControlCenterPanelTests: XCTestCase {
 
     func test_controlCenter_navigateTiles_showHoverChevron() {
         let navigate: [MenuControlCenterTileID] = [
-            .countdown, .shelf, .stocks, .volume, .projects
+            .countdown, .shelf, .stocks, .volume
         ]
         for id in navigate {
             XCTAssertTrue(id.showsNavigateChevronOnHover, id.rawValue)

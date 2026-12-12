@@ -1,12 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// 设置侧栏「控制台」：模块开关 + 混音台 / 项目根目录选项。
+/// 设置侧栏「控制台」：模块开关 + 混音台选项。
 struct ControlDeckSettingsPane: View {
     @ObservedObject private var settings = ControlDeckSettings.shared
     @ObservedObject private var soundSettings = SoundSettings.shared
     @ObservedObject private var sound = SoundSession.shared
-    @ObservedObject private var projectSettings = ProjectSettings.shared
 
     var body: some View {
         ScrollView {
@@ -14,9 +13,6 @@ struct ControlDeckSettingsPane: View {
                 modulesCard
                 if settings.isModuleEnabled("volume") {
                     mixerPrefsCard
-                }
-                if settings.isModuleEnabled("projects") {
-                    projectRootsCard
                 }
             }
             .padding(.horizontal, 28)
@@ -147,78 +143,4 @@ struct ControlDeckSettingsPane: View {
         .onAppear { sound.start() }
     }
 
-    private var projectRootsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(L10n.Projects.rootsTitle)
-                    .font(.system(size: 15, weight: .semibold))
-                Spacer(minLength: 0)
-                Button(L10n.Projects.addRoot) {
-                    pickProjectRoot()
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-
-            Text(L10n.Projects.rootsIntro)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            VStack(alignment: .leading, spacing: 0) {
-                if projectSettings.roots.isEmpty {
-                    Text(L10n.Projects.rootsEmpty)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .padding(12)
-                } else {
-                    ForEach(projectSettings.roots, id: \.self) { root in
-                        HStack {
-                            Text(root)
-                                .font(.system(size: 13))
-                                .lineLimit(1)
-                            Spacer(minLength: 8)
-                            Button {
-                                projectSettings.removeRoot(root)
-                            } label: {
-                                Image(systemName: "minus.circle.fill")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        if root != projectSettings.roots.last {
-                            Divider().padding(.leading, 12)
-                        }
-                    }
-                }
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(SettingsChrome.surfaceContainerLow.opacity(0.70))
-            )
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(SettingsChrome.cardBackground)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(SettingsChrome.cardStroke, lineWidth: SettingsChrome.cardStrokeWidth)
-                )
-        )
-    }
-
-    private func pickProjectRoot() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.prompt = L10n.Projects.addRoot
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        projectSettings.addRoot(url.path)
-        AppLog.info("Projects", "设置页添加项目根目录")
-    }
 }

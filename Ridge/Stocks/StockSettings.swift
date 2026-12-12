@@ -1,12 +1,10 @@
 import Combine
 import Foundation
 
-/// 股票小组件偏好与固钉席位。
+/// 股票小组件偏好与固钉席位（数量不设上限）。
 @MainActor
 final class StockSettings: ObservableObject {
     static let shared = StockSettings()
-
-    static let maxPins = 3
 
     private enum Key {
         static let pins = "stocks.pins.v1"
@@ -44,7 +42,7 @@ final class StockSettings: ObservableObject {
            let decoded = try? JSONDecoder().decode([StockPin].self, from: data),
            !decoded.isEmpty
         {
-            pins = Array(decoded.prefix(Self.maxPins))
+            pins = decoded
         } else {
             pins = Self.defaultPins()
             AppLog.info("Stocks", "使用默认自选", ["count": pins.count])
@@ -69,8 +67,6 @@ final class StockSettings: ObservableObject {
         }
     }
 
-    var isFull: Bool { pins.count >= Self.maxPins }
-
     func restoreDefaults() {
         pins = Self.defaultPins()
         colorConvention = .international
@@ -84,10 +80,6 @@ final class StockSettings: ObservableObject {
     func addPin(_ pin: StockPin) -> Bool {
         let symbol = pin.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !symbol.isEmpty else { return false }
-        guard !isFull else {
-            AppLog.warn("Stocks", "固钉席位已满", ["max": Self.maxPins])
-            return false
-        }
         if pins.contains(where: { $0.symbol.caseInsensitiveCompare(symbol) == .orderedSame }) {
             AppLog.info("Stocks", "标的已在自选", ["symbol": symbol])
             return false

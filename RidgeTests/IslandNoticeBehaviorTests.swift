@@ -161,19 +161,6 @@ final class IslandNoticeBehaviorTests: XCTestCase {
                     topAppMemoryBytes: 1
                 )
             ),
-            .processEnded(
-                .init(
-                    id: "p",
-                    projectName: "x",
-                    label: "y",
-                    message: "z",
-                    endedAt: Date(),
-                    outcome: .succeeded,
-                    logPath: nil,
-                    peakMemoryBytes: 0,
-                    durationSeconds: 1
-                )
-            ),
             .peripheralLowBattery(
                 .init(
                     id: "l",
@@ -430,13 +417,33 @@ final class IslandNoticeBehaviorTests: XCTestCase {
 
     func test_islandNoticeBehavior_mediaVisibleCompactFollowsLayout() {
         IslandNoticeCenter.shared.dismiss(id: nil)
-        // 无 tip 时：若未在播，isActive 可能 false——只测「有 tip 盖住」分支。
+        // 会议是半岛 primary：未在播 → 满岛会议；正在播 → 左会议右音乐（PRODUCT 半岛序）。
         IslandNoticeCenter.shared.present(.meetingLead(meetingID: "behavior.media.guard"))
         XCTAssertNotNil(IslandNoticeCenter.shared.current)
-        XCTAssertFalse(
-            MediaCompactPresence.isVisiblyShowingCompact,
-            "有会议 tip 时不得认播放小岛可见"
-        )
+        switch IslandNoticeCenter.shared.slots.resolvedLayout {
+        case .fullNotice:
+            XCTAssertFalse(
+                MediaCompactPresence.isVisiblyShowingCompact,
+                "满岛会议时不得认播放小岛可见"
+            )
+        case .dual(_, let right):
+            if case .media = right {
+                XCTAssertTrue(
+                    MediaCompactPresence.isVisiblyShowingCompact,
+                    "会议+音乐双翼时右翼媒体应算可见"
+                )
+            } else {
+                XCTAssertFalse(
+                    MediaCompactPresence.isVisiblyShowingCompact,
+                    "双翼右翼非媒体时不得认播放小岛可见"
+                )
+            }
+        default:
+            XCTAssertFalse(
+                MediaCompactPresence.isVisiblyShowingCompact,
+                "非媒体布局不得认播放小岛可见"
+            )
+        }
         IslandNoticeCenter.shared.dismiss(id: "meeting.lead.behavior.media.guard")
         XCTAssertNil(IslandNoticeCenter.shared.current)
     }
@@ -553,18 +560,8 @@ final class IslandNoticeBehaviorTests: XCTestCase {
                 detail: "low"
             )
         )
-        let third = IslandNoticePayload.processEnded(
-            .init(
-                id: "behavior.watch.3",
-                projectName: "lab",
-                label: "sleep",
-                message: "ok",
-                endedAt: Date(),
-                outcome: .succeeded,
-                logPath: nil,
-                peakMemoryBytes: 0,
-                durationSeconds: 1
-            )
+        let third = IslandNoticePayload.moveReminder(
+            .init(id: "behavior.move.3", activeMinutes: 45, restMinutes: 5)
         )
 
         center.present(first)
@@ -632,49 +629,6 @@ final class IslandNoticeBehaviorTests: XCTestCase {
 
     // MARK: - 进程结束 tip：按岛 tip id 撤，不被控制台旧 lastWatchEnded 绑死
 
-    func test_islandNoticeBehavior_processEndedDismissByTipIDNotStaleLocal() {
-        XCTAssertFalse(
-            ProjectWatchEndedDismissSync.shouldClearLocalEnded(localID: "ended:old", islandTipID: "projects.watch.debug.lab")
-        )
-        XCTAssertTrue(
-            ProjectWatchEndedDismissSync.shouldClearLocalEnded(
-                localID: "projects.watch.debug.lab",
-                islandTipID: "projects.watch.debug.lab"
-            )
-        )
-        XCTAssertFalse(
-            ProjectWatchEndedDismissSync.shouldClearLocalEnded(localID: nil, islandTipID: "projects.watch.debug.lab")
-        )
-
-        let center = IslandNoticeCenter.shared
-        center.dismiss(id: nil)
-        defer { center.dismiss(id: nil) }
-
-        let lab = IslandNoticePayload.processEnded(
-            .init(
-                id: "projects.watch.debug.lab",
-                projectName: "Ridge Lab",
-                label: "lab-ok",
-                message: "ok",
-                endedAt: Date(),
-                outcome: .succeeded,
-                logPath: nil,
-                peakMemoryBytes: 0,
-                durationSeconds: 1
-            )
-        )
-        center.present(lab)
-        XCTAssertEqual(center.slots.secondary?.id, lab.id)
-        XCTAssertEqual(lab.autoDismissNanoseconds, IslandNoticeAutoDismissPolicy.standardNanoseconds)
-
-        // 模拟旧路径按「控制台旧 id」撤：岛上测试 tip 必须还在。
-        center.dismiss(id: "ended:999:stale")
-        XCTAssertEqual(center.slots.secondary?.id, lab.id, "旧 lastWatchEnded id 不得误撤测试台 tip")
-
-        center.dismiss(id: lab.id)
-        XCTAssertNil(center.slots.secondary)
-        XCTAssertNil(center.current)
-    }
 
     // MARK: - 改阈值清 mute（告警开着也只清 mute，不强行要求立刻再投）
 

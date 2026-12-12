@@ -39,7 +39,7 @@ final class WidgetPermissionGateTests: XCTestCase {
         XCTAssertTrue(WidgetPermissionGate.needs(forWidgetID: "builtin.macBatteryTip").isEmpty)
         XCTAssertTrue(WidgetPermissionGate.needs(forWidgetID: "builtin.downloadComplete").isEmpty)
         XCTAssertTrue(WidgetPermissionGate.needs(forDeckModule: "shelf").isEmpty)
-        XCTAssertTrue(WidgetPermissionGate.needs(forDeckModule: "projects").isEmpty)
+        XCTAssertTrue(WidgetPermissionGate.needs(forDeckModule: "volume").isEmpty)
     }
 
     func test_defaults_contentWidgetsStartDisabled() {

@@ -2214,59 +2214,6 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertFalse(withB?.usesDualFlushTrailingOnly == true)
     }
 
-    /// 进程结束是 C：单独上岛左右双翼 flush（非仅右半）；与 B 并排居右。
-    func test_islandNoticeDualSlots_processEndedUsesDualFlushBothWings() {
-        let ended = IslandNoticePayload.processEnded(
-            .init(
-                id: "projects.watch.test",
-                projectName: "ridge-api",
-                label: "dev server",
-                message: "ridge-api / dev server",
-                endedAt: Date(),
-                outcome: .succeeded,
-                logPath: nil,
-                peakMemoryBytes: 420 * 1024 * 1024,
-                durationSeconds: 6 * 60 + 12
-            )
-        )
-        XCTAssertEqual(ended.displayLane, .secondary)
-        XCTAssertEqual(ended.autoDismissNanoseconds, 3_000_000_000)
-        XCTAssertTrue(ended.usesDualFlushSoloChrome)
-        XCTAssertFalse(ended.usesDualFlushTrailingOnlyChrome)
-        XCTAssertFalse(ended.usesNotchWingChrome)
-        XCTAssertTrue(ended.keepsExpandedWithoutHover)
-        XCTAssertTrue(ended.expandsDuringSettingsSession)
-        XCTAssertEqual(L10n.Projects.tipDuration(6 * 60 + 12), "6m12s")
-        XCTAssertEqual(L10n.Projects.exitTag(.succeeded), "exit 0")
-        XCTAssertEqual(L10n.Projects.exitTag(.failed(code: 1)), "exit 1")
-        XCTAssertEqual(L10n.Projects.exitTag(.signaled(signal: 15)), "SIGTERM")
-        XCTAssertEqual(L10n.Projects.exitTag(.signaled(signal: 9)), "SIGKILL")
-        XCTAssertEqual(L10n.Projects.exitTag(.signaled(signal: 42)), "sig 42")
-        XCTAssertEqual(
-            L10n.Projects.outcomeText(.signaled(signal: 15)),
-            "被信号终止（SIGTERM）",
-            "控制台长文案保留；岛 tip 徽标须短"
-        )
-
-        let solo = IslandNoticeSlotPolicy.applying(incoming: ended, to: IslandNoticeSlots())
-        XCTAssertEqual(solo?.resolvedLayout, .fullNotice(ended))
-        XCTAssertTrue(solo?.usesDualFlushChrome == true)
-        XCTAssertFalse(solo?.usesDualFlushTrailingOnly == true)
-        XCTAssertTrue(solo?.usesDualFlushCompactWings == true)
-        XCTAssertEqual(solo?.dualFlushWingWidth, IslandChrome.dualFlushCompactWingWidth)
-
-        let meeting = IslandNoticePayload.meetingLead(meetingID: "m-with-ended")
-        let withB = IslandNoticeSlotPolicy.applying(incoming: meeting, to: solo!)
-        XCTAssertEqual(
-            withB?.resolvedLayout,
-            .fullNotice(ended),
-            "D 满岛盖会议，不并排半岛"
-        )
-        XCTAssertEqual(withB?.primary?.id, meeting.id)
-        XCTAssertTrue(withB?.usesDualFlushChrome == true)
-        XCTAssertTrue(withB?.usesDualFlushCompactWings == true)
-    }
-
     /// 多条非专注 C：FIFO 排队，同时只展示一条；收起后出下一条。
     func test_islandNoticeDualSlots_secondaryTipsQueueFIFO() {
         let ai = IslandNoticePayload.aiUsageAlert(
@@ -3338,7 +3285,6 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(order.last, "builtin.screenRecord")
         XCTAssertEqual(order[2], "builtin.aiUsage")
         XCTAssertTrue(WidgetLibraryLayout.isDeveloperWidget("builtin.aiUsage"))
-        XCTAssertFalse(WidgetLibraryLayout.isDeveloperWidget("system.controlDeck.projects"))
         XCTAssertFalse(WidgetLibraryLayout.isDeveloperWidget("builtin.meeting"))
         XCTAssertTrue(WidgetLibraryLayout.isActiveTool("builtin.colorPick"))
         XCTAssertTrue(WidgetLibraryLayout.isActiveTool("builtin.ocrSelect"))
@@ -3350,7 +3296,6 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("builtin.stocks"))
         XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.shelf"))
         XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.volume"))
-        XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.projects"))
         XCTAssertFalse(WidgetLibraryLayout.showsInWidgetLibrary("system.controlDeck.battery"))
         XCTAssertTrue(WidgetLibraryLayout.showsInWidgetLibrary("builtin.meeting"))
         XCTAssertEqual(
@@ -3380,7 +3325,7 @@ final class RegressionCatalogTests: XCTestCase {
         let screenRecord = order.firstIndex(of: "builtin.screenRecord")!
         XCTAssertEqual(ocr + 1, screenshot)
         XCTAssertEqual(screenshot + 1, screenRecord)
-        XCTAssertGreaterThan(ocr, order.firstIndex(of: "system.controlDeck.projects")!)
+        XCTAssertGreaterThan(ocr, order.firstIndex(of: "builtin.copiedNotice")!)
     }
 
     func test_widgetLibraryFamily_mapsKnownWidgets() {
@@ -3769,7 +3714,6 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage(LiveIslandGate.batteryID))
         XCTAssertTrue(WidgetLibraryFamily.allowsIslandContentPage("builtin.focusTimer"))
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("system.controlDeck.volume"))
-        XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("system.controlDeck.projects"))
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("system.controlDeck.shelf"))
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.worldClock"))
         XCTAssertFalse(WidgetLibraryFamily.allowsIslandContentPage("builtin.stocks"))

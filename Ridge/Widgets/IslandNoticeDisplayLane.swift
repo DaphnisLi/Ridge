@@ -183,16 +183,8 @@ struct IslandNoticeSlots: Equatable {
         return payload.usesDualFlushTrailingOnlyChrome
     }
 
-    /// 进程结束满岛：左右翼用紧凑宽（RAM 已改窄翼 tip）。
-    var usesDualFlushCompactWings: Bool {
-        guard case .fullNotice(let payload) = resolvedLayout else { return false }
-        switch payload {
-        case .processEnded:
-            return true
-        default:
-            return false
-        }
-    }
+    /// 历史进程结束 tip 用过紧凑双翼；功能已撤，恒 false。
+    var usesDualFlushCompactWings: Bool { false }
 
     var dualFlushWingWidth: CGFloat {
         usesDualFlushCompactWings
@@ -337,7 +329,7 @@ extension IslandNoticePayload {
             return .exclusive
         case .meetingLead:
             return .primary
-        case .clipboardCaptureHint, .moveReminder, .processEnded,
+        case .clipboardCaptureHint, .moveReminder,
              .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected,
              .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged,
              .networkWifiConnected, .networkWiredConnected, .networkVPNConnected,

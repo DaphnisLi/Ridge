@@ -378,7 +378,6 @@ enum WidgetSamplePreview {
     static func libraryIslandWidth(for id: WidgetID) -> CGFloat? {
         switch id {
         case "system.controlDeck.volume",
-             "system.controlDeck.projects",
              "system.controlDeck.shelf":
             return NotchGeometry.controlDeckPreferredWidth
         default:
@@ -527,8 +526,6 @@ enum WidgetSamplePreview {
             batterySample(compact: compact)
         case "system.controlDeck.volume":
             volumeSample(compact: compact)
-        case "system.controlDeck.projects":
-            projectsSample(compact: compact)
         case "system.controlDeck.shelf":
             shelfSample(compact: compact)
         default:
@@ -787,13 +784,6 @@ enum WidgetSamplePreview {
             .padding(.vertical, compact ? 10 : 14)
     }
 
-    private static func projectsSample(compact: Bool) -> some View {
-        DeckProjectsPreviewSample(compact: compact)
-            .frame(height: compact ? 168 : 230)
-            .padding(.horizontal, compact ? 8 : 12)
-            .padding(.vertical, compact ? 10 : 14)
-    }
-
     private static func shelfSample(compact: Bool) -> some View {
         DeckShelfPreviewSample(compact: compact)
             .frame(height: compact ? 168 : 230)
@@ -845,22 +835,20 @@ private struct DeckShelfPreviewSample: View {
     private let accentPurple = Color(red: 0.545, green: 0.361, blue: 0.965)
 
     var body: some View {
-        // 仅剪贴板历史样张（瞬时货架已撤）；每行两格。
+        // 仅剪贴板历史样张（瞬时货架已撤）；每行三格（对齐 `bottomSheetClipboardColumns`）。
         DeckPreviewPanel {
             VStack(alignment: .leading, spacing: compact ? 5 : 7) {
                 clipboardHeader
                 LazyVGrid(
-                    columns: [
-                        GridItem(.flexible(), spacing: 6),
-                        GridItem(.flexible(), spacing: 6)
-                    ],
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: 6),
+                        count: ControlCenterChrome.bottomSheetClipboardColumns
+                    ),
                     spacing: 6
                 ) {
                     clipRow(symbol: "doc.text", tint: .orange, text: L10n.Shelf.previewClipText, time: L10n.Shelf.previewClipTimeRecent)
                     clipRow(symbol: "link", tint: accentBlue, text: L10n.Shelf.previewClipLink, time: L10n.Shelf.previewClipTimeMid)
-                    if !compact {
-                        clipRow(symbol: "paintpalette.fill", tint: accentPurple, text: L10n.Shelf.previewClipColor, time: L10n.Shelf.previewClipTimeOlder)
-                    }
+                    clipRow(symbol: "paintpalette.fill", tint: accentPurple, text: L10n.Shelf.previewClipColor, time: L10n.Shelf.previewClipTimeOlder)
                 }
             }
         }
@@ -1192,285 +1180,3 @@ private struct DeckVolumePreviewSample: View {
     }
 }
 
-private struct DeckProjectsPreviewSample: View {
-    var compact: Bool
-
-    private let accentBlue = Color(red: 0.231, green: 0.510, blue: 0.965)
-    private let accentCyan = Color(red: 0.024, green: 0.714, blue: 0.831)
-    private let accentAmber = Color(red: 0.961, green: 0.620, blue: 0.043)
-    private let accentEmerald = Color(red: 0.204, green: 0.827, blue: 0.600)
-
-    var body: some View {
-        HStack(alignment: .top, spacing: compact ? 6 : 10) {
-            DeckPreviewPanel {
-                runningPreview
-            }
-
-            VStack(spacing: compact ? 6 : 8) {
-                DeckPreviewPanel {
-                    VStack(alignment: .leading, spacing: compact ? 5 : 6) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "eye.fill")
-                                .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                                .foregroundStyle(accentAmber)
-                            Text(L10n.Projects.watchingTitle)
-                                .font(.system(size: compact ? 10 : 11, weight: .bold))
-                                .foregroundStyle(.white)
-                            Spacer(minLength: 0)
-                            HStack(spacing: 3) {
-                                Circle().fill(accentEmerald).frame(width: 5, height: 5)
-                                Text(L10n.Projects.watchingActiveLabel)
-                                    .font(.system(size: 8, weight: .semibold).monospaced())
-                                    .foregroundStyle(accentEmerald)
-                            }
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 4) {
-                                Text(L10n.Projects.previewProjectName)
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(.white.opacity(0.45))
-                                Text("/")
-                                    .foregroundStyle(.white.opacity(0.25))
-                                Text(L10n.Projects.previewCommandBuild)
-                                    .font(.system(size: 10, weight: .bold).monospaced())
-                                    .foregroundStyle(.white)
-                                    .lineLimit(1)
-                            }
-                            HStack {
-                                Text("PID 18422")
-                                    .font(.system(size: 9).monospacedDigit())
-                                    .foregroundStyle(.white.opacity(0.45))
-                                Spacer(minLength: 0)
-                                Text("12:08")
-                                    .font(.system(size: 10, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(.white)
-                            }
-                        }
-                        .padding(6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color.black.opacity(0.35))
-                        )
-                    }
-                }
-
-                DeckPreviewPanel {
-                    VStack(alignment: .leading, spacing: compact ? 5 : 6) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "shippingbox.fill")
-                                .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                                .foregroundStyle(accentCyan)
-                            Text(L10n.Projects.containersTitle)
-                                .font(.system(size: compact ? 10 : 11, weight: .bold))
-                                .foregroundStyle(.white)
-                            Spacer(minLength: 0)
-                        }
-
-                        HStack(spacing: 6) {
-                            containerChip(L10n.Projects.previewContainerDB, port: 5432)
-                            containerChip(L10n.Projects.previewContainerCache, port: 6379)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// 对齐真岛「运行中进程」：顶栏 + 工程折叠行 + 树形命令行（监视 / 释放）。
-    private var runningPreview: some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-            HStack(spacing: 5) {
-                Image(systemName: "folder.badge.gearshape")
-                    .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                    .foregroundStyle(accentBlue)
-                Text(L10n.Projects.runningTitle)
-                    .font(.system(size: compact ? 10 : 11, weight: .bold))
-                    .foregroundStyle(.white)
-                Spacer(minLength: 0)
-                HStack(spacing: 3) {
-                    Circle()
-                        .fill(accentEmerald)
-                        .frame(width: 5, height: 5)
-                    Text(L10n.Projects.treeStreamLabel)
-                        .font(.system(size: 8, weight: .medium).monospaced())
-                        .foregroundStyle(.white.opacity(0.45))
-                }
-            }
-            .padding(.bottom, 3)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(Color.white.opacity(0.05))
-                    .frame(height: 1)
-            }
-
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 5) {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.45))
-                        .frame(width: 10)
-                    Image(systemName: "folder.fill")
-                        .font(.system(size: 10))
-                        .foregroundStyle(accentAmber)
-                    Text(L10n.Projects.previewProjectName)
-                        .font(.system(size: compact ? 11 : 12, weight: .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(L10n.Projects.commandCount(2))
-                        .font(.system(size: 8, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.45))
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 1)
-                        .background(RoundedRectangle(cornerRadius: 3).fill(Color.white.opacity(0.05)))
-                    Spacer(minLength: 4)
-                    Text(L10n.Projects.projectCPU(17.5))
-                        .font(.system(size: 8).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.45))
-                    Text("412 MB")
-                        .font(.system(size: 8).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.45))
-                }
-                .padding(6)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.white.opacity(0.04))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.05), lineWidth: 1)
-                        )
-                )
-
-                VStack(spacing: 4) {
-                    processRow(
-                        title: L10n.Projects.previewCommandBuild,
-                        port: nil,
-                        meta: L10n.Projects.processMeta(18422, 12.4, "286 MB"),
-                        watching: true
-                    )
-                    processRow(
-                        title: L10n.Projects.previewCommandDev,
-                        port: 5173,
-                        meta: L10n.Projects.processMeta(19001, 5.1, "126 MB"),
-                        watching: false
-                    )
-                }
-                .padding(.leading, 14)
-            }
-        }
-    }
-
-    private func processRow(title: String, port: Int?, meta: String, watching: Bool) -> some View {
-        HStack(spacing: 5) {
-            treeBranchMark
-            Circle()
-                .fill(watching ? accentBlue : accentEmerald)
-                .frame(width: 5, height: 5)
-                .overlay {
-                    if watching {
-                        Circle()
-                            .fill(accentBlue.opacity(0.55))
-                            .frame(width: 5, height: 5)
-                            .scaleEffect(1.6)
-                            .opacity(0.5)
-                    }
-                }
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(title)
-                        .font(.system(size: compact ? 10 : 11, weight: watching ? .bold : .semibold).monospaced())
-                        .foregroundStyle(watching ? Color(red: 0.75, green: 0.85, blue: 1.0) : .white)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if let port {
-                        Text(":\(port)")
-                            .font(.system(size: 8, weight: .medium).monospacedDigit())
-                            .foregroundStyle(Color(red: 0.925, green: 0.282, blue: 0.600))
-                            .padding(.horizontal, 3)
-                            .padding(.vertical, 1)
-                            .background(
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(Color(red: 0.925, green: 0.282, blue: 0.600).opacity(0.18))
-                            )
-                    }
-                }
-                Text(meta)
-                    .font(.system(size: 8).monospacedDigit())
-                    .foregroundStyle(watching ? accentBlue.opacity(0.75) : .white.opacity(0.40))
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            if watching {
-                HStack(spacing: 2) {
-                    Image(systemName: "eye.fill")
-                        .font(.system(size: 8, weight: .semibold))
-                    Text(L10n.Projects.watchingActionOn)
-                        .font(.system(size: 9, weight: .medium))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 5).fill(accentBlue))
-            } else {
-                Text(L10n.Projects.watchAction)
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.88))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.10)))
-            }
-
-            Text(L10n.Projects.release)
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(Color(red: 0.97, green: 0.44, blue: 0.44))
-                .padding(.horizontal, 5)
-                .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 5).fill(Color.red.opacity(0.10)))
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(watching ? accentBlue.opacity(0.10) : Color.black.opacity(0.40))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(
-                            watching ? accentBlue.opacity(0.30) : Color.white.opacity(0.04),
-                            lineWidth: 1
-                        )
-                )
-        )
-    }
-
-    private var treeBranchMark: some View {
-        Path { path in
-            path.move(to: CGPoint(x: 4, y: 0))
-            path.addLine(to: CGPoint(x: 4, y: 10))
-            path.addLine(to: CGPoint(x: 10, y: 10))
-        }
-        .stroke(Color.white.opacity(0.14), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
-        .frame(width: 12, height: 14)
-    }
-
-    private func containerChip(_ title: String, port: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
-                Circle().fill(accentEmerald).frame(width: 4, height: 4)
-                Text(title)
-                    .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-            }
-            Text(":\(port)")
-                .font(.system(size: 8).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.40))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(6)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.black.opacity(0.35))
-        )
-    }
-}

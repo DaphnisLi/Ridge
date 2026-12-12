@@ -29,22 +29,6 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         )
     }
 
-    private var processEnded: IslandNoticePayload {
-        .processEnded(
-            .init(
-                id: "matrix.watch",
-                projectName: "ridge",
-                label: "dev",
-                message: "ridge / dev",
-                endedAt: Date(timeIntervalSince1970: 1_700_000_000),
-                outcome: .succeeded,
-                logPath: nil,
-                peakMemoryBytes: 100,
-                durationSeconds: 12
-            )
-        )
-    }
-
     private var move: IslandNoticePayload {
         .moveReminder(.init(id: "matrix.move", activeMinutes: 30, restMinutes: 5))
     }
@@ -327,17 +311,6 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                     rightOrb: false,
                     holdHover: true
                 )
-            case .processEnded:
-                return Expect(
-                    lane: .secondary,
-                    autoDismiss: true,
-                    keepsExpanded: true,
-                    expandsInSettings: true,
-                    notchWing: false,
-                    dualFlushSolo: true,
-                    rightOrb: false,
-                    holdHover: true
-                )
             case .clipboardCaptureHint(let id, _, _):
                 let isCopy = id.hasPrefix("copy.")
                 return Expect(
@@ -426,7 +399,6 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             move,
             ai,
             ram,
-            processEnded,
             peripheralLow,
             peripheralFull,
             peripheralConnected,
@@ -443,9 +415,9 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             focusOff
         ]
 
-        // 23 个样本覆盖全部 D tip case 族；clipboard 两种；本机电池四态；网络五态；系统 Focus 两态。
+        // 22 个样本覆盖全部 tip case 族（进程结束 tip 已移除）；clipboard 两种；本机电池四态；网络五态；系统 Focus 两态。
         // 隔空投送已升为 C 常驻，不再走 IslandNoticePayload。
-        XCTAssertEqual(samples.count, 23)
+        XCTAssertEqual(samples.count, 22)
 
         for payload in samples {
             let e = expect(for: payload)
@@ -474,7 +446,6 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             IslandNoticeSlots(secondary: ram).wingTipPreparedWingWidth,
             IslandChrome.preparedRAMPressureWingWidth
         )
-        XCTAssertTrue(IslandNoticeSlots(secondary: processEnded).usesDualFlushCompactWings)
         XCTAssertFalse(IslandNoticeSlots(secondary: copy).usesDualFlushCompactWings)
         XCTAssertTrue(IslandNoticeSlots(secondary: copy).anyUsesNotchRightOrbChrome)
         var copyWithFocus = IslandNoticeSlots(focusResident: true)
@@ -714,7 +685,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
     func test_islandNoticeLayoutMatrix_everySecondaryCoversRightFocus() {
         let peninsulaCopy = copy
         let fullCoverTips: [IslandNoticePayload] = [
-            move, ai, ram, processEnded, peripheralLow, peripheralFull, peripheralConnected
+            move, ai, ram, peripheralLow, peripheralFull, peripheralConnected
         ]
         XCTAssertTrue(LockedInvariants.LayoutMatrix.isPeninsulaCopy(peninsulaCopy))
         for tip in fullCoverTips {
@@ -830,7 +801,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         }
 
         // 非复制 D：满岛盖住
-        for tip in [ram, processEnded, move, ai, peripheralLow] as [IslandNoticePayload] {
+        for tip in [ram, move, ai, peripheralLow] as [IslandNoticePayload] {
             var media = IslandNoticeSlots(mediaResident: true)
             media = IslandNoticeSlotPolicy.applying(incoming: tip, to: media)!
             XCTAssertEqual(media.resolvedLayout, .fullNotice(tip), tip.sourceTag)
@@ -847,7 +818,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             XCTAssertEqual(meet.primary?.id, meeting.id, tip.sourceTag)
         }
 
-        // RAM：满岛窄翼 tip（盖住常驻）；进程结束：满岛紧凑双翼
+        // RAM：满岛窄翼 tip（盖住常驻）
         let soloRAM = IslandNoticeSlots(secondary: ram)
         XCTAssertFalse(soloRAM.usesDualFlushCompactWings)
         XCTAssertTrue(soloRAM.anyUsesNotchWingChrome)
@@ -859,12 +830,5 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         XCTAssertFalse(ramWithMedia.usesDualFlushChrome)
         XCTAssertTrue(ramWithMedia.anyUsesNotchWingChrome)
         XCTAssertEqual(ramWithMedia.wingTipPreparedWingWidth, IslandChrome.preparedRAMPressureWingWidth)
-
-        let soloProcess = IslandNoticeSlots(secondary: processEnded)
-        XCTAssertTrue(soloProcess.usesDualFlushCompactWings)
-        var processWithFocus = IslandNoticeSlots(focusResident: true)
-        processWithFocus = IslandNoticeSlotPolicy.applying(incoming: processEnded, to: processWithFocus)!
-        XCTAssertEqual(processWithFocus.resolvedLayout, .fullNotice(processEnded))
-        XCTAssertTrue(processWithFocus.usesDualFlushCompactWings)
     }
 }

@@ -498,8 +498,6 @@ enum L10n {
                 return tr("widgets.category.shelf", "剪贴板")
             case "system.controlDeck.volume":
                 return tr("widgets.category.volume", "音频通道")
-            case "system.controlDeck.projects":
-                return tr("widgets.category.projects", "开发者")
             case "system.controlDeck.battery":
                 return tr("widgets.category.battery", "蓝牙设备")
             case "builtin.meeting":
@@ -548,8 +546,6 @@ enum L10n {
                 return tr("widgets.footer.shelf", "拖文件靠近可隔空传送")
             case "system.controlDeck.volume":
                 return tr("widgets.footer.volume", "支持按键触控板快捷微调")
-            case "system.controlDeck.projects":
-                return tr("widgets.footer.projects", "自动检测 npm / cargo / swiftc")
             case "system.controlDeck.battery":
                 return tr("widgets.footer.battery", "支持键盘、触控板及第三方蓝牙手柄")
             case "builtin.meeting":
@@ -598,7 +594,6 @@ enum L10n {
             switch widgetID {
             case "system.controlDeck.shelf": return "line.3.horizontal"
             case "system.controlDeck.volume": return "waveform"
-            case "system.controlDeck.projects": return "terminal"
             case "system.controlDeck.battery": return "battery.100.bolt"
             case "builtin.meeting": return "calendar"
             case "builtin.media": return "waveform"
@@ -751,7 +746,6 @@ enum L10n {
             )
         }
         static var moduleVolume: String { tr("control_deck.module.volume", "输出音量") }
-        static var moduleProjects: String { tr("control_deck.module.projects", "项目释放") }
         static var moduleShelf: String { tr("control_deck.module.shelf", "剪贴板历史") }
         static var moduleShelfSummary: String {
             tr(
@@ -958,14 +952,13 @@ enum L10n {
         static var widgetSummary: String {
             tr(
                 "stocks.widget.summary",
-                "固钉最多三只标的，岛上展示现价、涨跌与当日分时"
+                "自选不设上限；屏底展示现价、涨跌与当日分时"
             )
         }
-        static func watchlistTitle(_ used: Int, _ max: Int) -> String {
+        static func watchlistTitle(_ used: Int) -> String {
             String(
-                format: tr("stocks.watchlist.title_format", "固钉席位（%d / %d）"),
-                used,
-                max
+                format: tr("stocks.watchlist.title_format", "自选标的（%d）"),
+                used
             )
         }
         static var dragHint: String {
@@ -1326,381 +1319,6 @@ enum L10n {
             tr("media.queue.unsupported", "当前播放源不支持读取列表")
         }
         static var routeEmpty: String { tr("media.route.empty", "未发现可用输出设备") }
-    }
-
-    // MARK: - Projects（控制台：端口 / 进程按项目释放）
-
-    enum Projects {
-        static var deckTitle: String { tr("projects.deck.title", "项目释放") }
-        static var widgetSummary: String {
-            tr("projects.widget.summary", "监视项目进程占用，结束后经岛内通知提示")
-        }
-        static var emptyState: String {
-            tr("projects.deck.empty", "未发现占用中的项目进程。可在设置中添加项目根目录。")
-        }
-        static var previewProjectName: String { tr("projects.preview.project_name", "Ridge") }
-        static var previewCommandBuild: String { tr("projects.preview.command_build", "xcodebuild") }
-        static var previewCommandDev: String { tr("projects.preview.command_dev", "vite") }
-        static var previewContainerDB: String { tr("projects.preview.container_db", "postgres") }
-        static var previewContainerCache: String { tr("projects.preview.container_cache", "redis") }
-        static var runningTitle: String { tr("projects.deck.running", "运行中进程") }
-        static var watchingTitle: String { tr("projects.deck.watching", "监视中进程") }
-        static var containersTitle: String { tr("projects.deck.containers", "容器 Docker") }
-        static var watchingEmpty: String {
-            tr("projects.deck.watching_empty", "在左侧点「监视」，进程结束后会在刘海处提示。")
-        }
-        static var watchAction: String { tr("projects.deck.watch_action", "监视") }
-        static var watchingActionOn: String { tr("projects.deck.watching_action_on", "监视中") }
-        static var releaseHelp: String {
-            tr("projects.deck.release_help", "结束该项目下可释放的进程与容器")
-        }
-        static var releaseItemHelp: String {
-            tr("projects.deck.release_item_help", "结束该命令进程")
-        }
-        static var cancelWatch: String { tr("projects.deck.cancel_watch", "取消监视") }
-        static var expandDetails: String { tr("projects.deck.expand_details", "展开更多") }
-        static var treeStreamLabel: String { tr("projects.deck.tree_stream", "TREE STREAM") }
-        static var watchingActiveLabel: String { tr("projects.deck.watching_active_label", "ACTIVE") }
-        static var durationLabel: String { tr("projects.deck.duration_label", "持续时长") }
-        static var cpuUsageLabel: String { tr("projects.deck.cpu_usage", "CPU 占用") }
-        static var memoryUsageLabel: String { tr("projects.deck.memory_usage", "物理内存") }
-        static var cpuLimitSuffix: String { tr("projects.deck.cpu_limit_suffix", "/ 限额 100%") }
-        static var autoNotifyOn: String {
-            tr("projects.deck.auto_notify_on", "异常自动通知已开启")
-        }
-        static func runningStats(_ projects: Int, _ processes: Int) -> String {
-            String(
-                format: tr("projects.deck.running_stats_format", "%d 工程 · %d 进程"),
-                projects,
-                processes
-            )
-        }
-        static func watchingActiveCount(_ count: Int) -> String {
-            String(format: tr("projects.deck.watching_active_count_format", "%d 活跃"), count)
-        }
-        static func commandCount(_ count: Int) -> String {
-            String(format: tr("projects.deck.command_count_format", "%d 命令"), count)
-        }
-        static func projectCPU(_ percent: Double) -> String {
-            String(format: tr("projects.deck.project_cpu_format", "∑ CPU %.1f%%"), percent)
-        }
-        static func processMeta(_ pid: Int32, _ cpu: Double, _ mem: String) -> String {
-            String(
-                format: tr("projects.deck.process_meta_format", "PID %d · CPU %.1f%% · %@"),
-                pid,
-                cpu,
-                mem
-            )
-        }
-        static func memoryPeakInline(_ text: String) -> String {
-            String(format: tr("projects.deck.memory_peak_inline_format", "(峰值 %@)"), text)
-        }
-        static func containersRunningBadge(_ count: Int) -> String {
-            String(format: tr("projects.deck.containers_running_badge_format", "%d 运行中"), count)
-        }
-        static var containerRestart: String { tr("projects.deck.container_restart", "重启") }
-        static var containerStop: String { tr("projects.deck.container_stop", "停止") }
-        static var containerRestarting: String {
-            tr("projects.deck.container_restarting", "正在重启容器…")
-        }
-        static func containerRestartDone(_ name: String) -> String {
-            String(format: tr("projects.deck.container_restart_done_format", "已重启 %@"), name)
-        }
-        static func containerRestartFailed(_ name: String) -> String {
-            String(format: tr("projects.deck.container_restart_failed_format", "重启 %@ 失败"), name)
-        }
-        static func containerPortBadge(_ ports: [Int]) -> String {
-            guard let first = ports.first else { return "" }
-            if ports.count == 1 {
-                return String(format: tr("projects.deck.container_port_badge_format", "%d"), first)
-            }
-            let text = ports.prefix(2).map(String.init).joined(separator: "/")
-            return text
-        }
-        static func containerResourceLine(_ cpu: Double, _ mem: String) -> String {
-            String(
-                format: tr("projects.deck.container_resource_format", "%.1f%% · %@"),
-                cpu,
-                mem
-            )
-        }
-        static func releaseDone(_ project: String) -> String {
-            String(format: tr("projects.deck.release_done_format", "已释放 %@"), project)
-        }
-        static func releasePartial(_ project: String, _ alive: Int) -> String {
-            String(
-                format: tr("projects.deck.release_partial_format", "%@ 仍有 %d 个进程未结束"),
-                project,
-                alive
-            )
-        }
-        static var containersEmpty: String {
-            tr("projects.deck.containers_empty", "当前没有运行中的容器。")
-        }
-        static var watchingHint: String {
-            tr("projects.deck.watching_hint", "计时从进程启动算起；结束后会提示成功或失败")
-        }
-        static func watchingCommand(_ command: String, _ project: String) -> String {
-            String(
-                format: tr("projects.deck.watching_command_format", "%@ · %@"),
-                command,
-                project
-            )
-        }
-        static var openLog: String { tr("projects.deck.open_log", "日志") }
-        static var viewLog: String { tr("projects.deck.view_log", "查看日志") }
-        static var logNotFound: String {
-            tr("projects.deck.log_not_found", "未找到该进程的日志文件")
-        }
-        static var logOpenFailed: String {
-            tr("projects.deck.log_open_failed", "无法打开日志文件")
-        }
-        static var watchOutcomeSuccess: String {
-            tr("projects.deck.watch_outcome_success", "执行成功")
-        }
-        static func watchOutcomeFailed(_ code: Int32) -> String {
-            String(format: tr("projects.deck.watch_outcome_failed_format", "执行失败（退出码 %d）"), code)
-        }
-        static func watchOutcomeSignaled(_ signal: Int32) -> String {
-            String(format: tr("projects.deck.watch_outcome_signaled_format", "被信号终止（%@）"), signalName(signal))
-        }
-        static var watchOutcomeUnknown: String {
-            tr("projects.deck.watch_outcome_unknown", "已结束")
-        }
-        private static func knownSignalName(_ signal: Int32) -> String? {
-            switch signal {
-            case 2: return "SIGINT"
-            case 9: return "SIGKILL"
-            case 15: return "SIGTERM"
-            default: return nil
-            }
-        }
-
-        private static func signalName(_ signal: Int32) -> String {
-            knownSignalName(signal) ?? "\(signal)"
-        }
-        static func resourceMemCPU(_ mem: String, _ cpu: String) -> String {
-            String(format: tr("projects.deck.resource_mem_cpu_format", "%@ · %@"), mem, cpu)
-        }
-        static func resourceMemCPUPorts(_ mem: String, _ cpu: String, _ ports: String) -> String {
-            String(
-                format: tr("projects.deck.resource_mem_cpu_ports_format", "%@ · %@ · %@"),
-                mem,
-                cpu,
-                ports
-            )
-        }
-        static func containersSummary(_ count: Int, _ mem: String) -> String {
-            String(
-                format: tr("projects.deck.containers_summary_format", "%d 个运行中 · 占用 %@"),
-                count,
-                mem
-            )
-        }
-        static func containersCountOnly(_ count: Int) -> String {
-            String(format: tr("projects.deck.containers_count_format", "%d 个运行中"), count)
-        }
-        static func groupCount(_ count: Int) -> String {
-            String(format: tr("projects.deck.group_count_format", "%d 组"), count)
-        }
-        static var refresh: String { tr("projects.deck.refresh", "刷新") }
-        static var release: String { tr("projects.deck.release", "释放") }
-        static var pause: String { tr("projects.deck.pause", "暂停") }
-        static var stop: String { tr("projects.deck.stop", "停止") }
-        static var show: String { tr("projects.deck.show", "查看") }
-        static var hide: String { tr("projects.deck.hide", "收起") }
-        static var releasing: String { tr("projects.deck.releasing", "释放中") }
-        static var unattributed: String { tr("projects.deck.unattributed", "未归属") }
-        static var viewOnly: String { tr("projects.deck.view_only", "仅查看") }
-        static var watchHelp: String { tr("projects.deck.watch_help", "结束后在灵动岛提示") }
-        static var watchNotificationTitle: String {
-            tr("projects.watch.notification_title", "开发进程已结束")
-        }
-        static var watchEndedTitle: String { tr("projects.deck.watch_ended_title", "已结束") }
-        static var watchEndedHeadline: String {
-            tr("projects.deck.watch_ended_headline", "进程已结束")
-        }
-        static var watchEndedDismiss: String { tr("projects.deck.watch_ended_dismiss", "知道了") }
-        static func watchEnded(_ project: String, _ label: String) -> String {
-            String(
-                format: tr("projects.watch.ended_format", "%@ · %@ 已结束"),
-                project,
-                label
-            )
-        }
-        static func watchEndedMessage(
-            _ project: String,
-            _ label: String,
-            _ outcome: ProjectWatchOutcome,
-            peakMemoryBytes: UInt64 = 0,
-            durationSeconds: TimeInterval = 0
-        ) -> String {
-            let parts = [
-                "\(project) / \(label)",
-                outcomeText(outcome),
-                durationSeconds > 0 ? durationText(durationSeconds) : nil,
-                peakMemoryBytes > 0 ? memoryPeak(peakMemoryBytes) : nil
-            ].compactMap { $0 }
-            return parts.joined(separator: " · ")
-        }
-        static func outcomeText(_ outcome: ProjectWatchOutcome) -> String {
-            switch outcome {
-            case .succeeded: return watchOutcomeSuccess
-            case .failed(let code): return watchOutcomeFailed(code)
-            case .signaled(let signal): return watchOutcomeSignaled(signal)
-            case .unknown: return watchOutcomeUnknown
-            }
-        }
-        static func memoryPeak(_ bytes: UInt64) -> String {
-            let text = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .memory)
-            return String(format: tr("projects.deck.memory_peak_format", "峰值 %@"), text)
-        }
-        static func memoryUsed(_ bytes: UInt64) -> String {
-            let text = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .memory)
-            return String(format: tr("projects.deck.memory_used_format", "内存 %@"), text)
-        }
-        static func durationText(_ seconds: TimeInterval) -> String {
-            let text: String
-            if seconds >= 60 {
-                let m = Int(seconds) / 60
-                let s = seconds.truncatingRemainder(dividingBy: 60)
-                text = String(format: "%d:%05.2f", m, s)
-            } else {
-                text = String(format: "%.2fs", seconds)
-            }
-            return String(format: tr("projects.deck.duration_format", "耗时 %@"), text)
-        }
-        /// 进程结束 tip 右翼紧凑耗时（稿 `6m12s`）。
-        static func tipDuration(_ seconds: TimeInterval) -> String {
-            let total = max(0, Int(seconds.rounded()))
-            if total >= 3600 {
-                let h = total / 3600
-                let m = (total % 3600) / 60
-                return "\(h)h\(m)m"
-            }
-            if total >= 60 {
-                let m = total / 60
-                let s = total % 60
-                return String(format: "%dm%02ds", m, s)
-            }
-            return "\(total)s"
-        }
-        /// 岛 tip 右翼短徽标：`exit 0` / `exit 1` / `SIGTERM`；勿用控制台长句。
-        static func exitTag(_ outcome: ProjectWatchOutcome) -> String {
-            switch outcome {
-            case .succeeded:
-                return tr("projects.deck.exit_tag_ok", "exit 0")
-            case .failed(let code):
-                return String(format: tr("projects.deck.exit_tag_code_format", "exit %d"), code)
-            case .signaled(let signal):
-                if let name = knownSignalName(signal) {
-                    return name
-                }
-                return String(format: tr("projects.deck.exit_tag_sig_format", "sig %d"), signal)
-            case .unknown:
-                return tr("projects.deck.exit_tag_ended", "ended")
-            }
-        }
-        static func statusBadge(_ outcome: ProjectWatchOutcome) -> String {
-            switch outcome {
-            case .succeeded:
-                return tr("projects.deck.status_badge_success", "成功")
-            case .failed, .signaled:
-                return tr("projects.deck.status_badge_failed", "失败")
-            case .unknown:
-                return tr("projects.deck.status_badge_ended", "已结束")
-            }
-        }
-        static func endedTitleCommand(_ label: String) -> String {
-            // 岛上标题只展示命令本身，不再追加「进程已结束」。
-            label
-        }
-        static func moreItems(_ count: Int) -> String {
-            String(format: tr("projects.deck.more_items_format", "另有 %d 项"), count)
-        }
-        static func processCount(_ count: Int) -> String {
-            String(format: tr("projects.deck.process_count_format", "%d 个进程"), count)
-        }
-        static func ports(_ ports: [Int]) -> String {
-            let text = ports.prefix(5).map(String.init).joined(separator: "、")
-            return String(format: tr("projects.deck.ports_format", "端口 %@"), text)
-        }
-        static var unknownProcess: String { tr("projects.deck.unknown_process", "未知进程") }
-        static var unknownContainer: String { tr("projects.deck.unknown_container", "未命名容器") }
-        static var imageLabel: String { tr("projects.deck.image_label", "镜像") }
-        static var rootsTitle: String { tr("projects.settings.roots_title", "项目扫描目录") }
-        static var rootsIntro: String {
-            tr(
-                "projects.settings.roots_intro",
-                "点「重新索引」可自动发现本机工程目录，也可手动添加。"
-            )
-        }
-        static var rootsEmpty: String {
-            tr(
-                "projects.settings.roots_empty",
-                "暂无扫描目录。可点「重新索引」或手动添加。"
-            )
-        }
-        static var addRoot: String { tr("projects.settings.add_root", "添加目录…") }
-        static var reindexRoots: String { tr("projects.settings.reindex_roots", "重新索引") }
-        static var reindexRunning: String {
-            tr("projects.settings.reindex_running", "正在索引…")
-        }
-        static func reindexDone(added: Int, roots: Int, projects: Int) -> String {
-            if roots == 0 {
-                return tr(
-                    "projects.settings.reindex_done_empty",
-                    "未发现可识别工程。可手动添加代码所在的父目录。"
-                )
-            }
-            return String(
-                format: tr(
-                    "projects.settings.reindex_done_format",
-                    "索引完成：新增 %d 个目录，共 %d 个目录 · %d 个工程"
-                ),
-                added,
-                roots,
-                projects
-            )
-        }
-        static var revealInFinder: String {
-            tr("projects.settings.reveal_in_finder", "在访达中定位")
-        }
-        static var removeRootA11y: String {
-            tr("projects.settings.remove_root_a11y", "移除此目录")
-        }
-        static func activeRootsBadge(_ count: Int) -> String {
-            String(format: tr("projects.settings.active_roots_badge_format", "%d 个生效目录"), count)
-        }
-        static func rootDetected(_ projects: Int) -> String {
-            String(format: tr("projects.settings.root_detected_format", "已检测到 %d 个工程"), projects)
-        }
-        static func rootDetectedWithRunning(_ projects: Int, _ processes: Int) -> String {
-            String(
-                format: tr(
-                    "projects.settings.root_detected_running_format",
-                    "已检测到 %d 个工程 · %d 个关联进程正在运行"
-                ),
-                projects,
-                processes
-            )
-        }
-        static func rootDetectedKinds(_ projects: Int, _ kindsLabel: String) -> String {
-            String(
-                format: tr("projects.settings.root_detected_kinds_format", "已检测到 %d 个 %@"),
-                projects,
-                kindsLabel
-            )
-        }
-        static var rootMissing: String {
-            tr("projects.settings.root_missing", "目录不存在或无法访问")
-        }
-        static var rootNoProjects: String {
-            tr("projects.settings.root_no_projects", "尚未检测到可识别的工程")
-        }
-        static var kindXcode: String { tr("projects.settings.kind_xcode", "Xcode") }
-        static var kindNodeRust: String { tr("projects.settings.kind_node_rust", "Node / Rust 模块") }
-        static var kindGenericRepos: String { tr("projects.settings.kind_generic", "通用仓库") }
     }
 
     // MARK: - HotKey / Capture widgets
@@ -2852,24 +2470,7 @@ enum L10n {
     enum IslandNotice {
         static var widgetName: String { tr("island_notice.widget.name", "岛内通知") }
         static var widgetSummary: String {
-            tr("island_notice.widget.summary", "通用瞬时通知（如监视结束），约三秒后收起")
-        }
-        static var endedHeadline: String { tr("island_notice.ended.headline", "进程已结束") }
-        static var endedSuccessHeadline: String {
-            tr("island_notice.ended.success_headline", "执行成功")
-        }
-        static var endedFailedHeadline: String {
-            tr("island_notice.ended.failed_headline", "执行失败")
-        }
-        static func headline(for outcome: ProjectWatchOutcome) -> String {
-            switch outcome {
-            case .succeeded: return endedSuccessHeadline
-            case .failed, .signaled: return endedFailedHeadline
-            case .unknown: return endedHeadline
-            }
-        }
-        static func accessibilityLabel(_ notice: ProjectWatchEndedNotice) -> String {
-            notice.message
+            tr("island_notice.widget.summary", "通用瞬时通知，约三秒后收起")
         }
     }
 
@@ -4133,7 +3734,6 @@ enum L10n {
         static var shelf: String { tr("control_center.shelf", "剪贴板历史") }
         static var stocks: String { tr("control_center.stocks", "股票行情") }
         static var volume: String { tr("control_center.volume", "输出音量") }
-        static var projects: String { tr("control_center.projects", "项目释放") }
         static var worldClockSection: String { tr("control_center.world_clock_section", "世界时钟") }
         static var peripheralsSection: String {
             tr("control_center.peripherals_section", "外设电量")

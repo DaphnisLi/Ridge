@@ -38,7 +38,7 @@ enum ResourceAppAggregator {
 
     /// 仅跑 `ps`（可在后台线程）。
     nonisolated static func loadProcesses() -> ProcessLoad {
-        let result = ProjectShell.run(
+        let result = ResourceShell.run(
             "/bin/ps",
             arguments: ["-axww", "-o", "pid=,ppid=,pcpu=,rss=,command="],
             timeout: 3

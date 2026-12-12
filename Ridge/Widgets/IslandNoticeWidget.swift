@@ -173,19 +173,8 @@ final class IslandNoticeWidget: IslandWidget {
             ])
             return
         }
-        // 一律按 tip id 撤槽。进程结束勿再经 `dismissWatchEnded()`：
-        // 控制台 `lastWatchEnded` 若仍是旧 id（或测试台从未写入），会撤错条，岛上 tip 永不消。
-        let payload: IslandNoticePayload? = {
-            if noticeCenter.slots.primary?.id == noticeID { return noticeCenter.slots.primary }
-            if noticeCenter.slots.secondary?.id == noticeID { return noticeCenter.slots.secondary }
-            return nil
-        }()
+        // 一律按 tip id 撤槽。
         noticeCenter.dismiss(id: noticeID)
-        var syncedWatchEnded = false
-        if case .processEnded(let notice)? = payload, notice.id == noticeID {
-            ProjectReleaseSession.shared.clearWatchEndedIfMatching(id: noticeID)
-            syncedWatchEnded = true
-        }
         dismissTasks[noticeID]?.cancel()
         dismissTasks[noticeID] = nil
         // 双槽时只撤一条，另一条仍在则保持上岛。
@@ -198,7 +187,6 @@ final class IslandNoticeWidget: IslandWidget {
             "id": noticeID,
             "reason": reason,
             "ms": Int(displayedNanoseconds / 1_000_000),
-            "processEndedSync": syncedWatchEnded,
             "remainPrimary": noticeCenter.slots.primary?.id ?? "",
             "remainSecondary": noticeCenter.slots.secondary?.id ?? ""
         ])
@@ -386,12 +374,6 @@ private struct IslandNoticeCardView: View {
         bareWingContent: Bool = false
     ) -> some View {
         switch payload {
-        case .processEnded(let notice):
-            ProcessEndedNoticeCard(
-                notice: notice,
-                flushSide: flushSide,
-                bareWingContent: bareWingContent
-            )
         case .ramPressure(let notice):
             RAMPressureNoticeCard(
                 notice: notice,
@@ -1150,188 +1132,3 @@ struct RAMPressureNoticeCard: View {
     }
 }
 
-/// 进程监视结束 tip（D）：稿「Sequoia 双翼」——左 `>_`+短名（无状态点），右仅 exit 徽标（无耗时）。
-/// 满岛左右 flush（盖住常驻，不并排半岛）。根视图禁止外圈 padding。
-struct ProcessEndedNoticeCard: View {
-    let notice: ProjectWatchEndedNotice?
-    var flushSide: IslandFlushWingStyle.Side? = nil
-    var bareWingContent: Bool = false
-
-    #if DEBUG
-    /// 测试台样式图鉴假数据。`flushSide` 时只出半岛自身半翼。
-    static func previewSample(
-        outcome: ProjectWatchOutcome,
-        compact: Bool = true,
-        flushSide: IslandFlushWingStyle.Side? = nil
-    ) -> some View {
-        _ = compact
-        let (message, codeHint): (String, String) = {
-            switch outcome {
-            case .succeeded: return (L10n.TestLab.processEndedSuccess, "ok")
-            case .failed: return (L10n.TestLab.processEndedFailure, "fail")
-            case .signaled: return (L10n.TestLab.processEndedFailure, "sig")
-            case .unknown: return (L10n.TestLab.processEndedFailure, "unk")
-            }
-        }()
-        let card = ProcessEndedNoticeCard(
-            notice: ProjectWatchEndedNotice(
-                id: "preview.process.\(codeHint)",
-                projectName: "Ridge Lab",
-                label: "dev server",
-                message: message,
-                endedAt: Date(),
-                outcome: outcome,
-                logPath: nil,
-                peakMemoryBytes: 120_000_000,
-                durationSeconds: 42
-            ),
-            flushSide: flushSide,
-            bareWingContent: flushSide != nil
-        )
-        if let flushSide {
-            return AnyView(
-                IslandFlushWingCapsule(side: flushSide, width: IslandChrome.dualFlushCompactWingWidth) {
-                    card
-                }
-            )
-        }
-        return AnyView(card)
-    }
-    #endif
-
-    private var outcome: ProjectWatchOutcome {
-        notice?.outcome ?? .unknown
-    }
-
-    private var canOpenLog: Bool {
-        guard let path = notice?.logPath, !path.isEmpty else { return false }
-        return FileManager.default.fileExists(atPath: path)
-    }
-
-    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
-
-    var body: some View {
-        Group {
-            if flushSide != nil {
-                trailingWingBody
-            } else if notice == nil {
-                Color.clear
-                    .frame(width: 1, height: 1)
-                    .accessibilityHidden(true)
-            } else if usesCapsulePresentation {
-                // 外接单 tip：左右内容并成一颗居中胶囊。
-                let wing = IslandChrome.dualFlushCompactWingWidth
-                HStack(spacing: 0) {
-                    leadingWingBody
-                        .frame(width: wing, height: IslandFlushWingStyle.height)
-                    trailingWingBody
-                        .frame(width: wing, height: IslandFlushWingStyle.height)
-                }
-                .frame(width: wing * 2, height: IslandFlushWingStyle.height)
-            } else {
-                IslandDualNotchWingRow(wingWidth: IslandChrome.dualFlushCompactWingWidth) {
-                    leadingWingBody
-                } right: {
-                    trailingWingBody
-                }
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            guard canOpenLog else { return }
-            AppLog.info("IslandNotice", "进程结束 tip 点击查看日志", [
-                "path": (notice?.logPath as NSString?)?.lastPathComponent ?? ""
-            ])
-            ProjectReleaseSession.shared.openEndedWatchLogs()
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            notice.map(L10n.IslandNotice.accessibilityLabel)
-                ?? L10n.IslandNotice.headline(for: outcome)
-        )
-        .accessibilityHint(canOpenLog ? L10n.Projects.viewLog : "")
-    }
-
-    /// 左翼：`>_` 与进程名紧贴靠左；名展不开则滚动（PRODUCT §2.3）。
-    private var leadingWingBody: some View {
-        let promptWidth: CGFloat = 18
-        let titleBudget = max(
-            0,
-            IslandChrome.dualFlushCompactWingWidth
-                - IslandFlushWingStyle.bareContentLeading
-                - IslandFlushWingStyle.bareContentTrailing
-                - promptWidth
-                - 4
-        )
-        return HStack(spacing: 0) {
-            HStack(spacing: 4) {
-                Text(">_")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(accent)
-                    .fixedSize(horizontal: true, vertical: false)
-                IslandCompactTitleMarquee(
-                    text: shortLabel,
-                    visibleWidth: titleBudget,
-                    fontSize: 11,
-                    fontWeight: .bold,
-                    fontDesign: .monospaced,
-                    foreground: .white,
-                    logTag: "IslandNotice"
-                )
-            }
-            Spacer(minLength: 0)
-        }
-        .islandBareFlushWingContent()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    /// 右翼：仅 exit 徽标，翼内居中（PRODUCT：不画耗时；禁贴左/贴右）。
-    private var trailingWingBody: some View {
-        exitBadge
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-    }
-
-    private var exitBadge: some View {
-        Text(L10n.Projects.exitTag(outcome))
-            .font(.system(size: 10, weight: .bold, design: .monospaced))
-            .foregroundStyle(accent)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(tagBackground)
-            )
-            .fixedSize()
-    }
-
-    /// 翼宽紧：取 label 末段首词（`dev server` → `dev`）。
-    private var shortLabel: String {
-        let raw = (notice?.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !raw.isEmpty else {
-            return notice?.projectName ?? "…"
-        }
-        let base = (raw as NSString).lastPathComponent
-        if let space = base.firstIndex(of: " ") {
-            return String(base[..<space])
-        }
-        return base
-    }
-
-    private var accent: Color {
-        switch outcome {
-        case .succeeded: return IslandFlushWingStyle.accentSuccess
-        case .failed: return IslandFlushWingStyle.accentDanger
-        case .signaled: return IslandFlushWingStyle.accentWarning
-        case .unknown: return Color.white.opacity(0.55)
-        }
-    }
-
-    private var tagBackground: Color {
-        switch outcome {
-        case .succeeded: return Color(red: 0.02, green: 0.14, blue: 0.08)
-        case .failed: return Color(red: 0.22, green: 0.04, blue: 0.05)
-        case .signaled: return Color(red: 0.20, green: 0.12, blue: 0.02)
-        case .unknown: return Color.white.opacity(0.10)
-        }
-    }
-}

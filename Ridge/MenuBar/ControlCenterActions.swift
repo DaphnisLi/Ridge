@@ -8,7 +8,6 @@ enum ControlCenterActions {
         case shelf
         case stocks
         case volume
-        case projects
 
         var id: String { rawValue }
     }

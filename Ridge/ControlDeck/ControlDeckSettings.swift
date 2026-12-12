@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 控制台：最多一个，与小组件库分离；放功能性磁贴（音量、货架、项目释放等），不承载会议等内容型页。
+/// 控制台：最多一个，与小组件库分离；放功能性磁贴（音量、货架等），不承载会议等内容型页。
 @MainActor
 final class ControlDeckSettings: ObservableObject {
     static let shared = ControlDeckSettings()
@@ -12,12 +12,11 @@ final class ControlDeckSettings: ObservableObject {
     static let pageID: WidgetID = pageIDPrefix
 
     /// 已落地、可上岛的模块 id。
-    static let liveModuleIDs: Set<String> = ["shelf", "volume", "projects", "battery"]
+    static let liveModuleIDs: Set<String> = ["shelf", "volume", "battery"]
 
     enum Pane: String, CaseIterable, Identifiable {
         case shelf
         case volume
-        case projects
         case battery
 
         var id: String { rawValue }
@@ -26,7 +25,6 @@ final class ControlDeckSettings: ObservableObject {
             switch self {
             case .shelf: return L10n.ControlDeck.moduleShelf
             case .volume: return L10n.ControlDeck.moduleVolume
-            case .projects: return L10n.ControlDeck.moduleProjects
             case .battery: return L10n.ControlDeck.moduleBattery
             }
         }
@@ -98,12 +96,6 @@ final class ControlDeckSettings: ObservableObject {
                 id: "volume",
                 title: L10n.ControlDeck.moduleVolume,
                 symbol: "speaker.wave.2.fill",
-                isLive: true
-            ),
-            .init(
-                id: "projects",
-                title: L10n.ControlDeck.moduleProjects,
-                symbol: "hammer.fill",
                 isLive: true
             ),
             // battery 已撤库卡 / 岛页（PRODUCT §6）；保留 Pane 枚举兼容旧 id，不再进 planned 列表。
@@ -258,14 +250,6 @@ final class ControlDeckSettings: ObservableObject {
                 SoundSession.shared.start()
             }
         }
-        if id == "projects" {
-            if enabled {
-                ProjectReleaseSession.shared.start()
-            } else {
-                ProjectReleaseSession.shared.stop()
-            }
-        }
-
         guard Self.liveModuleIDs.contains(id) else { return }
 
         let anyOn = Self.anyLiveModuleEnabled(moduleEnabled)

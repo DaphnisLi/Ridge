@@ -39,18 +39,9 @@ final class IslandTestLabTests: XCTestCase {
             UInt64(1.5 * 1_000_000_000)
         )
 
-        let notice = ProjectWatchEndedNotice(
-            id: "lab.process.test",
-            projectName: "Lab",
-            label: "sleep",
-            message: "ok",
-            endedAt: Date(),
-            outcome: .succeeded,
-            logPath: nil,
-            peakMemoryBytes: 0,
-            durationSeconds: 1
+        let payload = IslandNoticePayload.moveReminder(
+            .init(id: "lab.move.test", activeMinutes: 30, restMinutes: 5)
         )
-        let payload = IslandNoticePayload.processEnded(notice)
         XCTAssertEqual(payload.autoDismissNanoseconds, UInt64(1.5 * 1_000_000_000))
     }
 

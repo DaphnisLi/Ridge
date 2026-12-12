@@ -31,7 +31,7 @@ enum ControlCenterChrome {
     /// 屏底弹层内容（玻璃）高度。
     static let bottomSheetHeight: CGFloat = 200
     /// 落定后内容底边离程序坞上沿的空隙（勿过大，内容贴坞上沿）。
-    static let bottomSheetDockClearance: CGFloat = 6
+    static let bottomSheetDockClearance: CGFloat = 3
     /// 相对可见区宽度比例（水平居中）。
     static let bottomSheetWidthFraction: CGFloat = 0.80
     /// 屏底弹层左上 / 右上圆角（底边直角）。
@@ -78,7 +78,7 @@ enum ControlCenterChrome {
     static let bottomSheetTertiaryText = Color.white.opacity(0.55)
     static let bottomSheetHairline = Color.white.opacity(0.14)
     /// 剪贴板历史每行格子数（先填满一行再换行）。
-    static let bottomSheetClipboardColumns: Int = 2
+    static let bottomSheetClipboardColumns: Int = 3
     static let bottomSheetClipboardGridSpacing: CGFloat = 6
     /// 搜索框与右侧类型筛选的间距。
     static let bottomSheetClipboardFilterLeadingGap: CGFloat = 14
@@ -89,9 +89,9 @@ enum ControlCenterChrome {
     /// 筛选悬停 tip：黑底不透明（对齐专注热力格）。
     static let bottomSheetClipboardFilterTipOpacity: CGFloat = 0.72
     /// tip 相对钮顶上移（负值；贴近钮，勿过大导致顶栏裁切）。
-    static let bottomSheetClipboardFilterTipOffsetY: CGFloat = -16
-    /// 顶栏上内边距：须 ≥ tip 露出高度，避免气泡被裁。
-    static let bottomSheetClipboardToolbarTopPadding: CGFloat = 28
+    static let bottomSheetClipboardFilterTipOffsetY: CGFloat = -24
+    /// 顶栏上内边距：须盖住 tip 顶缘（≈|offsetY|），避免气泡被裁；勿过大空顶。
+    static let bottomSheetClipboardToolbarTopPadding: CGFloat = 30
     /// 列表左右内留：给点按 scale 回弹留空，禁被滚动视口硬裁。
     static let bottomSheetClipboardBounceInset: CGFloat = 10
     /// 剪贴板页左右外边距（勿过大造成无意义「左边框」感）。
@@ -527,6 +527,128 @@ enum ControlCenterGlassInteractivity {
 
 /// 同 `ControlCenterClearGlassBackground`（胶囊）。
 typealias ControlCenterClearGlassCapsule = ControlCenterClearGlassBackground
+
+/// 屏底混音台等内容大块：圆角矩形玻璃（令牌与胶囊磁贴同套，外形非胶囊）。
+enum ControlCenterRoundedGlassChrome {
+    static let panelCornerRadius: CGFloat = 14
+    static let cardCornerRadius: CGFloat = 12
+    /// 屏底股票行情单卡：长方形小圆角（禁胶囊半圆端）。
+    static let stockCardCornerRadius: CGFloat = 10
+}
+
+/// 圆角矩形 clear 玻璃 + 淡黑罩 + 反射（复用磁贴令牌；**不**改胶囊磁贴外形）。
+struct ControlCenterClearGlassRoundedRect: View {
+    var cornerRadius: CGFloat = ControlCenterRoundedGlassChrome.panelCornerRadius
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        GeometryReader { _ in
+            ZStack {
+                if #available(macOS 26.0, *) {
+                    Color.clear
+                        .glassEffect(.clear, in: shape)
+                        .allowsHitTesting(false)
+                } else {
+                    ControlCenterDesktopGlassView(cornerRadius: cornerRadius)
+                        .allowsHitTesting(false)
+                }
+                shape
+                    .fill(tileSmokeGradient)
+                    .allowsHitTesting(false)
+                shape
+                    .fill(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white.opacity(ControlCenterChrome.tileSheenTopOpacity), location: 0),
+                                .init(color: .white.opacity(ControlCenterChrome.tileSheenMidOpacity), location: 0.3),
+                                .init(color: .clear, location: 0.58)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .allowsHitTesting(false)
+                shape
+                    .fill(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0.62),
+                                .init(color: .black.opacity(ControlCenterChrome.tileInnerBottomShade), location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .allowsHitTesting(false)
+            }
+            .clipShape(shape)
+            .allowsHitTesting(false)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private var tileSmokeGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.black.opacity(ControlCenterChrome.tileGlassTintTopOpacity),
+                Color.black.opacity(ControlCenterChrome.tileGlassTintBottomOpacity)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+/// 圆角矩形玻璃缘线（上下高光；与胶囊磁贴同透明度令牌）。
+struct ControlCenterRoundedRectEdgeHairlinesOverlay: View {
+    var cornerRadius: CGFloat = ControlCenterRoundedGlassChrome.panelCornerRadius
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if !ControlCenterChrome.tileEdgeHairlineColorless,
+           ControlCenterChrome.tileEdgeHairlineOpacityVertical > 0.001
+        {
+            ZStack {
+                shape
+                    .strokeBorder(
+                        Color.white.opacity(ControlCenterChrome.tileReflectionGlowOpacity),
+                        lineWidth: ControlCenterChrome.tileReflectionGlowWidth
+                    )
+                    .blur(radius: ControlCenterChrome.tileReflectionGlowBlur)
+                    .mask {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white, location: 0),
+                                .init(color: .clear, location: ControlCenterChrome.tileReflectionGlowFade),
+                                .init(color: .white, location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    .allowsHitTesting(false)
+                shape
+                    .strokeBorder(
+                        Color.white.opacity(ControlCenterChrome.tileEdgeHairlineOpacityVertical),
+                        lineWidth: ControlCenterChrome.tileEdgeHairlineWidth
+                    )
+                    .mask {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white, location: 0),
+                                .init(color: .clear, location: 0.5),
+                                .init(color: .white, location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    .allowsHitTesting(false)
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
 
 /// 圆角矩形边线采样：直线等宽；仅弧段带 taper（1=满宽，0=端点收尽）。
 enum RoundedRectArcHairline {

@@ -88,7 +88,7 @@ struct StockWidgetConfigSection: View {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .fill(SettingsChrome.primary.opacity(0.12))
                             )
-                        Text(L10n.Stocks.watchlistTitle(settings.pins.count, StockSettings.maxPins))
+                        Text(L10n.Stocks.watchlistTitle(settings.pins.count))
                             .font(SettingsChrome.Font.sectionTitle)
                             .foregroundStyle(SettingsChrome.onSurface)
                     }
@@ -112,13 +112,12 @@ struct StockWidgetConfigSection: View {
                                 .padding(.vertical, 8)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(settings.isFull ? SettingsChrome.outline : SettingsChrome.primary)
+                                        .fill(SettingsChrome.primary)
                                 )
                         }
                         .buttonStyle(.plain)
                         .disabled(
-                            settings.isFull
-                                || searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         )
                     }
 
@@ -151,9 +150,9 @@ struct StockWidgetConfigSection: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
-                    .scrollDisabled(true)
+                    .scrollDisabled(settings.pins.count <= 5)
                     .environment(\.defaultMinListRowHeight, 56)
-                    .frame(height: CGFloat(settings.pins.count) * 72)
+                    .frame(height: min(CGFloat(settings.pins.count) * 72, 360))
                 }
             }
             .padding(SettingsChrome.Spacing.cardPadding)
@@ -269,16 +268,15 @@ struct StockWidgetConfigSection: View {
             } label: {
                 Text(L10n.Stocks.add)
                     .font(SettingsChrome.Font.chip)
-                    .foregroundStyle(settings.isFull ? SettingsChrome.outline : Color.white)
+                    .foregroundStyle(Color.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(settings.isFull ? SettingsChrome.surfaceContainer : SettingsChrome.primary)
+                            .fill(SettingsChrome.primary)
                     )
             }
             .buttonStyle(.plain)
-            .disabled(settings.isFull)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

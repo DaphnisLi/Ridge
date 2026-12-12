@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// 控制中心快捷磁贴 + 底栏常驻显隐（PRODUCT §6.1 编辑控制）。
+/// 控制中心快捷磁贴 + 底栏常驻显隐 / 顺序（PRODUCT §6.1 编辑控制）。
 @MainActor
 final class ControlCenterLayoutStore: ObservableObject {
     static let shared = ControlCenterLayoutStore()
@@ -11,7 +11,12 @@ final class ControlCenterLayoutStore: ObservableObject {
         .screenshot, .screenRecord,
         .countUp, .countdown,
         .shelf, .stocks,
-        .volume, .projects
+        .volume
+    ]
+
+    /// 默认：世界时钟在上、外设在下。
+    static let defaultResidentOrder: [ControlCenterResidentID] = [
+        .worldClock, .peripherals
     ]
 
     private enum Key {
@@ -19,10 +24,13 @@ final class ControlCenterLayoutStore: ObservableObject {
         static let hidden = "controlCenter.tileHiddenOrder.v1"
         static let showsPeripherals = "controlCenter.showsPeripherals.v1"
         static let showsWorldClock = "controlCenter.showsWorldClock.v1"
+        static let residentOrder = "controlCenter.residentOrder.v1"
     }
 
     @Published private(set) var visibleOrder: [MenuControlCenterTileID]
     @Published private(set) var hiddenOrder: [MenuControlCenterTileID]
+    /// 底栏常驻纵向顺序（含已隐藏项；渲染时再按显隐过滤）。
+    @Published private(set) var residentOrder: [ControlCenterResidentID]
     /// 底栏外设电量区是否显示（默认开）。
     @Published private(set) var showsPeripherals: Bool
     /// 底栏世界时钟摘要是否显示（默认开）。
@@ -34,11 +42,13 @@ final class ControlCenterLayoutStore: ObservableObject {
         let loaded = Self.load()
         visibleOrder = loaded.visible
         hiddenOrder = loaded.hidden
+        residentOrder = loaded.residentOrder
         showsPeripherals = loaded.showsPeripherals
         showsWorldClock = loaded.showsWorldClock
         AppLog.debug("ControlCenter", "磁贴布局已加载", [
             "visible": visibleOrder.count,
             "hidden": hiddenOrder.count,
+            "residents": residentOrder.map(\.rawValue).joined(separator: ","),
             "peripherals": showsPeripherals ? 1 : 0,
             "worldClock": showsWorldClock ? 1 : 0
         ])
@@ -51,6 +61,16 @@ final class ControlCenterLayoutStore: ObservableObject {
 
     var hiddenRows: [[MenuControlCenterTileID]] {
         Self.chunk(hiddenOrder, size: 2)
+    }
+
+    /// 底栏显示中的常驻（按 `residentOrder`）。
+    var visibleResidents: [ControlCenterResidentID] {
+        residentOrder.filter { isResidentVisible($0) }
+    }
+
+    /// 底栏未显示的常驻（编辑态未显示区；按 `residentOrder`）。
+    var hiddenResidents: [ControlCenterResidentID] {
+        residentOrder.filter { !isResidentVisible($0) }
     }
 
     /// 未显示区是否有内容（磁贴或常驻）。
@@ -132,17 +152,23 @@ final class ControlCenterLayoutStore: ObservableObject {
     }
 
     /// 同区拖排：把 `dragged` 移到 `target` 位置。
+    /// - Parameter persistNow: 拖动过程中的即时让位传 `false`，松手再 `persistPendingLayout()`。
     @discardableResult
-    func move(dragged: MenuControlCenterTileID, onto target: MenuControlCenterTileID) -> Bool {
+    func move(
+        dragged: MenuControlCenterTileID,
+        onto target: MenuControlCenterTileID,
+        persistNow: Bool = true
+    ) -> Bool {
         if let from = visibleOrder.firstIndex(of: dragged),
            let to = visibleOrder.firstIndex(of: target),
            from != to
         {
             visibleOrder.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
-            persist()
+            if persistNow { persist() }
             AppLog.info("ControlCenter", "显示区重排", [
                 "id": dragged.rawValue,
-                "onto": target.rawValue
+                "onto": target.rawValue,
+                "live": persistNow ? 0 : 1
             ])
             return true
         }
@@ -151,19 +177,63 @@ final class ControlCenterLayoutStore: ObservableObject {
            from != to
         {
             hiddenOrder.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
-            persist()
+            if persistNow { persist() }
             AppLog.info("ControlCenter", "隐藏区重排", [
                 "id": dragged.rawValue,
-                "onto": target.rawValue
+                "onto": target.rawValue,
+                "live": persistNow ? 0 : 1
             ])
             return true
         }
         return false
     }
 
+    /// 底栏常驻同区拖排（显示↔显示 / 隐藏↔隐藏）；不与磁贴混排。
+    @discardableResult
+    func moveResident(
+        dragged: ControlCenterResidentID,
+        onto target: ControlCenterResidentID,
+        persistNow: Bool = true
+    ) -> Bool {
+        guard dragged != target else { return false }
+        let draggedVisible = isResidentVisible(dragged)
+        let targetVisible = isResidentVisible(target)
+        guard draggedVisible == targetVisible else {
+            AppLog.debug("ControlCenter", "拒绝跨区拖拽常驻", [
+                "id": dragged.rawValue,
+                "onto": target.rawValue
+            ])
+            return false
+        }
+        guard let from = residentOrder.firstIndex(of: dragged),
+              let to = residentOrder.firstIndex(of: target),
+              from != to
+        else { return false }
+        residentOrder.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+        if persistNow {
+            persist()
+            ControlCenterPanelController.shared.relayoutMainIfPresented(reason: "moveResident")
+        }
+        AppLog.info("ControlCenter", "常驻重排", [
+            "id": dragged.rawValue,
+            "onto": target.rawValue,
+            "order": residentOrder.map(\.rawValue).joined(separator: ","),
+            "live": persistNow ? 0 : 1
+        ])
+        return true
+    }
+
+    /// 拖排松手：写入顺序；常驻高度可能变，顺带重测面板。
+    func persistPendingLayout(reason: String) {
+        persist()
+        ControlCenterPanelController.shared.relayoutMainIfPresented(reason: reason)
+        AppLog.debug("ControlCenter", "拖排已落盘", ["reason": reason])
+    }
+
     func restoreDefaults() {
         visibleOrder = Self.defaultVisibleOrder
         hiddenOrder = []
+        residentOrder = Self.defaultResidentOrder
         showsPeripherals = true
         showsWorldClock = true
         persist()
@@ -176,6 +246,7 @@ final class ControlCenterLayoutStore: ObservableObject {
     private func persist() {
         UserDefaults.standard.set(visibleOrder.map(\.rawValue), forKey: Key.visible)
         UserDefaults.standard.set(hiddenOrder.map(\.rawValue), forKey: Key.hidden)
+        UserDefaults.standard.set(residentOrder.map(\.rawValue), forKey: Key.residentOrder)
         UserDefaults.standard.set(showsPeripherals, forKey: Key.showsPeripherals)
         UserDefaults.standard.set(showsWorldClock, forKey: Key.showsWorldClock)
     }
@@ -183,6 +254,7 @@ final class ControlCenterLayoutStore: ObservableObject {
     private static func load() -> (
         visible: [MenuControlCenterTileID],
         hidden: [MenuControlCenterTileID],
+        residentOrder: [ControlCenterResidentID],
         showsPeripherals: Bool,
         showsWorldClock: Bool
     ) {
@@ -198,9 +270,12 @@ final class ControlCenterLayoutStore: ObservableObject {
             guard UserDefaults.standard.object(forKey: Key.showsWorldClock) != nil else { return true }
             return UserDefaults.standard.bool(forKey: Key.showsWorldClock)
         }()
+        let residents = sanitizeResidentOrder(
+            (UserDefaults.standard.array(forKey: Key.residentOrder) as? [String]) ?? []
+        )
 
         if storedVisible.isEmpty, storedHidden.isEmpty {
-            return (defaultVisibleOrder, [], peripherals, worldClock)
+            return (defaultVisibleOrder, [], residents, peripherals, worldClock)
         }
 
         var visible = storedVisible.compactMap(MenuControlCenterTileID.init(rawValue:))
@@ -217,7 +292,21 @@ final class ControlCenterLayoutStore: ObservableObject {
         // 剔除已废弃 id。
         visible = visible.filter { all.contains($0) }
         hidden = hidden.filter { all.contains($0) }
-        return (visible, hidden, peripherals, worldClock)
+        return (visible, hidden, residents, peripherals, worldClock)
+    }
+
+    /// 校验常驻顺序：去重、补缺、剔废；空则默认。
+    static func sanitizeResidentOrder(_ raw: [String]) -> [ControlCenterResidentID] {
+        let all = ControlCenterResidentID.allCases
+        var order = raw.compactMap(ControlCenterResidentID.init(rawValue:))
+        var seen = Set<ControlCenterResidentID>()
+        order = order.filter { seen.insert($0).inserted }
+        for id in all where !seen.contains(id) {
+            order.append(id)
+            seen.insert(id)
+        }
+        order = order.filter { all.contains($0) }
+        return order.isEmpty ? defaultResidentOrder : order
     }
 
     static func chunk(_ ids: [MenuControlCenterTileID], size: Int) -> [[MenuControlCenterTileID]] {

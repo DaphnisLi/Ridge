@@ -24,7 +24,6 @@ struct IslandTestLabPane: View {
                 aiCard
                 moveCard
                 ramCard
-                processCard
                 peripheralCard
                 macBatteryCard
                 networkLinkCard
@@ -183,36 +182,6 @@ struct IslandTestLabPane: View {
             sectionLabel(L10n.TestLab.sectionStates)
             buttonRow([
                 (L10n.TestLab.tipRAM, { harness.presentRAMTip() })
-            ])
-        }
-    }
-
-    // MARK: Process
-
-    private var processCard: some View {
-        labCard(title: L10n.TestLab.processTitle, symbol: "terminal", subtitle: L10n.TestLab.processSubtitle) {
-            if let pid = harness.lastLaunchedPID {
-                Text(L10n.TestLab.processLastPID(Int(pid)))
-                    .font(SettingsChrome.Font.monoCaption)
-                    .foregroundStyle(SettingsChrome.onSurfaceVariant)
-            }
-            IslandTestLabGallerySamples(component: .process)
-            sectionLabel(L10n.TestLab.sectionStates)
-            buttonGrid([
-                (L10n.TestLab.galleryProcessOK, {
-                    harness.presentProcessEndedTip(outcome: .succeeded)
-                }),
-                (L10n.TestLab.galleryProcessFail, {
-                    harness.presentProcessEndedTip(outcome: .failed(code: 1))
-                }),
-                (L10n.TestLab.galleryProcessSignal, {
-                    harness.presentProcessEndedTip(outcome: .signaled(signal: 15))
-                })
-            ])
-            sectionLabel(L10n.TestLab.sectionTools)
-            buttonGrid([
-                (L10n.TestLab.processLaunchSleep, { harness.launchSleepAndWatch(seconds: 12) }),
-                (L10n.TestLab.processLaunchDocker, { harness.launchDockerAndWatch(seconds: 15) })
             ])
         }
     }

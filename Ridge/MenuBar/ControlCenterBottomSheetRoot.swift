@@ -58,8 +58,6 @@ struct ControlCenterBottomSheetRoot: View {
                         )
                     case .volume:
                         SoundMixerDeckView()
-                    case .projects:
-                        ProjectReleaseDeckView()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -86,8 +84,6 @@ struct ControlCenterBottomSheetRoot: View {
                 StockSession.shared.start()
             case .volume:
                 SoundSession.shared.start()
-            case .projects:
-                ProjectReleaseSession.shared.start()
             }
         }
     }
@@ -139,7 +135,6 @@ struct ControlCenterBottomSheetRoot: View {
         case .shelf: return L10n.ControlCenter.shelf
         case .stocks: return L10n.ControlCenter.stocks
         case .volume: return L10n.ControlCenter.volume
-        case .projects: return L10n.ControlCenter.projects
         }
     }
 
@@ -151,8 +146,6 @@ struct ControlCenterBottomSheetRoot: View {
             return "builtin.stocks"
         case .volume:
             return ControlDeckSettings.pageIDPrefix + ".volume"
-        case .projects:
-            return ControlDeckSettings.pageIDPrefix + ".projects"
         }
     }
 

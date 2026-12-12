@@ -470,7 +470,7 @@ final class ResourceMonitorSession: ObservableObject {
         AppLog.info("ResourceMonitor", "开始尽力回收内存")
         Task.detached(priority: .userInitiated) {
             let before = ResourceSystemMetrics.memory().usedBytes
-            let result = ProjectShell.run("/usr/sbin/purge", arguments: [], timeout: 8)
+            let result = ResourceShell.run("/usr/sbin/purge", arguments: [], timeout: 8)
             let after = ResourceSystemMetrics.memory().usedBytes
             let freed = before > after ? before - after : 0
             await MainActor.run {

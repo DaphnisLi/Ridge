@@ -169,7 +169,7 @@
 - **occurrences:** 4（2026-11-17：音乐×专注并存规则；同日固化取色/会议>播放>专注>C 与 C 盖右翼专注；**2026-12-04：D 改满岛覆盖常驻，半岛仅会议/下载/计时/音乐**；**2026-12-06：半岛五员按序取前两翼，会议+音乐并排，复制不挤更高右翼；LayoutMatrix → v10**）
 - **症状:** 改布局只测几条组合，其它格（会议+播放+专注+D 等）易漏改、行为漂移；D 误与常驻并排半岛；**会议满岛盖播放导致无法左右共享**
 - **根因倾向:** 布局是多维真值表，零散 assert 盖不全；新增 tip case 不进契约表；Locked 矩阵滞后于 PRODUCT §3
-- **防护:** `IslandNoticeLayoutMatrixTests`：A×会议×播放×下载×专注×已复制 共 64 格；全部 tip 契约穷尽 switch；投递/FIFO/独占；**半岛五员取前二（高左次右）**；**已复制不挤更高右翼**；**其它 D 满岛盖常驻再恢复**；**权重阶梯**（A > 满岛非复制 D > 半岛会议>下载>计时>音乐>已复制）；RAM/进程结束满岛紧凑翼；`LockedInvariants.LayoutMatrix` v10
+- **防护:** `IslandNoticeLayoutMatrixTests`：A×会议×播放×下载×专注×已复制 共 64 格；全部 tip 契约穷尽 switch；投递/FIFO/独占；**半岛五员取前二（高左次右）**；**已复制不挤更高右翼**；**其它 D 满岛盖常驻再恢复**；**权重阶梯**（A > 满岛非复制 D > 半岛会议>下载>计时>音乐>已复制）；RAM 窄翼 tip；`LockedInvariants.LayoutMatrix` v10
 - **相关代码:** `IslandNoticeSlotPolicy.resolvedLayout`、`LockedInvariants.LayoutMatrix`、`IslandNoticePayload`、`IslandContentView` 常驻双翼跟 layout
 - **自动化:** `test_islandNoticeLayoutMatrix_*`（进 recurring 套件）
 
@@ -508,25 +508,11 @@
 - **相关代码:** `RAMPressureNoticeCard`、`ResourceMonitorSession.muteAlerts30m`、`IslandNoticeWidget.hide`  
 - **自动化建议:** 可选：mute 后 slots 无 ramPressure，且 hide 在 transient 残留时仍 collapse
 
-### process-ended-tip-stale-dismiss — 进程结束 tip 不自动消失
-
-### mac-battery-tip-miss-on-ac — 本机插电看不到 tip
+### process-ended-tip-stale-dismiss — 进程结束 tip 不自动消失（功能已移除）
 
 - **recurring:** false  
-- **occurrences:** 1（2026-11-22：优化充电 AC attached / not charging；仅认 `isCharging` 边沿；会话未在启动拉起）  
-- **症状:** 已开「本机电池」、笔记本已接电，岛上无充电 tip；日志无 `MacBattery` 投递  
-- **根因倾向:** 把「正在充电」当「插入电源」；优化充电暂停时 `isCharging=false`；未订阅 IOPS 电源变化、启动未 `start` 会话  
-- **防护:** 以 AC 接电边沿触发充电 tip；`IOPSNotification` + AppDelegate 启用时启动会话；设置页可试投样张  
-- **自动化:** 不强制（occurrences=1）
-
-
-- **recurring:** false  
-- **occurrences:** 1（2026-11-22：测试台进程结束 tip 挂住；正式路径在 `lastWatchEnded` 旧 id 时同病）  
-- **症状:** 约 3s 后应自动收的进程结束 tip（含测试台）一直不消  
-- **根因倾向:** `finishDismiss` 对 `.processEnded` 只调 `dismissWatchEnded()`，按控制台 `lastWatchEnded.id` 撤槽；测试台 tip 另有 id、或控制台仍留着旧 ended → 撤错条，岛上 tip 残留  
-- **防护:** 自动收起一律 `IslandNoticeCenter.dismiss(id: tipID)`；再 `clearWatchEndedIfMatching` 仅同源清控制台；`ProjectWatchEndedDismissSync`  
-- **相关代码:** `IslandNoticeWidget.finishDismiss`、`ProjectReleaseSession.clearWatchEndedIfMatching`  
-- **自动化建议:** `test_islandNoticeBehavior_processEndedDismissByTipIDNotStaleLocal`（occurrences=1，不强制每次跑）
+- **occurrences:** 1（2026-11-22）  
+- **状态:** 2026-12-12 已随「项目释放 / 进程监视 tip」整功能下线；条目保留作历史，不再维护自动化。  
 
 ### mac-battery-tip-miss-on-ac — 本机插电看不到 tip
 

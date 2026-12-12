@@ -1,15 +1,12 @@
 #if DEBUG
-import Darwin
 import Foundation
 
-/// 岛测试台中枢：编排专注快进、会议播种、进程、外设、控制台与组合剧本。
+/// 岛测试台中枢：编排专注快进、会议播种、外设、控制台与组合剧本。
 @MainActor
 final class IslandTestHarness: ObservableObject {
     static let shared = IslandTestHarness()
 
     @Published private(set) var statusMessage: String = ""
-    @Published private(set) var lastLaunchedPID: Int32?
-
     private init() {}
 
     // MARK: - Status
@@ -19,7 +16,7 @@ final class IslandTestHarness: ObservableObject {
         AppLog.info("TestLab", message)
     }
 
-    /// 一键清掉测试台留下的运行时数据（tip / 假媒体 / 外设注入 / 监视 / 测试会议 / 专注快进等）。
+    /// 一键清掉测试台留下的运行时数据（tip / 假媒体 / 外设注入 / 测试会议 / 专注快进等）。
     func clearAllTestData() {
         AppLog.warn("TestLab", "一键清除测试数据开始")
 
@@ -33,18 +30,6 @@ final class IslandTestHarness: ObservableObject {
 
         FocusTimerSession.shared.debugEnterPicking()
         FocusTimerSession.shared.dismissCompletion()
-
-        let projects = ProjectReleaseSession.shared
-        for watch in projects.watches {
-            projects.stopWatch(watch)
-        }
-        projects.dismissWatchEnded()
-
-        if let pid = lastLaunchedPID {
-            _ = kill(pid, SIGTERM)
-            lastLaunchedPID = nil
-            AppLog.info("TestLab", "已向测试进程发 SIGTERM", ["pid": pid])
-        }
 
         do {
             let n = try IslandTestLabMeetingSeeder.cleanupAll()
@@ -176,81 +161,6 @@ final class IslandTestHarness: ObservableObject {
         }
         session.finishEarly()
         note(L10n.TestLab.statusFocusEnded)
-    }
-
-    // MARK: - Process
-
-    func launchSleepAndWatch(seconds: Int = 12) {
-        do {
-            let launched = try IslandTestLabProcessLauncher.launchSleep(seconds: seconds)
-            lastLaunchedPID = launched.pid
-            ProjectReleaseSession.shared.debugStartWatch(
-                pid: launched.pid,
-                label: launched.label,
-                projectName: "Ridge Lab"
-            )
-            ControlDeckSettings.shared.setModuleEnabled("projects", true)
-            note(L10n.TestLab.statusProcessWatching(Int(launched.pid), seconds))
-        } catch {
-            note(error.localizedDescription)
-        }
-    }
-
-    func launchDockerAndWatch(seconds: Int = 15) {
-        do {
-            let launched = try IslandTestLabProcessLauncher.launchDockerSleep(seconds: seconds)
-            lastLaunchedPID = launched.pid
-            ProjectReleaseSession.shared.debugStartWatch(
-                pid: launched.pid,
-                label: launched.label,
-                projectName: "Ridge Lab"
-            )
-            ControlDeckSettings.shared.setModuleEnabled("projects", true)
-            note(L10n.TestLab.statusProcessWatching(Int(launched.pid), seconds))
-        } catch {
-            note(error.localizedDescription)
-        }
-    }
-
-    func presentProcessEndedTip(success: Bool) {
-        presentProcessEndedTip(outcome: success ? .succeeded : .failed(code: 1))
-    }
-
-    func presentProcessEndedTip(outcome: ProjectWatchOutcome) {
-        let (label, message): (String, String) = {
-            switch outcome {
-            case .succeeded:
-                return ("lab-ok", L10n.TestLab.processEndedSuccess)
-            case .failed:
-                return ("lab-fail", L10n.TestLab.processEndedFailure)
-            case .signaled:
-                return ("lab-sig", L10n.TestLab.processEndedFailure)
-            case .unknown:
-                return ("lab-unk", L10n.TestLab.processEndedFailure)
-            }
-        }()
-        let notice = ProjectWatchEndedNotice(
-            id: "projects.watch.debug.\(UUID().uuidString.prefix(8))",
-            projectName: "Ridge Lab",
-            label: label,
-            message: message,
-            endedAt: Date(),
-            outcome: outcome,
-            logPath: nil,
-            peakMemoryBytes: 48 * 1024 * 1024,
-            durationSeconds: 12
-        )
-        IslandNoticeCenter.shared.present(.processEnded(notice))
-        note(L10n.TestLab.statusProcessTip(outcomeLabel(outcome)))
-    }
-
-    private func outcomeLabel(_ outcome: ProjectWatchOutcome) -> String {
-        switch outcome {
-        case .succeeded: return L10n.TestLab.galleryProcessOK
-        case .failed: return L10n.TestLab.galleryProcessFail
-        case .signaled: return L10n.TestLab.galleryProcessSignal
-        case .unknown: return L10n.TestLab.galleryProcessFail
-        }
     }
 
     // MARK: - Peripheral
@@ -392,7 +302,6 @@ final class IslandTestHarness: ObservableObject {
 
     func comboMediaFocusPlusC() {
         comboMediaPlusFocus()
-        presentProcessEndedTip(success: true)
         note(L10n.TestLab.statusComboMediaFocusC)
     }
 

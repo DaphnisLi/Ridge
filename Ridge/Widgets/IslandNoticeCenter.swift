@@ -3,7 +3,6 @@ import Foundation
 
 /// 岛内瞬时通知载荷。新场景在此加 case，由 `IslandNoticeWidget` 渲染；勿另起通知通道。
 enum IslandNoticePayload: Identifiable, Hashable {
-    case processEnded(ProjectWatchEndedNotice)
     case ramPressure(ResourceRAMPressureNotice)
     case peripheralLowBattery(BatteryPeripheralNotice)
     case peripheralFullCharge(BatteryPeripheralNotice)
@@ -41,7 +40,6 @@ enum IslandNoticePayload: Identifiable, Hashable {
 
     var id: String {
         switch self {
-        case .processEnded(let notice): return notice.id
         case .ramPressure(let notice): return notice.id
         case .peripheralLowBattery(let notice),
              .peripheralFullCharge(let notice),
@@ -74,7 +72,6 @@ enum IslandNoticePayload: Identifiable, Hashable {
 
     var sourceTag: String {
         switch self {
-        case .processEnded: return "projects.watch"
         case .ramPressure: return "resource.ram"
         case .peripheralLowBattery: return "battery.low"
         case .peripheralFullCharge: return "battery.full"
@@ -115,7 +112,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
             }
             #endif
             return IslandNoticeAutoDismissPolicy.standardNanoseconds
-        case .moveReminder, .ramPressure, .processEnded,
+        case .moveReminder, .ramPressure,
              .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected,
              .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged,
              .networkWifiConnected, .networkWiredConnected, .networkVPNConnected,
@@ -140,7 +137,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
             return LockedInvariants.CopiedNotice.isCopiedTipID(id)
                 ? LockedInvariants.CopiedNotice.holdsWhileHovering
                 : true
-        case .ramPressure, .processEnded, .peripheralLowBattery,
+        case .ramPressure, .peripheralLowBattery,
              .peripheralFullCharge, .peripheralConnected,
              .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged,
              .networkWifiConnected, .networkWiredConnected, .networkVPNConnected,
@@ -187,14 +184,9 @@ enum IslandNoticePayload: Identifiable, Hashable {
         }
     }
 
-    /// 单独上岛时走左右 flush（进程结束双翼贴刘海）；勿抬会议双翼宽。RAM 已改窄翼 tip。
+    /// 单独上岛时走左右 flush；当前无成员（历史进程结束 tip 已移除）。RAM 走窄翼 tip。
     var usesDualFlushSoloChrome: Bool {
-        switch self {
-        case .processEnded:
-            return true
-        default:
-            return false
-        }
+        false
     }
 
     /// 单独上岛只要右翼半块；当前无此态。
@@ -216,7 +208,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
     /// 程序 expand 后保持展开，不依赖指针移入；约 3s 自动收的瞬时 tip 全部纳入。
     var keepsExpandedWithoutHover: Bool {
         switch self {
-        case .meetingLead, .moveReminder, .ramPressure, .processEnded, .colorPickTip, .ocrSelectTip,
+        case .meetingLead, .moveReminder, .ramPressure, .colorPickTip, .ocrSelectTip,
              .screenCaptureTip, .screenRecordTip,
              .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected,
              .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged,

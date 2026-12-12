@@ -9500,7 +9500,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "固钉席位（%d / %d）"
+            "value": "自选标的（%d）"
           }
         }
       }
@@ -9522,7 +9522,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "固钉最多三只标的，岛上展示现价、涨跌与当日分时"
+            "value": "自选不设上限；屏底展示现价、涨跌与当日分时"
           }
         }
       }
