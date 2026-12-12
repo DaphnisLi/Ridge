@@ -84,6 +84,10 @@ enum ControlCenterChrome {
     static let bottomSheetClipboardGridSpacing: CGFloat = 6
     /// 二级面板搜索行最低高（与磁贴同，约 48；勿改矮）。
     static var clipboardSearchRowMinHeight: CGFloat { tileMinHeight }
+    /// 搜索文字相对整行左缘的内缩（14 边距 + 12 放大镜 + 8 间距）；点按仍铺满整行。
+    static let clipboardSearchTextLeadingInset: CGFloat = 34
+    /// 搜索文字相对整行右缘的内缩（14 边距 + 清除钮占位）。
+    static let clipboardSearchTextTrailingInset: CGFloat = 36
     /// 二级面板历史条目行高：半高再 +30% ≈ 31（搜索行仍约 48；PRODUCT §5.4 / §6）。
     static var clipboardItemRowMinHeight: CGFloat { tileMinHeight * 0.5 * 1.3 }
     /// 条目行上下内边距（配合半高行）。

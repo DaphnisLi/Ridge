@@ -39,36 +39,45 @@ struct ControlCenterShelfPanelView: View {
     }
 
     private var searchRow: some View {
-        HStack(spacing: 8) {
+        // 搜索容器铺满整行玻璃；放大镜/清除用边对齐 overlay，中间不挡命中。禁再把 NSTextField 掐成中线 ~20pt。
+        ShelfClipboardSearchField(
+            text: $search,
+            placeholder: L10n.Shelf.clipboardSearchPlaceholder,
+            lightChrome: false,
+            leadingInset: ControlCenterChrome.clipboardSearchTextLeadingInset,
+            trailingInset: ControlCenterChrome.clipboardSearchTextTrailingInset
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .leading) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(ControlCenterChrome.onTileSecondary)
+                .padding(.leading, 14)
                 .allowsHitTesting(false)
-            ShelfClipboardSearchField(
-                text: $search,
-                placeholder: L10n.Shelf.clipboardSearchPlaceholder,
-                lightChrome: false
-            )
-            .frame(maxWidth: .infinity, minHeight: 18, maxHeight: 20)
+        }
+        .overlay(alignment: .trailing) {
             Button {
                 search = ""
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 12))
                     .foregroundStyle(ControlCenterChrome.onTileSecondary.opacity(0.7))
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.trailing, 14)
             .opacity(search.isEmpty ? 0 : 1)
             .allowsHitTesting(!search.isEmpty)
             .accessibilityHidden(search.isEmpty)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
-        .frame(minHeight: ControlCenterChrome.clipboardSearchRowMinHeight)
+        .frame(height: ControlCenterChrome.clipboardSearchRowMinHeight)
         .background { ControlCenterClearGlassBackground() }
-        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
+        .overlay { ControlCenterTileEdgeHairlinesOverlay().allowsHitTesting(false) }
         .contentShape(Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Shelf.clipboardSearchPlaceholder)
     }
 
     private func clipboardRow(_ item: ClipboardHistoryItem) -> some View {

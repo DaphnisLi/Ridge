@@ -133,6 +133,9 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardGridSpacing, 6, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardToolbarTopPadding, 8, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.clipboardSearchRowMinHeight, 48, accuracy: 0.1)
+        // 整行可点：文字内缩只让开图标/清除，热区仍铺满搜索行高。
+        XCTAssertEqual(ControlCenterChrome.clipboardSearchTextLeadingInset, 34, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.clipboardSearchTextTrailingInset, 36, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.clipboardItemRowMinHeight, 31.2, accuracy: 0.1)
         XCTAssertEqual(
             ControlCenterChrome.clipboardItemRowMinHeight,
@@ -147,7 +150,14 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardTapScale, 1.02, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardTapLiftY, -1, accuracy: 0.1)
         XCTAssertTrue(ClipboardCategory.looksLikeCode("func foo() { return 1 }"))
+        XCTAssertTrue(ClipboardCategory.looksLikeCode("const x = () => {\n  return 1;\n}"))
         XCTAssertFalse(ClipboardCategory.looksLikeCode("普通一句话"))
+        // 中文常无 ASCII 空格：不得因「长且无空格」标成代码。
+        XCTAssertFalse(
+            ClipboardCategory.looksLikeCode("这是一段超过二十四字的中文普通说明文字没有空格也会很长")
+        )
+        XCTAssertFalse(ClipboardCategory.looksLikeCode("https://example.com/path/to/resource"))
+        XCTAssertFalse(ClipboardCategory.looksLikeCode("just a longer english sentence without braces"))
     }
 
     func test_controlCenter_panelLayout_keepsTopAnchoredWhenTall() {

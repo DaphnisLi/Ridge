@@ -746,7 +746,7 @@ enum L10n {
             )
         }
         static var moduleVolume: String { tr("control_deck.module.volume", "输出音量") }
-        static var moduleShelf: String { tr("control_deck.module.shelf", "剪贴板历史") }
+        static var moduleShelf: String { tr("control_deck.module.shelf", "剪贴板") }
         static var moduleShelfSummary: String {
             tr(
                 "control_deck.module.shelf_summary",
@@ -1365,12 +1365,12 @@ enum L10n {
             tr("color_pick.hotkey_subtitle", "全局生效；需至少包含 ⌘ / ⌥ / ⌃ / ⇧ 之一")
         }
         static var saveToHistoryTitle: String {
-            tr("color_pick.save_to_history_title", "取色后写入历史粘贴板")
+            tr("color_pick.save_to_history_title", "取色后写入剪贴板")
         }
         static var saveToHistorySubtitle: String {
             tr(
                 "color_pick.save_to_history_subtitle",
-                "开启后同步到灵动岛剪贴板历史；关闭则仅写入系统剪贴板"
+                "开启后同步到灵动岛剪贴板；关闭则仅写入系统剪贴板"
             )
         }
     }
@@ -1397,12 +1397,12 @@ enum L10n {
             tr("ocr_select.hotkey_subtitle", "全局生效；需至少包含 ⌘ / ⌥ / ⌃ / ⇧ 之一")
         }
         static var saveToHistoryTitle: String {
-            tr("ocr_select.save_to_history_title", "提取后写入历史粘贴板")
+            tr("ocr_select.save_to_history_title", "提取后写入剪贴板")
         }
         static var saveToHistorySubtitle: String {
             tr(
                 "ocr_select.save_to_history_subtitle",
-                "开启后同步到灵动岛剪贴板历史；关闭则仅写入系统剪贴板"
+                "开启后同步到灵动岛剪贴板；关闭则仅写入系统剪贴板"
             )
         }
     }
@@ -1458,9 +1458,9 @@ enum L10n {
     // MARK: - Shelf + Clipboard（控制台）
 
     enum Shelf {
-        static var deckTitle: String { tr("shelf.deck.title", "剪贴板历史") }
-        static var shelfTitle: String { tr("shelf.title", "剪贴板历史") }
-        static var clipboardTitle: String { tr("shelf.clipboard.title", "剪贴板历史") }
+        static var deckTitle: String { tr("shelf.deck.title", "剪贴板") }
+        static var shelfTitle: String { tr("shelf.title", "剪贴板") }
+        static var clipboardTitle: String { tr("shelf.clipboard.title", "剪贴板") }
         static var dropHint: String {
             tr("shelf.drop_hint", "拖至此处暂存")
         }
@@ -3735,7 +3735,7 @@ enum L10n {
         static var screenRecord: String { tr("control_center.screen_record", "录屏") }
         static var countUp: String { tr("control_center.count_up", "正计时") }
         static var countdown: String { tr("control_center.countdown", "倒计时") }
-        static var shelf: String { tr("control_center.shelf", "剪贴板历史") }
+        static var shelf: String { tr("control_center.shelf", "剪贴板") }
         static var stocks: String { tr("control_center.stocks", "股票行情") }
         static var volume: String { tr("control_center.volume", "输出音量") }
         static var worldClockSection: String { tr("control_center.world_clock_section", "世界时钟") }

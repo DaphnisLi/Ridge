@@ -3,18 +3,24 @@ import SwiftUI
 
 /// 剪贴板搜索：`NSTextField` + 岛上同款获焦（`IslandInteractionFocus.prepare`）。
 /// 编辑时把弹层临时降到 `statusBar`（仍高于坞），避免 `popUpMenu` 挡输入法/击键。
+/// 容器铺满 SwiftUI 给定框，整块可点聚焦（禁只中线一条文字热区）。
 struct ShelfClipboardSearchField: NSViewRepresentable {
     @Binding var text: String
     var placeholder: String
     /// `true` = 深色字（浅底）；底栏玻璃态用默认 `false`（近白字）。
     var lightChrome: Bool = false
+    /// 为左侧放大镜等装饰让出的文字区左内缩（点按仍命中整容器）。
+    var leadingInset: CGFloat = 0
+    /// 为右侧清除钮让出的文字区右内缩。
+    var trailingInset: CGFloat = 0
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
     }
 
-    func makeNSView(context: Context) -> ShelfClipboardSearchTextField {
-        let field = ShelfClipboardSearchTextField(string: text)
+    func makeNSView(context: Context) -> ShelfClipboardSearchContainer {
+        let container = ShelfClipboardSearchContainer()
+        let field = container.field
         field.isBordered = false
         field.isBezeled = false
         field.drawsBackground = false
@@ -29,13 +35,18 @@ struct ShelfClipboardSearchField: NSViewRepresentable {
         field.isSelectable = true
         field.placeholderString = placeholder
         field.applyChrome(light: lightChrome)
+        container.leadingInset = leadingInset
+        container.trailingInset = trailingInset
         context.coordinator.field = field
-        return field
+        return container
     }
 
-    func updateNSView(_ field: ShelfClipboardSearchTextField, context: Context) {
+    func updateNSView(_ container: ShelfClipboardSearchContainer, context: Context) {
         context.coordinator.parent = self
+        let field = container.field
         context.coordinator.field = field
+        container.leadingInset = leadingInset
+        container.trailingInset = trailingInset
         field.applyChrome(light: lightChrome)
         if field.placeholderString != placeholder {
             field.placeholderString = placeholder
@@ -44,6 +55,7 @@ struct ShelfClipboardSearchField: NSViewRepresentable {
         if field.currentEditor() == nil, field.stringValue != text {
             field.stringValue = text
         }
+        container.needsLayout = true
     }
 
     final class Coordinator: NSObject, NSTextFieldDelegate {
@@ -89,6 +101,63 @@ struct ShelfClipboardSearchField: NSViewRepresentable {
                 parent.text = value
             }
         }
+    }
+}
+
+/// 铺满 SwiftUI 框；命中任意空白都交给内部 `NSTextField`（整行搜索玻璃可点）。
+final class ShelfClipboardSearchContainer: NSView {
+    let field = ShelfClipboardSearchTextField(frame: .zero)
+    var leadingInset: CGFloat = 0 {
+        didSet { if oldValue != leadingInset { needsLayout = true } }
+    }
+    var trailingInset: CGFloat = 0 {
+        didSet { if oldValue != trailingInset { needsLayout = true } }
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        addSubview(field)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
+    }
+
+    override func layout() {
+        super.layout()
+        let lead = max(0, leadingInset)
+        let trail = max(0, trailingInset)
+        let width = max(0, bounds.width - lead - trail)
+        field.frame = NSRect(x: lead, y: 0, width: width, height: bounds.height)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard !isHiddenOrHasHiddenAncestor, bounds.contains(point) else { return nil }
+        return self
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .iBeam)
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.iBeam.set()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        AppLog.debug("Clipboard", "搜索容器命中", [
+            "w": Int(bounds.width),
+            "h": Int(bounds.height)
+        ])
+        field.mouseDown(with: event)
     }
 }
 
@@ -144,6 +213,28 @@ enum ShelfClipboardSearchFocus {
 /// 单行搜索：首击即 prepare + firstResponder（对齐 `FocusTimerIslandTextField`）。
 final class ShelfClipboardSearchTextField: NSTextField {
     private var lightChrome = false
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        installCenteredCell()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func installCenteredCell() {
+        let centered = ShelfClipboardSearchTextFieldCell(textCell: stringValue)
+        centered.isScrollable = true
+        centered.wraps = false
+        centered.isEditable = true
+        centered.isSelectable = true
+        centered.isBordered = false
+        centered.isBezeled = false
+        centered.drawsBackground = false
+        cell = centered
+    }
 
     override var acceptsFirstResponder: Bool { true }
 
@@ -238,5 +329,59 @@ final class ShelfClipboardSearchTextField: NSTextField {
         if let editor = currentEditor() as? NSTextView {
             editor.insertionPointColor = insertionPointColorForChrome()
         }
+    }
+}
+
+/// 行高被撑满时文字/插入点垂直居中（避免贴顶只剩中线可点的错觉）。
+private final class ShelfClipboardSearchTextFieldCell: NSTextFieldCell {
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        let ideal = super.drawingRect(forBounds: rect)
+        let textHeight = cellSize(forBounds: rect).height
+        let delta = ideal.height - textHeight
+        guard delta > 1 else { return ideal }
+        return NSRect(
+            x: ideal.origin.x,
+            y: ideal.origin.y + floor(delta / 2),
+            width: ideal.width,
+            height: textHeight
+        )
+    }
+
+    override func titleRect(forBounds rect: NSRect) -> NSRect {
+        drawingRect(forBounds: rect)
+    }
+
+    override func edit(
+        withFrame rect: NSRect,
+        in controlView: NSView,
+        editor textObj: NSText,
+        delegate: Any?,
+        event: NSEvent?
+    ) {
+        super.edit(
+            withFrame: drawingRect(forBounds: rect),
+            in: controlView,
+            editor: textObj,
+            delegate: delegate,
+            event: event
+        )
+    }
+
+    override func select(
+        withFrame rect: NSRect,
+        in controlView: NSView,
+        editor textObj: NSText,
+        delegate: Any?,
+        start selStart: Int,
+        length selLength: Int
+    ) {
+        super.select(
+            withFrame: drawingRect(forBounds: rect),
+            in: controlView,
+            editor: textObj,
+            delegate: delegate,
+            start: selStart,
+            length: selLength
+        )
     }
 }

@@ -1492,7 +1492,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启后同步到灵动岛剪贴板历史；关闭则仅写入系统剪贴板"
+            "value": "开启后同步到灵动岛剪贴板；关闭则仅写入系统剪贴板"
           }
         }
       }
@@ -1503,7 +1503,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取色后写入历史粘贴板"
+            "value": "取色后写入剪贴板"
           }
         }
       }
@@ -1756,7 +1756,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剪贴板历史"
+            "value": "剪贴板"
           }
         }
       }
@@ -4947,7 +4947,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启后同步到灵动岛剪贴板历史；关闭则仅写入系统剪贴板"
+            "value": "开启后同步到灵动岛剪贴板；关闭则仅写入系统剪贴板"
           }
         }
       }
@@ -4958,7 +4958,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提取后写入历史粘贴板"
+            "value": "提取后写入剪贴板"
           }
         }
       }
@@ -8103,7 +8103,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剪贴板历史"
+            "value": "剪贴板"
           }
         }
       }
@@ -8158,7 +8158,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剪贴板历史"
+            "value": "剪贴板"
           }
         }
       }
@@ -8664,7 +8664,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剪贴板历史"
+            "value": "剪贴板"
           }
         }
       }
@@ -13240,7 +13240,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剪贴板历史"
+            "value": "剪贴板"
           }
         }
       }

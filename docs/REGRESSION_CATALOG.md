@@ -728,8 +728,8 @@
 - **occurrences:** 9（2026-12-11×9：…；makeKey/demote；**`popUpMenu` 窗级挡击键/IME；误查 field.inputContext（应以 field editor 为准）**）  
 - **症状:** 搜索点不进 / 打不出字 / 无 I 型光标；中文组不出；上屏后再按键失焦；列表滚不动  
 - **根因倾向:** 无边框不能 key；accessory；回写掐组字；清钮/id；becomesKeyOnlyIfNeeded；同帧 makeKey；replace demote；**默认 `popUpMenu` 过高导致键盘/输入法进不了搜索**  
-- **防护:** 日常入口已改**倒计时同款二级面板**（`presentSecondaryPanel` + `ControlCenterGlassPanel` + `makeKeyOnly`）；搜索仍走 **NSTextField** prepare；组字禁回写；清钮常占位。屏底路径保留兼容调试，仍钉 `canBecomeKey` / `becomesKeyOnlyIfNeeded=false`  
-- **相关代码:** `ControlCenterShelfPanelView`、`ShelfClipboardSearchTextField`、`ControlCenterPanelController.presentSecondaryPanel`、`ControlCenterBottomSheetPanel`  
+- **防护:** 日常入口已改**倒计时同款二级面板**（`presentSecondaryPanel` + `ControlCenterGlassPanel` + `makeKeyOnly`）；搜索仍走 **NSTextField** prepare；组字禁回写；清钮常占位；**`ShelfClipboardSearchContainer` 铺满行高整块可点**（禁 `maxHeight:20` 中线热区）。屏底路径保留兼容调试，仍钉 `canBecomeKey` / `becomesKeyOnlyIfNeeded=false`  
+- **相关代码:** `ControlCenterShelfPanelView`、`ShelfClipboardSearchContainer`、`ShelfClipboardSearchTextField`、`ControlCenterPanelController.presentSecondaryPanel`、`ControlCenterBottomSheetPanel`  
 - **自动化:** `test_controlCenter_bottomSheetClearsDock`；`test_controlCenter_deckTiles_openSecondaryPanelNotBottomSheet`
 
 ### bottom-sheet-content-click-through — 屏底弹层内容区点穿下层
@@ -768,6 +768,8 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-12 | 剪贴板 `looksLikeCode` 去掉「长且无空格」规则，修中文误标代码图标 |
+| 2026-12-12 | 剪贴板搜索整行可点：`ShelfClipboardSearchContainer` 铺满行高，禁中线窄热区 |
 | 2026-12-12 | 二级面板：测高禁 `maxHeight:.infinity`；展示用 `TopPinnedHost` + `lockedFrame`，修上移看不见搜索 / 筛矮顶距暴增 |
 | 2026-12-12 | 控制中心玻璃面板 `sizingOptions=[]`，修剪贴板搜索筛矮后顶距暴增 |
 | 2026-12-12 | 控制中心玻璃 `.interactive(false)` + 禁 transient；搜索结束恢复原窗级，修二级面板指针移出跳色 |

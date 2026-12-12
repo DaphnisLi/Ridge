@@ -1052,14 +1052,39 @@ enum ClipboardCategory: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 文本是否像代码（筛选「代码」与条目图标共用）。
+    /// 文本是否像代码（条目图标 / 筛选共用）。
+    /// 须有明确代码信号；**禁止**「长且无空格」——中文句子常无 ASCII 空格，会误判成代码。
     static func looksLikeCode(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.count > 24, !trimmed.contains(" ") { return true }
-        if trimmed.hasPrefix("sk_") || trimmed.hasPrefix("http") { return false }
-        if trimmed.contains("{") || trimmed.contains("=>") || trimmed.contains("func ") { return true }
-        if trimmed.contains(";\n") || trimmed.contains("::") { return true }
-        return false
+        guard trimmed.count >= 4 else { return false }
+        let lower = trimmed.lowercased()
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("sk_") {
+            return false
+        }
+
+        var score = 0
+        if trimmed.contains("func ") || trimmed.contains("func\t") { score += 2 }
+        if trimmed.contains("=>") { score += 2 }
+        if trimmed.contains(";\n") || trimmed.contains(";\r\n") { score += 2 }
+        if trimmed.contains("{\n") || trimmed.contains("{\r\n") { score += 2 }
+        if trimmed.contains("}\n") && trimmed.contains("{") { score += 1 }
+        if trimmed.contains("{") && trimmed.contains("}") && (trimmed.contains("(") || trimmed.contains("=")) {
+            score += 1
+        }
+        if trimmed.contains("::") && (trimmed.contains("(") || trimmed.contains("<") || trimmed.contains("::")) {
+            // `std::vector` / `foo::bar()`；单独 `::` 不够。
+            if trimmed.contains("(") || trimmed.contains("<") { score += 2 }
+        }
+        if lower.contains("#include") { score += 2 }
+        if lower.hasPrefix("import ") || trimmed.contains("\nimport ") { score += 1 }
+        if lower.contains("def ") && trimmed.contains(":") { score += 2 }
+        if lower.contains("class ") && (trimmed.contains("{") || trimmed.contains(":")) { score += 1 }
+        if lower.contains("console.log") || lower.contains("println(") || lower.contains("print(") {
+            score += 1
+        }
+        if trimmed.contains("```") { score += 2 }
+
+        return score >= 2
     }
 }
 

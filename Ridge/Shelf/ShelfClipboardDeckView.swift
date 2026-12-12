@@ -82,34 +82,42 @@ struct ShelfClipboardDeckView: View {
     }
 
     private var clipboardSearchField: some View {
-        HStack(spacing: 4) {
+        ShelfClipboardSearchField(
+            text: $clipboardSearch,
+            placeholder: L10n.Shelf.clipboardSearchPlaceholder,
+            lightChrome: false,
+            leadingInset: 10 + 10 + 4,
+            trailingInset: 10 + 16
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .leading) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(secondaryText)
+                .padding(.leading, 10)
                 .allowsHitTesting(false)
-            ShelfClipboardSearchField(
-                text: $clipboardSearch,
-                placeholder: L10n.Shelf.clipboardSearchPlaceholder,
-                lightChrome: false
-            )
-            .frame(maxWidth: .infinity, minHeight: 16, maxHeight: 18)
+        }
+        .overlay(alignment: .trailing) {
             Button {
                 clipboardSearch = ""
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 10))
                     .foregroundStyle(tertiaryText)
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.trailing, 10)
             .opacity(clipboardSearch.isEmpty ? 0 : 1)
             .allowsHitTesting(!clipboardSearch.isEmpty)
             .accessibilityHidden(clipboardSearch.isEmpty)
             .help(L10n.Shelf.clipboardSearchClear)
         }
-        .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { ControlCenterClearGlassBackground() }
         .overlay { ControlCenterTileEdgeHairlinesOverlay().allowsHitTesting(false) }
+        .contentShape(Capsule())
         .accessibilityLabel(L10n.Shelf.clipboardSearchPlaceholder)
     }
 
