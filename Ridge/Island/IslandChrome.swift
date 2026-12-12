@@ -395,6 +395,12 @@ private struct IslandUsesCapsulePresentationKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+/// 库卡预览翼行宽：只由 `SettingsIslandPreviewWidth.libraryPreviewContentWidth` 注入（203 − 左右留白）。
+/// 设置后翼行/下载全岛按此宽重算中空 —— **只收宽，字号与高度不变**，避免整体缩放把岛压扁。
+private struct IslandLibraryRowWidthKey: EnvironmentKey {
+    static let defaultValue: CGFloat? = nil
+}
+
 extension EnvironmentValues {
     var islandNotchHeight: CGFloat {
         get { self[IslandNotchHeightKey.self] }
@@ -410,5 +416,11 @@ extension EnvironmentValues {
     var islandUsesCapsulePresentation: Bool {
         get { self[IslandUsesCapsulePresentationKey.self] }
         set { self[IslandUsesCapsulePresentationKey.self] = newValue }
+    }
+
+    /// 库卡预览翼行宽（`nil` = 真岛 / 详情页，按刘海算中空）。
+    var islandLibraryRowWidth: CGFloat? {
+        get { self[IslandLibraryRowWidthKey.self] }
+        set { self[IslandLibraryRowWidthKey.self] = newValue }
     }
 }

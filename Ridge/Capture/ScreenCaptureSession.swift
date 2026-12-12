@@ -197,6 +197,8 @@ final class ScreenCaptureSession: ObservableObject {
                     finishScreenshot(reason: "accessibilityDenied", image: nil)
                     return
                 }
+                // 滚动期间保留选区遮罩：外部压暗、选区内透亮，观感与选区态一致。
+                ScreenshotDimOverlayController.shared.show(holeAppKitRect: appKitRect)
                 image = try await ScreenshotScrollStitcher.captureScrollingRegion(
                     appKitRect: appKitRect,
                     shouldContinue: { [weak self] in
@@ -225,6 +227,7 @@ final class ScreenCaptureSession: ObservableObject {
         isBusy = false
         isCapturing = false
         isCaptureCommitted = false
+        ScreenshotDimOverlayController.shared.hide()
         mode = .default
         removeSessionKeyMonitors()
         ScreenshotSelectionController.shared.abortSilently()
@@ -276,6 +279,7 @@ final class ScreenCaptureSession: ObservableObject {
     private func clearScreenshotIsland(reason: String) {
         ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "clear:\(reason)")
         isCaptureCommitted = false
+        ScreenshotDimOverlayController.shared.hide()
         removeSessionKeyMonitors()
         ScreenshotSelectionController.shared.abortSilently()
         forceDismissScreenshotGuide(reason: "clear:\(reason)")
@@ -318,6 +322,12 @@ final class ScreenCaptureSession: ObservableObject {
         if event.keyCode == 53 {
             AppLog.info("ScreenCapture", "会话 Esc 取消", ["source": source])
             cancelScreenshot(reason: "esc:\(source)")
+            return source.hasPrefix("sessionLocal") ? nil : event
+        }
+        // 长截屏滚动拼接中：回车 = 停止（岛上键帽同步显示 ⏎）。
+        if event.keyCode == 36, isCaptureCommitted, mode == .long {
+            AppLog.info("ScreenCapture", "长截屏回车停止", ["source": source])
+            cancelScreenshot(reason: "return:\(source)")
             return source.hasPrefix("sessionLocal") ? nil : event
         }
         if event.keyCode == ScreenshotMode.toggleKeyCode {

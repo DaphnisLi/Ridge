@@ -27,6 +27,8 @@
 | `tip-outline-panel` | tip 上角圆/直角反复改 | ≥2 | 会议等 tip 上角与贴顶直角期望不一致 | **真岛**一律 `.panel`；**设置预览**统一 `.capsule`（「已复制」除外）；`test_islandOutline_*` / `test_settingsPreview_usesCapsuleOutline` |
 | `island-focus-steal` | 岛抢焦点 / 矫枉按钮失灵 | ≥9 | 粘键盘；SwiftUI 首击无响应；**选时「正计时」只图标可点 / 写死宽右侧空白 / 播放抢页** | 自适应布局单测 + DirectHit + 挡媒体；`test_islandFocusSteal_picking*` |
 | `library-island-stage-stretch` | 库卡/详情预览黑岛被拉高留空 | 5 | 黑岛过高；电量空黑；番茄垫高；**四 tip 库卡高低不齐** | 环 22；`meetingMatchedCompactChrome`；`test_libraryIslandStageStretch_*` |
+| `library-preview-copy-truncated` | 库卡预览文案被截断成半字/省略号 | 1 | 下载卡 `Do…`；外设卡 `AirPods f` | 预览显式 `previewNotchWidth`；样张短词；`test_widgetLibraryPreview_copyFitsWings` |
+| `library-preview-content-inset` | 库卡岛内左右留白深浅不一 | 1 | 同排卡图标 7/10/17pt 混排；下载卡内缩一格、专注计时两侧过宽 | 左右留白只由 `meetingMatchedCompactChrome`（`libraryInset` 10）给；卡内预览传 0；`test_widgetLibraryCard_livePanelShareTipChrome` |
 | `island-bottom-corner-preview-dead` | 下圆角曲率调了没反应 | 2 | 迷你预览钳死；**库卡/详情写死半径不跟设置** | 壳 `nil`→设置；`test_islandBottomCornerPreviewDead_*` |
 | `settings-preview-island-appearance` | 设置预览比真岛暗淡 | 2 | 文字/外设卡发闷；曾误画分页角点 | 禁预览 `.disabled`；深色+sRGB；`test_settingsPreviewIslandAppearance_*` |
 | `shelf-magnetic-staging-double` | 磁吸隔空舱用完又冒一次 | ≥2 | 投放后再闪；**未松手后岛回头再开** | `fileDragCanceled` 强收 + 悬停冷却；投放面须 `fileDrag`；`test_shelfFileDragCancel_*` |
@@ -88,10 +90,10 @@
 ### library-island-stage-stretch — 库卡/详情预览黑岛被拉高留空
 
 - **recurring:** true  
-- **occurrences:** 5（2026-11-09 股票；2026-11-11 电量；2026-11-12 minStageHeight；同日专注环垫高；**2026-11-24 外设/本机电池/网络/专注 tip 库卡窄内容同比放大后黑岛虚高不一致**）  
-- **症状:** 库卡/详情预览黑岛呈过高矩形；股票卡被撑高；电量样张卡片贴顶、下半截空黑；番茄待命黑岛比内容高一截；四 tip 库卡灰舞台内黑岛高低不齐  
+- **occurrences:** 6（2026-11-09 股票；2026-11-11 电量；2026-11-12 minStageHeight；同日专注环垫高；**2026-11-24 外设/本机电池/网络/专注 tip 库卡窄内容同比放大后黑岛虚高不一致**；**2026-12-12 AI 额度库卡未走统一 chrome，原生翼宽 166 缩放到 290 后高度 52≠30**）  
+- **症状:** 库卡/详情预览黑岛呈过高矩形；股票卡被撑高；电量样张卡片贴顶、下半截空黑；番茄待命黑岛比内容高一截；四 tip 库卡灰舞台内黑岛高低不齐；AI 额度库卡黑岛比同排卡高一截  
 - **根因倾向:** 对岛施 `maxHeight: .infinity` / 写死双行高；样张行数与占位高度不一致；**`hugsContent: false` 时把 `minStageHeight` 写在岛 frame 上**；进度环大于媒体封面、预览垫高不一致；**tip 未走 `meetingMatchedCompactChrome`，固有宽 <290 时库卡 scale>1 把高度放大**  
-- **防护:** 库卡岛 `.fixedSize(vertical: true)`；窄 widget `hugsContent`；`batterySample` 按单行样张高度；固定预览宽时高度仍 hugs；**`FocusTimerCompactMetrics` 环 22、预览上下 6 / minHeight 36 对齐媒体**；**外设/本机电池/网络/专注库卡与会议同款 `meetingMatchedCompactChrome`（290×30），compact 翼宽 90×2+110**  
+- **防护:** 库卡岛 `.fixedSize(vertical: true)`；窄 widget `hugsContent`；`batterySample` 按单行样张高度；固定预览宽时高度仍 hugs；**`FocusTimerCompactMetrics` 环 22、预览上下 6 / minHeight 36 对齐媒体**；**外设/本机电池/网络/专注/AI 额度库卡与会议同款 `meetingMatchedCompactChrome`（290×30），compact 翼宽 90×2+110**；**AI 额度库卡另把 `previewNotchWidth` 调到 `library-翼宽×2`（234），让图标贴左翼、圆环贴右翼而不是缩在中间**  
 - **相关代码:** `FocusTimerCompactMetrics`、`WidgetSamplePreview.*TipSample`、`SettingsIslandStage.stageCanvas`、`meetingMatchedCompactChrome`  
 - **自动化:** `RegressionCatalogTests.test_libraryIslandStageStretch_*`、`test_settingsPreviewTipForcedStretch_*`、`test_compactIsland_sharedHeightAndMediaWidth`
 
@@ -104,6 +106,26 @@
 - **防护:** `tipPreviewHugsContent == true`；tip id 不得进 `libraryIslandWidth`；详情 `hugsContent` 走 `tipPreviewHugsContent`；`maxIslandWidth: tip` 仅作上限  
 - **相关代码:** `WidgetSamplePreview.libraryIslandWidth` / `tipPreviewHugsContent`、各 tip SettingsPane  
 - **自动化:** `RegressionCatalogTests.test_settingsPreviewTipForcedStretch_*`
+
+### library-preview-copy-truncated — 库卡预览文案被截断/缩写
+
+- **recurring:** false（首次；与库卡翼宽 90 定值强相关，改样张文案时易再发）  
+- **occurrences:** 1（2026-12-12：下载卡显示 `Do…`、外设卡显示 `AirPods f`）  
+- **症状:** 库卡黑岛里样张文案只剩半截字或 `…`；同一排卡片字号/留白看着不齐  
+- **根因倾向:** ① 下载卡 `previewNotchWidth` 让位给环境默认 160，290 库里左右翼只剩 65 → 放不下「下载中」；② 外设样张设备名 `AirPods Pro` 超过左翼 69pt 预算，轮播被裁；③ `download_complete.label.download` 的 zh-Hans 值仍是英文 `Download`  
+- **防护:** 预览样张一律显式给 `previewNotchWidth`（非 nil 即不再读环境值）；样张文案取短词（外设设备名 ≤7 字符）；`download_complete.label.download` 中文「下载中」；`test_widgetLibraryPreview_copyFitsWings`  
+- **相关代码:** `DownloadCompactStandbyView.notchWidth`、`PeripheralBatteryNoticeCard.leftCluster`、`L10n.DownloadComplete.downloadingLabel`  
+- **自动化:** `RegressionCatalogTests.test_widgetLibraryPreview_copyFitsWings`
+
+### library-preview-content-inset — 库卡岛内左右留白深浅不一
+
+- **recurring:** false（首次；只要有人给预览再叠内边距就会复发）  
+- **occurrences:** 1（2026-12-12：同排卡图标距左缘 7/10/17pt 混排，下载卡内缩、专注计时两侧过宽、截屏卡「长截屏」被截成「长…」）  
+- **症状:** 一排卡片黑岛等宽等高，但岛内图标/文字的左右留白肉眼可见不一致，看着像没对齐  
+- **根因倾向:** ① 左右留白有两处来源——`meetingMatchedCompactChrome` 与卡内自己的 10/16pt 叠加；② 预览翼宽不足 90 时 `IslandNotchWingTipRow` 整行 <290 被居中，两侧凭空多出十几 pt；③ 卡内 `.center` 对齐在 89pt 翼里把内容推到中间  
+- **防护:** 库卡左右留白只由 `meetingMatchedCompactChrome` 给（`SettingsIslandPreviewWidth.libraryInset = 10`）；chrome 上下留白对称（`compactTipBottom / 2`），禁只加下边距；显示宽 `libraryPreviewWidth = 203`（native 290×70%，高同比），禁只压宽导致文案截断；预览翼宽一律 90（90×2+110=290）、对齐用 `.leading/.trailing`；卡内预览传 `contentHorizontalInset: 0` / `previewHorizontalInset: 0`；截屏双 pill 的 compact 内边距 6+0，保证「长截屏」不被省略  
+- **相关代码:** `WidgetSamplePreview.meetingMatchedCompactChrome`、`MeetingIslandCardView.wingWidth`、`MoveReminderNoticeCard.wingWidth`、`ScreenCaptureTipIslandView.modePill`、`DownloadCompactStandbyView.contentHorizontalInset`、`FocusTimerStandbyView.previewHorizontalInset`  
+- **自动化:** `RegressionCatalogTests.test_widgetLibraryCard_livePanelShareTipChrome`
 
 ### settings-preview-island-appearance — 设置预览文字/卡片色与真岛不一致
 
@@ -652,6 +674,14 @@
 - **相关代码:** `ScreenshotScrollStitcher.captureScrollingRegion` / `analyzeOverlap` / `rowProfile`  
 - **自动化:** `test_longCapture_scrollToBottomPolicy` / `test_longCapture_overlapFindsLargeOverlap`（occurrences=1 不强制 recurring）
 
+### long-capture-overlay-and-stop — 长截屏滚动期观感与停止键
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-12：滚动中无遮罩、速度太快、只能 Esc 停）  
+- **约束:** 滚动拼接全程保留选区遮罩（外部 0.42 黑、洞口外扩 2pt 并带白描边，压暗与描边都落在截取矩形之外）；遮罩窗 `sharingType = .none` 且 `ignoresMouseEvents`，级别低于灵动岛（statusWindow），保证岛可读可点；**回车**停止（Esc 保留），岛上键帽显示 `⏎`；一步滚动拆 10 段、段间隔 20ms，落定 500ms  
+- **相关代码:** `ScreenshotDimOverlayController` / `ScreenCaptureSession.handleSessionKey` / `ScreenshotScrollStitcher.scrollDown`  
+- **自动化:** `test_longCapture_scrollToBottomPolicy`（settle ≥ 250ms）、`test_screenshotModeLockedAfterCaptureStarts`
+
 ### long-capture-seam-line — 长截屏每条接缝留一条横线
 
 - **recurring:** false  
@@ -808,6 +838,9 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-12 | 库卡黑岛只收宽不收高：显示宽 `libraryPreviewWidth = 203`（290 收 30%）、高仍 34；`meetingMatchedCompactChrome` 注入 `islandLibraryRowWidth`（183 = 翼 90×2 + 中空 3），翼行只重算中空、字号与高不变（绕开 `wingTipCenterClearWidth` 的非胶囊 110 下限）；`test_libraryIslandStageStretch_tipLibraryChromeMatchesMeeting` 钉住 203/183/3/34 与缩放下限 1 |
+| 2026-12-12 | 库卡岛内左右留白统一 10pt：`meetingMatchedCompactChrome` 用 `libraryInset`；预览翼宽统一 90（会议/久坐/截屏/录屏）并改 `.leading/.trailing`；下载卡/专注待命预览传 0；截屏双 pill compact 内边距收紧；catalog `library-preview-content-inset` |
+| 2026-12-12 | 库卡预览文案不再截断：下载卡预览固定中空 110（不吃环境 160）+ `download_complete.label.download` 中文；外设样张名改「AirPods」；catalog `library-preview-copy-truncated` |
 | 2026-12-12 | 全屏隐藏岛放宽菜单栏带：`menuBarCoverAllowance=48`，修影视全屏漏判 |
 | 2026-12-12 | 长截屏改滚到底：半屏步长 + 真实重合计高 + 连续两次无新内容才停；重合搜索放开 180px 上限 |
 | 2026-12-12 | 录屏中 tip 翼宽 112→78；完成后不再上岛提示，撤引导直接收岛 |

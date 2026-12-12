@@ -14,7 +14,10 @@ enum ScreenshotScrollStitcher {
     /// 安全上限：帧数 / 拼接高度（像素）/ 单步等待（等平滑滚动落定）。
     static let maxFrames = 60
     static let maxHeightPx = 16_000
-    static let settleNanoseconds: UInt64 = 350_000_000
+    static let settleNanoseconds: UInt64 = 500_000_000
+    /// 平滑滚动：一整步拆成多段小滚轮投递，观感放慢且连贯（总时长约再翻一倍）。
+    static let scrollChunkCount = 10
+    static let scrollChunkIntervalNanoseconds: UInt64 = 20_000_000
     /// 每步滚动约占选区高度的比例：太小永远滚不到底，太大可缝合的重合不足。
     static let scrollStepRatio: CGFloat = 0.55
     /// 连续两次「画面确实停在原地」才判定到底：惯性滚动未停 / 丢一次滚轮事件都不误停。
@@ -134,7 +137,7 @@ enum ScreenshotScrollStitcher {
                 trims.append(0)
                 stitchedHeight = frame.height
                 if index < maxFrames - 1 {
-                    scrollDown(byPoints: stepPoints, atAppKitPoint: scrollPoint)
+                    await scrollDown(byPoints: stepPoints, atAppKitPoint: scrollPoint)
                     try await Task.sleep(nanoseconds: settleNanoseconds)
                 }
                 continue
@@ -146,7 +149,7 @@ enum ScreenshotScrollStitcher {
             }
 
             if index < maxFrames - 1 {
-                scrollDown(byPoints: stepPoints, atAppKitPoint: scrollPoint)
+                await scrollDown(byPoints: stepPoints, atAppKitPoint: scrollPoint)
                 try await Task.sleep(nanoseconds: settleNanoseconds)
             }
         }
@@ -186,14 +189,26 @@ enum ScreenshotScrollStitcher {
     }
 
     @MainActor
-    private static func scrollDown(byPoints points: CGFloat, atAppKitPoint point: CGPoint) {
+    private static func scrollDown(byPoints points: CGFloat, atAppKitPoint point: CGPoint) async {
         // 指针可能被用户挪走：每次滚动前先确认它落在选区内。
         moveCursor(atAppKitPoint: point)
+        let total = max(1, Int(points.rounded()))
+        let chunk = max(1, total / scrollChunkCount)
+        var remaining = total
+        while remaining > 0 {
+            postScrollPixels(min(chunk, remaining))
+            remaining -= min(chunk, remaining)
+            try? await Task.sleep(nanoseconds: scrollChunkIntervalNanoseconds)
+        }
+    }
+
+    @MainActor
+    private static func postScrollPixels(_ pixels: Int) {
         guard let scroll = CGEvent(
             scrollWheelEvent2Source: nil,
             units: .pixel,
             wheelCount: 1,
-            wheel1: Int32(clamping: Int(-max(1, points.rounded()))),
+            wheel1: Int32(clamping: -max(1, pixels)),
             wheel2: 0,
             wheel3: 0
         ) else {

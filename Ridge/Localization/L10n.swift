@@ -105,16 +105,7 @@ enum L10n {
         static var tipDurationTitle: String {
             tr("settings.island.tip_duration_title", "灵动岛提示时间")
         }
-        static var tipDurationSubtitle: String {
-            tr(
-                "settings.island.tip_duration_subtitle",
-                "瞬时提示与专注结束后的灵动岛停留时长，到时自动收起"
-            )
-        }
         static var tipDurationUnit: String { tr("settings.island.tip_duration_unit", "秒") }
-        static var tipDurationRangeHint: String {
-            tr("settings.island.tip_duration_range_hint", "可输入 1–10 秒，默认 2 秒")
-        }
         static var hideInFullscreen: String { tr("settings.island.hide_in_fullscreen", "全屏时禁用灵动岛") }
         static var hideFullscreenBadge: String {
             tr("settings.island.hide_fullscreen_badge", "智能避让免打扰")
@@ -2204,8 +2195,9 @@ enum L10n {
             tr("peripheral_tip.preview.connect_badge", "已连接")
         }
         static var connectBadge: String { tr("peripheral_tip.connect.badge", "已连接") }
+        /// 样张设备名：290 宽库卡左翼仅约 69pt，长名会被轮播裁成半字。
         static var tipSampleHeadphones: String {
-            tr("peripheral_tip.sample.headphones", "AirPods Pro")
+            tr("peripheral_tip.sample.headphones", "AirPods")
         }
         static var connectNoticeDetail: String {
             tr("peripheral_tip.connect.notice_detail", "设备已连接 · 点此查看电量")
@@ -2285,7 +2277,7 @@ enum L10n {
         }
         /// 全岛/半岛进行中无可读文件名时的主文案（稿面英文 Download）。
         static var downloadingLabel: String {
-            tr("download_complete.label.download", "Download")
+            tr("download_complete.label.download", "下载中")
         }
         /// 设置预览 Tab：并排半翼半岛样张。
         static var peninsulaPreviewStage: String {
@@ -3769,10 +3761,10 @@ enum L10n {
         }
         static var screenshotLongStop: String { tr("control_center.screenshot_long_stop", "停止") }
         static var screenshotLongStopKeycap: String {
-            tr("control_center.screenshot_long_stop_keycap", "Esc")
+            tr("control_center.screenshot_long_stop_keycap", "⏎")
         }
         static var screenshotLongStopHint: String {
-            tr("control_center.screenshot_long_stop_hint", "按 Esc 停止长截屏")
+            tr("control_center.screenshot_long_stop_hint", "按回车停止长截屏")
         }
         static var screenshotNeedScreenCapture: String {
             tr(

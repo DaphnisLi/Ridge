@@ -132,7 +132,8 @@ struct IslandContentView: View {
             let focusW: CGFloat = {
                 if focusTimer.snapshot.isCountUp {
                     return NotchGeometry.focusTimerCountUpStandbyWidth(
-                        elapsedSeconds: focusTimer.snapshot.elapsedSeconds
+                        elapsedSeconds: focusTimer.snapshot.elapsedSeconds,
+                        notchWidth: overlayNotchWidth
                     )
                 }
                 return NotchGeometry.focusTimerStandbyWidth(
@@ -739,7 +740,12 @@ struct IslandContentView: View {
             AppLog.info("FocusTimer", "正计时岛宽随小时档切换", [
                 "elapsed": elapsed,
                 "hours": nowHours,
-                "width": Int(NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: elapsed))
+                "width": Int(
+                    NotchGeometry.focusTimerCountUpStandbyWidth(
+                        elapsedSeconds: elapsed,
+                        notchWidth: overlayNotchWidth
+                    )
+                )
             ])
         }
         .onChange(of: showsMediaCompactStandby) { _, active in
@@ -1157,7 +1163,8 @@ private struct IslandBody: View {
             let standbyW: CGFloat = {
                 if focusTimer.snapshot.isCountUp {
                     return NotchGeometry.focusTimerCountUpStandbyWidth(
-                        elapsedSeconds: focusTimer.snapshot.elapsedSeconds
+                        elapsedSeconds: focusTimer.snapshot.elapsedSeconds,
+                        notchWidth: notchWidth
                     )
                 }
                 return NotchGeometry.focusTimerStandbyWidth(

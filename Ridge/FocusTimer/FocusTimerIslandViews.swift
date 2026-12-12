@@ -75,6 +75,8 @@ struct FocusTimerIslandCardView: View {
     var extendStepMinutes: Int = 5
     /// 设置样张终局略收翼宽。
     var previewCompactCompleted: Bool = false
+    /// 设置样张待命：横向留白交给 `meetingMatchedCompactChrome`（10pt），这里不再自加。
+    var previewStandbyInset: CGFloat? = nil
 
     var body: some View {
         Group {
@@ -85,7 +87,8 @@ struct FocusTimerIslandCardView: View {
                     extendStepMinutes: extendStepMinutes,
                     onExtend: onExtend,
                     onFinishEarly: onFinishEarly,
-                    onTogglePause: onToggleCountUpPause
+                    onTogglePause: onToggleCountUpPause,
+                    previewHorizontalInset: previewStandbyInset
                 )
             } else if snapshot.phase == .completed {
                 // 双翼 tip：固有宽高，壳层 notchWingTip（顶 0）。
@@ -139,7 +142,8 @@ struct FocusTimerIslandCardView: View {
             isExpanded: !compact || phase == .picking || phase == .completed,
             presets: FocusTimerPreset.defaults,
             extendStepMinutes: 5,
-            previewCompactCompleted: compact && phase == .completed
+            previewCompactCompleted: compact && phase == .completed,
+            previewStandbyInset: compact ? 0 : nil
         )
     }
 }
@@ -156,6 +160,8 @@ struct FocusTimerStandbyView: View {
     var onExtend: () -> Void = {}
     var onFinishEarly: () -> Void = {}
     var onTogglePause: () -> Void = {}
+    /// 非 nil 时覆盖左右内边距（库卡/详情预览交给 chrome 统一 10pt）。
+    var previewHorizontalInset: CGFloat? = nil
     @State private var isWingHovering = false
     /// AppKit 钮按下期间钉住 morph，避免 mouseDown 瞬间 onHover false 把钮 `allowsHitTesting` 掐掉。
     @State private var isWingActionPressing = false
@@ -238,11 +244,12 @@ struct FocusTimerStandbyView: View {
                 countdownStandbyBody
             }
         }
-        .padding(.leading, NotchGeometry.focusTimerStandbyLeadingPadding)
-        .padding(.trailing, NotchGeometry.focusTimerStandbyTrailingPadding)
+        .padding(.leading, previewHorizontalInset ?? NotchGeometry.focusTimerStandbyLeadingPadding)
+        .padding(.trailing, previewHorizontalInset ?? NotchGeometry.focusTimerStandbyTrailingPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        // 相对垂直居中再略下移，加大与顶边的空隙。
-        .padding(.top, FocusTimerCompactMetrics.standbyTopNudge)
+        // 正计时：绿环 / 时长在岛内垂直居中（原统一再下移 2pt，环看着偏低）；
+        // 倒计时保留略下移，加大与顶边空隙。
+        .padding(.top, isCountUp ? 0 : FocusTimerCompactMetrics.standbyTopNudge)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(statusLabel)，\(clockText)")
         .onAppear {

@@ -831,6 +831,39 @@ final class RegressionCatalogTests: XCTestCase {
         )
     }
 
+    /// 设置窗与展开岛重叠：只在指针不在已展开面板内时把点击让给设置窗。
+    func test_islandSettingsOverlap_passThroughOnlyOutsideExpandedPanel() {
+        // 指针在设置窗上、且不在岛面板内：穿透（关闭钮 / 输入框照常可点）。
+        XCTAssertTrue(
+            IslandExpandedPanelPolicy.shouldPassThroughToSettings(
+                pointerOverSettings: true,
+                pointerOnExpandedPanel: false
+            )
+        )
+        // 指针在已展开的岛面板内：岛画在设置窗之上，点击必须给岛，
+        // 否则媒体展开态的播放 / 切歌 / 队列 / 路由钮全部点不动（用户回归）。
+        XCTAssertFalse(
+            IslandExpandedPanelPolicy.shouldPassThroughToSettings(
+                pointerOverSettings: true,
+                pointerOnExpandedPanel: true
+            ),
+            "指针在展开面板内时禁止穿透，否则面板按钮点不到"
+        )
+        // 指针不在设置窗上：按常规热区判定，不走穿透分支。
+        XCTAssertFalse(
+            IslandExpandedPanelPolicy.shouldPassThroughToSettings(
+                pointerOverSettings: false,
+                pointerOnExpandedPanel: false
+            )
+        )
+        XCTAssertFalse(
+            IslandExpandedPanelPolicy.shouldPassThroughToSettings(
+                pointerOverSettings: false,
+                pointerOnExpandedPanel: true
+            )
+        )
+    }
+
     func test_islandHoverRetention_contentScrollHoldsExpandWithinGrace() {
         let now = Date()
         XCTAssertTrue(
@@ -2946,26 +2979,38 @@ final class RegressionCatalogTests: XCTestCase {
 
     @MainActor
     func test_libraryIslandStageStretch_tipLibraryChromeMatchesMeeting() {
-        // 外设/本机电池/网络/专注库卡须与会议同款 290×30，避免窄内容 scale>1 虚高。
+        // 外设/本机电池/网络/专注库卡须与会议同款 chrome，避免窄内容 scale>1 虚高。
         XCTAssertEqual(SettingsIslandPreviewWidth.library, 290)
         XCTAssertEqual(SettingsIslandPreviewWidth.tipBarHeight, 30)
         XCTAssertEqual(SettingsIslandPreviewWidth.tipPreviewMinHeight, 30)
         let compactWing: CGFloat = 90
-        let previewNotch: CGFloat = 110
+        XCTAssertEqual(SettingsIslandPreviewWidth.libraryPreviewWingWidth, compactWing)
+        // 库卡黑岛只收宽（290 → 203，高不变）：内容宽 183 = 90×2 + 中空 3。
+        XCTAssertEqual(SettingsIslandPreviewWidth.libraryPreviewWidth, 203, accuracy: 0.01)
         XCTAssertEqual(
-            compactWing * 2 + previewNotch,
-            SettingsIslandPreviewWidth.library,
-            accuracy: 0.5,
-            "tip compact 翼宽须铺满 library，再套 meetingMatchedCompactChrome"
+            SettingsIslandPreviewWidth.libraryPreviewContentWidth,
+            203 - SettingsIslandPreviewWidth.libraryInset * 2,
+            accuracy: 0.01
         )
+        XCTAssertEqual(
+            compactWing * 2 + SettingsIslandPreviewWidth.libraryPreviewCenterClear(),
+            SettingsIslandPreviewWidth.libraryPreviewContentWidth,
+            accuracy: 0.01,
+            "库卡中空须绕开非胶囊 110 下限，否则 90×2+110 又回到 290"
+        )
+        XCTAssertEqual(SettingsIslandPreviewWidth.libraryPreviewCenterClear(), 3, accuracy: 0.01)
+        // chrome 原生宽 = 内容宽 + 左右留白 = 203，缩放 1 ⇒ 高度保持 34，禁再等比压扁。
         let chromeNativeWidth =
-            SettingsIslandPreviewWidth.library + IslandChrome.contentHorizontal * 2
-        let scale = SettingsIslandPreviewWidth.libraryScale(nativeWidth: chromeNativeWidth)
-        XCTAssertLessThan(
-            scale,
+            SettingsIslandPreviewWidth.libraryPreviewContentWidth
+            + SettingsIslandPreviewWidth.libraryInset * 2
+        XCTAssertEqual(chromeNativeWidth, SettingsIslandPreviewWidth.libraryPreviewWidth, accuracy: 0.01)
+        XCTAssertEqual(
+            SettingsIslandPreviewWidth.libraryPreviewScale(nativeWidth: chromeNativeWidth),
             1,
-            "meetingMatchedCompactChrome 外框宽含左右 inset，库卡缩放须 ≤1，禁止再放大高度"
+            accuracy: 0.001,
+            "库卡翼行已按 203 原生排布，禁止再缩放把高度一起缩掉"
         )
+        // 上下留白对称（各 compactTipBottom/2），高 = 30 + 4 = 34 不变。
         let chromeNativeHeight =
             SettingsIslandPreviewWidth.tipBarHeight + IslandChrome.compactTipBottom
         XCTAssertEqual(chromeNativeHeight, 34, accuracy: 0.5)
@@ -3243,11 +3288,27 @@ final class RegressionCatalogTests: XCTestCase {
             WidgetLibraryCardLayout.cardHeight(for: .panel)
         )
         XCTAssertEqual(SettingsIslandPreviewWidth.tipStageMinHeight, 88)
+        // 库卡岛内左右留白统一 10pt（下载/专注/AI 不再自加内边距）。
+        XCTAssertEqual(SettingsIslandPreviewWidth.libraryInset, 10, "库卡岛内左右留白须统一 10pt")
         // 详情 tip/待命灰区与库卡令牌对齐，避免各页再写 96/100/120。
         XCTAssertEqual(
             SettingsIslandPreviewWidth.tipStageMinHeight,
             88,
             "详情 tip/待命 minStageHeight 须统一"
+        )
+    }
+
+    /// library-preview-copy-truncated：库卡翼宽只有 90pt，样张文案过长会被轮播/裁成半字。
+    func test_widgetLibraryPreview_copyFitsWings() {
+        XCTAssertLessThanOrEqual(
+            L10n.PeripheralTip.tipSampleHeadphones.count,
+            7,
+            "外设样张设备名须短：290 宽库卡左翼放不下「AirPods Pro」"
+        )
+        XCTAssertEqual(
+            L10n.DownloadComplete.downloadingLabel,
+            "下载中",
+            "下载样张主文案须中文短词，英文 Download 会被截成 Do…"
         )
     }
 
@@ -3848,15 +3909,41 @@ final class RegressionCatalogTests: XCTestCase {
                 - NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: 5),
             20
         )
-        // 正计时：分秒档与倒计时待命同宽，避免 MM:SS 被裁；出小时再加宽；不足 1 分仍按分秒占位。
+        // 正计时：只贴刘海两翼（左环 / 右时长），宽度 = 刘海 + 2×单翼所需，比倒计时待命（360）窄；
+        // 跨小时档才加宽；不足 1 分仍按分秒占位。
+        let countUpNotch: CGFloat = 178
         XCTAssertEqual(
-            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 45),
-            NotchGeometry.focusTimerCompactWidth,
+            NotchGeometry.focusTimerCountUpStandbyWidth(
+                elapsedSeconds: 45,
+                notchWidth: countUpNotch
+            ),
+            countUpNotch
+                + 2 * max(
+                    NotchGeometry.focusTimerStandbyTrailingPadding
+                        + NotchGeometry.focusTimerCountUpClockMinWidthMMSS,
+                    NotchGeometry.focusTimerStandbyLeadingPadding
+                        + FocusTimerCompactMetrics.progressRingDiameter + 10
+                        + IslandStandbyControlChrome.visualDiameter
+                ),
             accuracy: 0.5
         )
+        XCTAssertLessThan(
+            NotchGeometry.focusTimerCountUpStandbyWidth(
+                elapsedSeconds: 45,
+                notchWidth: countUpNotch
+            ),
+            NotchGeometry.focusTimerCompactWidth,
+            "正计时岛不得再复用倒计时待命的 360 宽"
+        )
         XCTAssertEqual(
-            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 90),
-            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 45),
+            NotchGeometry.focusTimerCountUpStandbyWidth(
+                elapsedSeconds: 90,
+                notchWidth: countUpNotch
+            ),
+            NotchGeometry.focusTimerCountUpStandbyWidth(
+                elapsedSeconds: 45,
+                notchWidth: countUpNotch
+            ),
             accuracy: 0.5
         )
         XCTAssertEqual(
@@ -3870,13 +3957,27 @@ final class RegressionCatalogTests: XCTestCase {
             accuracy: 0.5
         )
         XCTAssertGreaterThan(
-            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3600),
-            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3599)
+            NotchGeometry.focusTimerCountUpStandbyWidth(
+                elapsedSeconds: 3600,
+                notchWidth: countUpNotch
+            ),
+            NotchGeometry.focusTimerCountUpStandbyWidth(
+                elapsedSeconds: 3599,
+                notchWidth: countUpNotch
+            )
         )
         XCTAssertEqual(
-            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3600)
-                - NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3599),
-            NotchGeometry.focusTimerCountUpHoursExtraWidth,
+            NotchGeometry.focusTimerCountUpStandbyWidth(
+                elapsedSeconds: 3600,
+                notchWidth: countUpNotch
+            ) - NotchGeometry.focusTimerCountUpStandbyWidth(
+                elapsedSeconds: 3599,
+                notchWidth: countUpNotch
+            ),
+            2 * (
+                NotchGeometry.focusTimerCountUpClockMinWidthHHMMSS
+                    - NotchGeometry.focusTimerCountUpClockMinWidthMMSS
+            ),
             accuracy: 0.5
         )
         XCTAssertEqual(

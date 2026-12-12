@@ -37,10 +37,25 @@ struct NotchGeometry: Equatable {
     static let focusTimerStandbyTrailingPadding: CGFloat = 16
     /// 兼容旧名：取左右较大值，避免其它调用方低估右缘余量。
     static var focusTimerStandbyHorizontalPadding: CGFloat { focusTimerStandbyTrailingPadding }
-    /// 正计时待命基准宽：与倒计时待命同档；不足 1 分也按分秒占位。
-    static var focusTimerCountUpCompactWidth: CGFloat { focusTimerCompactWidth }
-    /// 正计时进入「时分秒」后额外宽度（`HH:` 三位）。
-    static let focusTimerCountUpHoursExtraWidth: CGFloat = 56
+    /// 正计时待命基准宽：不再复用倒计时待命宽（360）。
+    /// 正计时只有「左环 / 右时长」，悬停才把时长换成暂停 + 结束；
+    /// 宽度 = 刘海 + 两翼各自所需，避免刘海两侧留大片黑边。
+    static func focusTimerCountUpStandbyWidth(
+        elapsedSeconds: Int,
+        notchWidth: CGFloat
+    ) -> CGFloat {
+        let clock = focusTimerCountUpClockMinWidth(elapsedSeconds: elapsedSeconds)
+        let sideNeed = max(
+            // 左翼：留白 + 进度环 + 间距 + 悬停暂停钮
+            focusTimerStandbyLeadingPadding
+                + FocusTimerCompactMetrics.progressRingDiameter
+                + 10
+                + IslandStandbyControlChrome.visualDiameter,
+            // 右翼：时长列 + 右留白（悬停换成结束钮更窄，不另算）
+            focusTimerStandbyTrailingPadding + clock
+        )
+        return notchWidth + sideNeed * 2
+    }
     /// 正计时分秒文案最小占位（15pt mono `00:00`）。
     static let focusTimerCountUpClockMinWidthMMSS: CGFloat = 52
     /// 正计时时分秒文案最小占位（`00:00:00`）。
@@ -50,14 +65,6 @@ struct NotchGeometry: Equatable {
     static func focusTimerStandbyWidth(extendStepMinutes: Int) -> CGFloat {
         let extraDigits = max(0, String(max(extendStepMinutes, 0)).count - 1)
         return focusTimerCompactWidth + CGFloat(extraDigits) * 24
-    }
-
-    /// 正计时待命岛宽：始终按分秒档占位；≥1h 再加宽，禁止随秒级文案缩窄。
-    static func focusTimerCountUpStandbyWidth(elapsedSeconds: Int) -> CGFloat {
-        let hoursExtra = FocusTimerFormatting.countUpShowsHours(elapsedSeconds)
-            ? focusTimerCountUpHoursExtraWidth
-            : 0
-        return focusTimerCountUpCompactWidth + hoursExtra
     }
 
     /// 正计时左侧时钟列最小宽：分秒档 / 时分秒档。

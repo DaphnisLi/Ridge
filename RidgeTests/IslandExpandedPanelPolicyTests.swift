@@ -357,13 +357,14 @@ final class IslandExpandedPanelPolicyTests: XCTestCase {
 
     /// media-compact-not-resident / island-focus-steal：正计时岛宽只在跨小时档变，禁止每秒缩扩抖 hover/点空。
     func test_mediaCompactNotResident_countUpStandbyWidthStableUntilHours() {
-        let underHourA = NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 45)
-        let underHourB = NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3599)
+        let notch: CGFloat = 178
+        let underHourA = NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 45, notchWidth: notch)
+        let underHourB = NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3599, notchWidth: notch)
         XCTAssertEqual(underHourA, underHourB, "不足 1h 岛宽须恒定，勿每秒变")
         XCTAssertFalse(FocusTimerFormatting.countUpShowsHours(45))
         XCTAssertFalse(FocusTimerFormatting.countUpShowsHours(3599))
         XCTAssertTrue(FocusTimerFormatting.countUpShowsHours(3600))
-        let withHours = NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3600)
+        let withHours = NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3600, notchWidth: notch)
         XCTAssertGreaterThan(withHours, underHourB, "出小时才加宽")
         // 跨档才应触发 panel sync（与 IslandContentView.onChange 同条件）。
         XCTAssertNotEqual(

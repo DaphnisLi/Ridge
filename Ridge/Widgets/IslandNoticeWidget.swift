@@ -565,7 +565,7 @@ struct PeripheralBatteryNoticeCard: View {
     /// 真岛满岛翼宽；须与 `IslandChrome.preparedPeripheralWingWidth` 同值（自动化锁）。
     static let liveWingWidth: CGFloat = IslandChrome.preparedPeripheralWingWidth
 
-    /// 库卡 compact 翼宽：与 `SettingsIslandPreviewWidth.library`（290）对齐（90×2+110）。
+    /// 库卡 compact 翼宽 90：中空由 `IslandNotchWingTipRow` 按库卡翼行宽（183）重算。
     private var wingWidth: CGFloat {
         compact ? 90 : Self.liveWingWidth
     }

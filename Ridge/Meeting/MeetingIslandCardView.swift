@@ -148,8 +148,8 @@ struct MeetingIslandCardView: View {
     /// 真岛满岛翼宽；须与 `IslandChrome.preparedMeetingWingWidth` 同值（自动化锁）。
     static let liveWingWidth: CGFloat = IslandChrome.preparedMeetingWingWidth
 
-    /// 左右翼等宽，决定整岛宽度；预览略宽以便样张可读。
-    private var wingWidth: CGFloat { compact ? 78 : Self.liveWingWidth }
+    /// 左右翼等宽，决定整岛宽度；库卡翼行由 chrome 定 183（90×2+3），留白才与其它 tip 一致。
+    private var wingWidth: CGFloat { compact ? 90 : Self.liveWingWidth }
 
     private var totalWidth: CGFloat {
         IslandChrome.wingTipContentWidth(
@@ -204,7 +204,8 @@ struct MeetingIslandCardView: View {
             height: barHeight,
             totalWidth: totalWidth,
             leftAlignment: .leading,
-            rightAlignment: .center
+            // 库卡预览：会议名贴右翼外缘（留白与其它 tip 一致）；真岛仍居中。
+            rightAlignment: compact ? .trailing : .center
         ) {
             leftCluster
         } right: {
@@ -319,7 +320,7 @@ struct MeetingIslandCardView: View {
                 .monospacedDigit()
                 // 勿 fixedSize：会画进刘海侧 1pt 空位（IslandNotchWingTipRow 已 clipped，仍会显得贴死）。
         }
-        .padding(.leading, 2)
+        .padding(.leading, compact ? 0 : 2)
     }
 
     // MARK: - Right（满岛：会议名滚动 ↔ 悬停入会居中）
@@ -328,16 +329,28 @@ struct MeetingIslandCardView: View {
         // 翼宽内再扣刘海侧 1pt，避免会议名起笔贴死刘海。
         let titleBudget = max(0, wingWidth - 4 - IslandChrome.wingTipNotchSideGap)
         return ZStack {
-            IslandCompactTitleMarquee(
-                text: title,
-                animated: !showsFullJoinMorph,
-                visibleWidth: titleBudget,
-                fontSize: compact ? 10.5 : 11,
-                fontWeight: .medium,
-                foreground: Color.white.opacity(0.92),
-                logTag: "Meeting"
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if compact {
+                    // 库卡样张是静态文案：直接贴右翼外缘（轮播窗会把文字钉在左侧，留白看着比别人大）。
+                    Text(title)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.92))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    IslandCompactTitleMarquee(
+                        text: title,
+                        animated: !showsFullJoinMorph,
+                        visibleWidth: titleBudget,
+                        fontSize: 11,
+                        fontWeight: .medium,
+                        foreground: Color.white.opacity(0.92),
+                        logTag: "Meeting"
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
             .opacity(showsFullJoinMorph ? 0 : 1)
             .scaleEffect(showsFullJoinMorph ? 0.95 : 1)
             .allowsHitTesting(!showsFullJoinMorph)

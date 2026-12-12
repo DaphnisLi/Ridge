@@ -35,7 +35,8 @@ struct MoveReminderNoticeCard: View {
     /// 真岛满岛翼宽；须与 `IslandChrome.preparedMoveReminderWingWidth` 同值。
     static let liveWingWidth: CGFloat = IslandChrome.preparedMoveReminderWingWidth
 
-    private var wingWidth: CGFloat { Self.liveWingWidth }
+    /// 库卡预览：翼 90，中空由 chrome 的库卡翼行宽（183）重算，环与时长才贴外缘；真岛仍用真翼宽。
+    private var wingWidth: CGFloat { compact ? 90 : Self.liveWingWidth }
 
     private var totalWidth: CGFloat {
         IslandChrome.wingTipContentWidth(
@@ -106,8 +107,8 @@ struct MoveReminderNoticeCard: View {
                     ),
                     height: barHeight,
                     totalWidth: totalWidth,
-                    leftAlignment: .center,
-                    rightAlignment: .center
+                    leftAlignment: compact ? .leading : .center,
+                    rightAlignment: compact ? .trailing : .center
                 ) {
                     leftGauge
                 } right: {
@@ -214,7 +215,7 @@ struct MoveReminderNoticeCard: View {
                 .scaleEffect(showsMuteMorph ? 1 : 0.95)
                 .allowsHitTesting(showsMuteMorph)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .trailing : .center)
         .contentShape(Rectangle())
     }
 

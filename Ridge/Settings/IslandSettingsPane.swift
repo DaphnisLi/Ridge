@@ -422,48 +422,35 @@ struct IslandSettingsPane: View {
     /// 瞬时提示与专注终局的统一停留时长；只此一处，别在各功能页再放时长设置。
     private var tipDurationCard: some View {
         SettingsBentoCard {
-            HStack(alignment: .center) {
+            HStack(alignment: .center, spacing: 12) {
                 SettingsBentoCardTitle(
                     symbol: "timer",
                     tint: Color(red: 0.30, green: 0.62, blue: 0.95),
                     title: L10n.Settings.tipDurationTitle
                 )
                 Spacer(minLength: 8)
-                Text("\(settings.tipDurationSeconds) \(L10n.Settings.tipDurationUnit)")
-                    .font(SettingsChrome.Font.monoEmphasis)
-                    .foregroundStyle(SettingsChrome.onSurface)
-                    .monospacedDigit()
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(SettingsChrome.surfaceContainer.opacity(0.9)))
-            }
-
-            Text(L10n.Settings.tipDurationSubtitle)
-                .font(SettingsChrome.Font.caption)
-                .foregroundStyle(SettingsChrome.onSurfaceVariant)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 8) {
-                TextField("", text: $tipDurationText)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 56)
-                    .multilineTextAlignment(.center)
-                    .font(.system(size: 12).monospacedDigit())
-                    .focused($tipDurationFocused)
-                    .onSubmit { commitTipDuration() }
-                    .onChange(of: tipDurationText) { _, newValue in
-                        let filtered = String(newValue.filter(\.isNumber).prefix(2))
-                        if filtered != newValue { tipDurationText = filtered }
-                        guard let seconds = Int(filtered) else { return }
-                        settings.tipDurationSeconds = IslandTipDuration.clamped(seconds)
-                    }
-                Text(L10n.Settings.tipDurationUnit)
-                    .font(SettingsChrome.Font.label)
-                    .foregroundStyle(SettingsChrome.onSurface)
-                Spacer(minLength: 8)
-                Text(L10n.Settings.tipDurationRangeHint)
-                    .font(SettingsChrome.Font.footnote)
-                    .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                // 左标题、右时间：只留可输入的秒数，不写解释文案。
+                HStack(spacing: 4) {
+                    TextField("", text: $tipDurationText)
+                        .textFieldStyle(.plain)
+                        .frame(width: 30)
+                        .multilineTextAlignment(.trailing)
+                        .font(.system(size: 13, weight: .medium).monospacedDigit())
+                        .focused($tipDurationFocused)
+                        .onSubmit { commitTipDuration() }
+                        .onChange(of: tipDurationText) { _, newValue in
+                            let filtered = String(newValue.filter(\.isNumber).prefix(2))
+                            if filtered != newValue { tipDurationText = filtered }
+                            guard let seconds = Int(filtered) else { return }
+                            settings.tipDurationSeconds = IslandTipDuration.clamped(seconds)
+                        }
+                    Text(L10n.Settings.tipDurationUnit)
+                        .font(SettingsChrome.Font.label)
+                        .foregroundStyle(SettingsChrome.onSurface)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(SettingsChrome.surfaceContainer.opacity(0.9)))
             }
             .onChange(of: tipDurationFocused) { _, focused in
                 if !focused { commitTipDuration() }

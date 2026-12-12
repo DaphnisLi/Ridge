@@ -117,14 +117,27 @@ struct IslandNotchWingTipRow<Left: View, Right: View>: View {
     @ViewBuilder var left: () -> Left
     @ViewBuilder var right: () -> Right
 
+    @Environment(\.islandLibraryRowWidth) private var libraryRowWidth
+
+    /// 库卡预览：中空按「库卡翼行宽 − 两翼」重算（绕开非胶囊 110 下限）；翼宽本身不动，故不会截文案。
+    private var resolvedCenterClearWidth: CGFloat {
+        guard let libraryRowWidth else { return centerClearWidth }
+        return max(0, libraryRowWidth - wingWidth * 2)
+    }
+
+    private var resolvedTotalWidth: CGFloat {
+        libraryRowWidth ?? totalWidth
+    }
+
     private var notchSideGap: CGFloat {
-        centerClearWidth > 0.5 ? IslandChrome.wingTipNotchSideGap : 0
+        resolvedCenterClearWidth > 0.5 ? IslandChrome.wingTipNotchSideGap : 0
     }
 
     var body: some View {
         // 内容区定宽 + clipped：会议倒计时 `fixedSize` 等不得画进 1pt 空位。
         let leftContentW = max(0, wingWidth - notchSideGap)
         let rightContentW = max(0, wingWidth - notchSideGap)
+        let centerClear = resolvedCenterClearWidth
         return HStack(spacing: 0) {
             // 左翼：内容 | 贴刘海强制空位
             HStack(spacing: 0) {
@@ -140,9 +153,9 @@ struct IslandNotchWingTipRow<Left: View, Right: View>: View {
             }
             .frame(width: wingWidth, height: height)
 
-            if centerClearWidth > 0.5 {
+            if centerClear > 0.5 {
                 Color.clear
-                    .frame(width: centerClearWidth, height: height)
+                    .frame(width: centerClear, height: height)
                     .accessibilityHidden(true)
             }
 
@@ -160,7 +173,7 @@ struct IslandNotchWingTipRow<Left: View, Right: View>: View {
             }
             .frame(width: wingWidth, height: height)
         }
-        .frame(width: totalWidth, height: height)
+        .frame(width: resolvedTotalWidth, height: height)
         .clipped()
     }
 }

@@ -423,17 +423,19 @@ struct ControlCenterRootView: View {
             }
     }
 
-    /// 最底一行：左设置 · 中编辑控制/完成 · 右退出（与磁贴同款胶囊玻璃小钮）。
+    /// 最底一行：左设置 · 中编辑控制/完成 · 右退出（与磁贴同款胶囊玻璃小钮，宽度贴合文字）。
     private var editControlsButton: some View {
-        HStack(spacing: ControlCenterChrome.gridSpacing) {
+        HStack(spacing: 0) {
             footerGlassButton(L10n.Common.settings) {
                 ControlCenterActions.openSettings()
             }
+            Spacer(minLength: ControlCenterChrome.gridSpacing)
             footerGlassButton(
                 layout.isEditing ? L10n.ControlCenter.editDone : L10n.ControlCenter.editControls
             ) {
                 layout.setEditing(!layout.isEditing)
             }
+            Spacer(minLength: ControlCenterChrome.gridSpacing)
             footerGlassButton(L10n.Common.quitApp) {
                 ControlCenterActions.quitApp()
             }
@@ -443,16 +445,15 @@ struct ControlCenterRootView: View {
         .padding(.bottom, 6)
     }
 
-    /// 底栏小玻璃钮：沿用磁贴 clear 玻璃 + 缘线，只收矮收窄，别再画大卡。
+    /// 底栏小玻璃钮：沿用磁贴 clear 玻璃 + 缘线；宽度只跟文字走，别再等分撑满。
     private func footerGlassButton(_ title: String, action: @escaping () -> Void) -> some View {
         Text(title)
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(ControlCenterChrome.onTileSecondary)
             .lineLimit(1)
-            .minimumScaleFactor(0.85)
-            .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.vertical, 5)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 10)
             .background { ControlCenterClearGlassBackground() }
             .overlay { ControlCenterTileEdgeHairlinesOverlay() }
             .contentShape(Capsule())

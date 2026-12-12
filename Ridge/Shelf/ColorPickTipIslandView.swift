@@ -22,7 +22,7 @@ struct ColorPickTipIslandView: View {
         return max(envNotchHeight, 32)
     }
 
-    private var wingWidth: CGFloat { compact ? 88 : 94 }
+    private var wingWidth: CGFloat { compact ? 90 : 94 }
 
     private var totalWidth: CGFloat {
         IslandChrome.wingTipContentWidth(

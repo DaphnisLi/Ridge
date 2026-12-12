@@ -34,11 +34,11 @@ struct ScreenCaptureTipIslandView: View {
     private var wingWidth: CGFloat {
         switch kind {
         case .screenshot:
-            // 双 pill + Tab 键帽需要更宽。
-            return compact ? 100 : 112
+            // 库卡：翼 90，中空由库卡翼行宽（183）重算，留白与其它 tip 一致（曾 100 导致右侧键帽被裁）。
+            return compact ? 90 : 112
         case .screenRecord:
-            // 只有「红点 + 时长 | 结束」，翼宽按内容收窄，禁照搬截屏双 pill 宽。
-            return ScreenCaptureTipMetrics.screenRecordWingWidth
+            // 只有「红点 + 时长 | 结束」；库卡同样翼 90，避免整行居中留下大边距。
+            return compact ? 90 : ScreenCaptureTipMetrics.screenRecordWingWidth
         }
     }
 
@@ -74,8 +74,8 @@ struct ScreenCaptureTipIslandView: View {
             ),
             height: barHeight,
             totalWidth: totalWidth,
-            leftAlignment: .center,
-            rightAlignment: .center
+            leftAlignment: compact ? .leading : .center,
+            rightAlignment: compact ? .trailing : .center
         ) {
             switch kind {
             case .screenshot:
@@ -105,7 +105,7 @@ struct ScreenCaptureTipIslandView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
-                .padding(.leading, 8)
+                .padding(.leading, compact ? 0 : 8)
             }
         } right: {
             switch kind {
@@ -147,7 +147,7 @@ struct ScreenCaptureTipIslandView: View {
                         .background(Color.white.opacity(0.18), in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .padding(.trailing, 8)
+                .padding(.trailing, compact ? 0 : 8)
                 .contentShape(Rectangle())
             }
         }
@@ -221,7 +221,8 @@ struct ScreenCaptureTipIslandView: View {
                     tabKeycap
                 }
             }
-            .padding(.horizontal, 12)
+            // 库卡 183 翼行：双 pill 要放进 89pt 翼里，内边距收一半，禁把「长截屏」截成「长…」。
+            .padding(.horizontal, compact ? 6 : 12)
             .padding(.vertical, 4)
             .background(
                 Color.white.opacity(selected ? ScreenCaptureTipMetrics.pillActiveFill : 0),
@@ -229,7 +230,7 @@ struct ScreenCaptureTipIslandView: View {
             )
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, compact ? 0 : 4)
         .contentShape(Rectangle())
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
         .accessibilityLabel(title)

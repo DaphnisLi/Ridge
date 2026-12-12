@@ -598,7 +598,7 @@ private struct WidgetLibraryCard: View {
         }
     }
 
-    /// 灰舞台居中放黑岛（三族同壳）；黑岛统一缩到 290（「已复制」除外）。
+    /// 灰舞台居中放黑岛（三族同壳）；黑岛统一 203 宽（「已复制」除外）。
     private var libraryIslandStage: some View {
         WidgetSamplePreview.island(for: widgetID, compact: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)

@@ -53,6 +53,8 @@ final class IslandController: NSObject {
     private var hoverTimer: Timer?
     /// 指针是否在岛热区内（瞬时通知据此暂停 2s 自动收起）。
     private(set) var isPointerOverIsland = false
+    /// 最新一次轮询：指针是否落在**已展开**的岛面板内（设置窗重叠时仍算可点）。
+    private var isPointerOnExpandedPanel = false
     /// 对外别名，供 `IslandNoticeWidget` 等读取悬停态。
     var isHoveringIsland: Bool { isPointerOverIsland }
 
@@ -1680,8 +1682,28 @@ final class IslandController: NSObject {
         }
 
         // 设置窗与展开岛常在屏幕上方重叠；命中设置窗时必须穿透，否则关闭按钮/输入会被岛吞掉。
+        // 例外：指针落在**已展开**的岛面板内 —— 岛画在设置窗之上，点击就该给岛。
+        // 否则媒体展开态的播放 / 切歌 / 队列 / 路由钮全部点不到（表现为「展开后按钮点不动」）。
+        // 指针移出面板即恢复穿透，设置窗可点区仍由 HitTest→nil 漏点。
+        let pointerOnExpandedPanel: Bool = {
+            // 设置页「岛实时预览」钉住展开的是假数据样张，点击仍须落到设置窗。
+            guard !isSettingsLivePreview else { return false }
+            let overlay = focusedHit?.overlay
+                ?? overlays.first(where: { $0.displayID == pointerFocusDisplayID })
+            guard let overlay, overlay.isExpanded else { return false }
+            return pointerIslandHit(
+                mouse: mouse,
+                geometry: geometry,
+                expanded: true,
+                panelSizeOverride: overlay.panelSize
+            ).interactive
+        }()
+        isPointerOnExpandedPanel = pointerOnExpandedPanel
         // 用 isSettingsPresented（非仅 session）：开窗同步标记、关窗先清标记，避免竞态假死。
-        if pointerOverSettings {
+        if IslandExpandedPanelPolicy.shouldPassThroughToSettings(
+            pointerOverSettings: pointerOverSettings,
+            pointerOnExpandedPanel: pointerOnExpandedPanel
+        ) {
             setClickThrough(true, reason: "pointerOverSettings")
             let leftIsland = isPointerOverIsland || viewModel.isExpanded
             isPointerOverIsland = false
@@ -2564,7 +2586,8 @@ final class IslandController: NSObject {
             // 收起前再确认一次，避免边缘抖动。
             let mouse = NSEvent.mouseLocation
             // 设置窗盖住岛展开区时，不算「还在岛上」（否则设计页永远收不起来）。
-            if self.isPointerOverSettingsWindow(mouse), !self.isSettingsLivePreview {
+            // 例外同轮询：指针就在已展开的面板内（面板画在设置窗之上），不得误收。
+            if self.isPointerOverSettingsWindow(mouse), !self.isPointerOnExpandedPanel {
                 self.isPointerOverIsland = false
                 AppLog.info("Island", "收起前复查：指针在设置窗", ["reason": "hoverEnd"])
                 self.collapse(reason: "hoverEnd")
@@ -3257,7 +3280,8 @@ final class IslandController: NSObject {
             let width: CGFloat = {
                 if FocusTimerSession.shared.snapshot.isCountUp {
                     return NotchGeometry.focusTimerCountUpStandbyWidth(
-                        elapsedSeconds: FocusTimerSession.shared.snapshot.elapsedSeconds
+                        elapsedSeconds: FocusTimerSession.shared.snapshot.elapsedSeconds,
+                        notchWidth: geo.notchWidth
                     )
                 }
                 return NotchGeometry.focusTimerStandbyWidth(

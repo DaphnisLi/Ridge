@@ -21,7 +21,7 @@ struct OCRSelectTipIslandView: View {
         return max(envNotchHeight, 32)
     }
 
-    private var wingWidth: CGFloat { compact ? 88 : 94 }
+    private var wingWidth: CGFloat { compact ? 90 : 94 }
 
     private var totalWidth: CGFloat {
         IslandChrome.wingTipContentWidth(
@@ -63,6 +63,7 @@ struct OCRSelectTipIslandView: View {
                 .font(.system(size: compact ? 12 : 12.5, weight: .semibold))
                 .foregroundStyle(Color.white.opacity(0.95))
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .padding(.leading, 1)
     }

@@ -7,6 +7,10 @@ import SwiftUI
 enum SettingsIslandPreviewWidth {
     /// 详情 tip 舞台目标宽（配置页里边；勿与库卡混用）。
     static let tip: CGFloat = 360
+    /// 库卡统一内边距（灰舞台 10 + 内容 10，上下同值，四边一致）。
+    static let libraryInset: CGFloat = 10
+    /// 库卡面板类样张内容高：灰舞台 106 减去上下各 10 的内边距，禁止再超出被裁切。
+    static let libraryPanelHeight: CGFloat = 86
     /// **仅库卡**黑岛同比目标宽；详情页不套此缩放。
     static let library: CGFloat = LockedInvariants.Preview.libraryWidth
     /// 库卡 tip / 待命样张内容高（会议 tip compact `barHeight`）。
@@ -27,15 +31,38 @@ enum SettingsIslandPreviewWidth {
         guard nativeWidth > 0 else { return 1 }
         return library / nativeWidth
     }
+
+    /// 库卡黑岛**显示宽**：`library`（290）收 30% → 203。**只收宽，高度不变**。
+    static let libraryPreviewWidth: CGFloat = 203
+
+    /// 库卡翼行内容宽 = 黑岛显示宽 − 岛内左右留白（203 − 10×2）；chrome 按此定宽。
+    static let libraryPreviewContentWidth: CGFloat = libraryPreviewWidth - libraryInset * 2
+
+    /// 库卡翼宽（会议 / 外设 / 本机电 / 网络 / 专注 / 久坐 / 截屏等）；真岛另用自己的锁值。
+    static let libraryPreviewWingWidth: CGFloat = 90
+
+    /// 库卡翼行中空 = 内容宽 − 两翼（90 翼时为 3）。
+    /// `IslandChrome.wingTipCenterClearWidth` 对非胶囊有 110 下限，库卡必须绕开它，
+    /// 否则 90×2+110 又回到 290，收宽失效。
+    static func libraryPreviewCenterClear(wingWidth: CGFloat = libraryPreviewWingWidth) -> CGFloat {
+        max(0, libraryPreviewContentWidth - wingWidth * 2)
+    }
+
+    /// 库卡黑岛缩到 `libraryPreviewWidth`（203）；库卡翼行已按 203 原生排布，通常为 1。
+    /// 固有宽为 0 时不缩放。详情页勿调用。
+    static func libraryPreviewScale(nativeWidth: CGFloat) -> CGFloat {
+        guard nativeWidth > 0 else { return 1 }
+        return libraryPreviewWidth / nativeWidth
+    }
 }
 
-/// **仅库卡**：黑岛同比缩到 `library`（290），灰舞台不缩。「已复制」勿用。
+/// **仅库卡**：黑岛同比缩到 `libraryPreviewWidth`（203），灰舞台不缩。「已复制」勿用。
 private struct LibraryIslandPreviewScaleModifier: ViewModifier {
-    var maxWidth: CGFloat = SettingsIslandPreviewWidth.library
+    var maxWidth: CGFloat = SettingsIslandPreviewWidth.libraryPreviewWidth
     @State private var nativeSize: CGSize = .zero
 
     func body(content: Content) -> some View {
-        let scale = SettingsIslandPreviewWidth.libraryScale(nativeWidth: nativeSize.width)
+        let scale = SettingsIslandPreviewWidth.libraryPreviewScale(nativeWidth: nativeSize.width)
         content
             .background(
                 GeometryReader { proxy in
@@ -54,7 +81,7 @@ private struct LibraryIslandPreviewScaleModifier: ViewModifier {
     }
 }
 
-/// 可选套用库卡 290 缩放（关掉则原样，给「已复制」圆岛用）。
+/// 可选套用库卡 203 缩放（关掉则原样，给「已复制」圆岛用）。
 private struct OptionalLibraryIslandPreviewScale: ViewModifier {
     var enabled: Bool
 
@@ -352,7 +379,7 @@ struct WidgetIslandPreviewShell<Content: View>: View {
 /// 新 widget：在 `content(for:compact:)` 加 case，调用方只调 `island(for:compact:)`。
 @MainActor
 enum WidgetSamplePreview {
-    /// 库卡预览：壳 + 假数据；黑岛同比缩到 `library`（290），灰舞台不缩；「已复制」除外。
+    /// 库卡预览：壳 + 假数据；黑岛按 203 宽原生排布（缩放通常为 1），灰舞台不缩；「已复制」除外。
     @ViewBuilder
     static func island(for id: WidgetID, compact: Bool) -> some View {
         let fixedWidth = libraryIslandWidth(for: id)
@@ -369,12 +396,12 @@ enum WidgetSamplePreview {
         .modifier(OptionalLibraryIslandPreviewScale(enabled: scalesBlackIslandToLibraryWidth(for: id)))
     }
 
-    /// 库卡才缩到 290；「已复制」圆岛除外。详情页勿用此开关。
+    /// 库卡才套 203 缩放；「已复制」圆岛除外。详情页勿用此开关。
     static func scalesBlackIslandToLibraryWidth(for id: WidgetID) -> Bool {
         id != LockedInvariants.CopiedNotice.widgetID
     }
 
-    /// 库卡排版宽：控制台满宽后再缩到 290；tip/媒体/番茄待命 hugs。
+    /// 库卡排版宽：控制台满宽后再缩到 203；tip/媒体/番茄待命 hugs。
     static func libraryIslandWidth(for id: WidgetID) -> CGFloat? {
         switch id {
         case "system.controlDeck.volume",
@@ -390,19 +417,26 @@ enum WidgetSamplePreview {
         libraryIslandWidth(for: id)
     }
 
-    /// **仅库卡**待命小岛：与会议 tip 同 290×30 chrome（再缩到 library 时已同宽）。
+    /// **仅库卡**待命小岛：203（= 183 翼行 + 左右各 10）宽、34 高的 chrome。
+    /// 左右/上下固定 `libraryInset` / `compactTipBottom/2`，岛内各卡不得再自加横向边距。
     @ViewBuilder
     static func meetingMatchedCompactChrome<Content: View>(
         minHeight: CGFloat = SettingsIslandPreviewWidth.tipPreviewMinHeight,
         @ViewBuilder content: () -> Content
     ) -> some View {
         content()
+            // 翼行按库卡内容宽重排中空（只收宽，不改字号与高度）。
+            .environment(
+                \.islandLibraryRowWidth,
+                SettingsIslandPreviewWidth.libraryPreviewContentWidth
+            )
             .frame(
-                width: SettingsIslandPreviewWidth.library,
+                width: SettingsIslandPreviewWidth.libraryPreviewContentWidth,
                 height: SettingsIslandPreviewWidth.tipBarHeight
             )
-            .padding(.horizontal, IslandChrome.contentHorizontal)
-            .padding(.bottom, IslandChrome.compactTipBottom)
+            .padding(.horizontal, SettingsIslandPreviewWidth.libraryInset)
+            // 上下对称（原只加下边距，库卡看着「下边距比上边距大」）。
+            .padding(.vertical, IslandChrome.compactTipBottom / 2)
             .frame(minHeight: minHeight)
     }
 
@@ -540,7 +574,7 @@ enum WidgetSamplePreview {
     @ViewBuilder
     private static func meetingSample(compact: Bool) -> some View {
         if compact {
-            // 库卡：290×30 与媒体/专注待命对齐。
+            // 库卡：203×34 与媒体/专注待命对齐。
             meetingMatchedCompactChrome {
                 MeetingIslandCardView.previewSample(urgency: .relaxed, compact: true)
             }
@@ -577,18 +611,31 @@ enum WidgetSamplePreview {
         }
     }
 
+    @ViewBuilder
     private static func aiUsageSample(compact: Bool) -> some View {
-        // 与会议 tip 同款翼布局；预览壳无真 IslandChrome，只补左右/底。
-        AIUsageIslandCardView.previewSample(stage: .warning, compact: true)
-            .padding(.horizontal, IslandChrome.contentHorizontal)
-            .padding(.bottom, IslandChrome.compactTipBottom)
-            .frame(minHeight: compact ? 30 : 34)
+        if compact {
+            // 库卡：与会议 / 媒体 / 外设同一 203×34 外框；中空吃满内容宽：图标贴左翼、圆环贴右翼。
+            meetingMatchedCompactChrome {
+                AIUsageIslandCardView.previewSample(
+                    stage: .warning,
+                    compact: true,
+                    previewNotchWidth: SettingsIslandPreviewWidth.libraryPreviewContentWidth
+                        - AIUsageIslandCardView.liveWingWidth * 2
+                )
+            }
+        } else {
+            // 详情：保持原生翼布局，只补左右/底。
+            AIUsageIslandCardView.previewSample(stage: .warning, compact: true)
+                .padding(.horizontal, IslandChrome.contentHorizontal)
+                .padding(.bottom, IslandChrome.compactTipBottom)
+                .frame(minHeight: 34)
+        }
     }
 
     @ViewBuilder
     private static func moveReminderSample(compact: Bool) -> some View {
         let settings = MoveReminderSettings.shared
-        // 库卡：与会议 tip 同 290×30 chrome，避免窄翼 tip 同比放大后黑岛虚高。
+        // 库卡：与会议 tip 同 203×34 chrome，避免窄翼 tip 同比放大后黑岛虚高。
         if compact {
             meetingMatchedCompactChrome {
                 MoveReminderNoticeCard.previewSample(
@@ -611,38 +658,58 @@ enum WidgetSamplePreview {
 
     private static func worldClockSample(compact: Bool) -> some View {
         WorldClockIslandView.previewSample()
-            .padding(.horizontal, compact ? 10 : IslandChrome.contentHorizontal)
-            .padding(.vertical, compact ? 8 : 10)
+            .padding(.horizontal, compact ? SettingsIslandPreviewWidth.libraryInset : IslandChrome.contentHorizontal)
+            .padding(.vertical, compact ? SettingsIslandPreviewWidth.libraryInset : 10)
             .frame(maxWidth: compact ? .infinity : 560)
     }
 
+    @ViewBuilder
     private static func colorPickSample(compact: Bool) -> some View {
-        // 与久坐 tip 同款：黑岛贴合内容，舞台只补左右/底。
-        ColorPickTipIslandView(compact: true)
-            .padding(.horizontal, IslandChrome.contentHorizontal)
-            .padding(.bottom, IslandChrome.compactTipBottom)
-            .frame(minHeight: compact ? 30 : 34)
+        // 库卡：与会议 tip 同 203×34 chrome，边距/尺寸全卡一致。
+        if compact {
+            meetingMatchedCompactChrome { ColorPickTipIslandView(compact: true) }
+        } else {
+            ColorPickTipIslandView(compact: true)
+                .padding(.horizontal, IslandChrome.contentHorizontal)
+                .padding(.bottom, IslandChrome.compactTipBottom)
+                .frame(minHeight: SettingsIslandPreviewWidth.tipDetailMinHeight)
+        }
     }
 
+    @ViewBuilder
     private static func ocrSelectSample(compact: Bool) -> some View {
-        OCRSelectTipIslandView(compact: true)
-            .padding(.horizontal, IslandChrome.contentHorizontal)
-            .padding(.bottom, IslandChrome.compactTipBottom)
-            .frame(minHeight: compact ? 30 : 34)
+        if compact {
+            meetingMatchedCompactChrome { OCRSelectTipIslandView(compact: true) }
+        } else {
+            OCRSelectTipIslandView(compact: true)
+                .padding(.horizontal, IslandChrome.contentHorizontal)
+                .padding(.bottom, IslandChrome.compactTipBottom)
+                .frame(minHeight: SettingsIslandPreviewWidth.tipDetailMinHeight)
+        }
     }
 
+    @ViewBuilder
     private static func screenshotSample(compact: Bool) -> some View {
-        ScreenCaptureTipIslandView(kind: .screenshot, compact: true)
-            .padding(.horizontal, IslandChrome.contentHorizontal)
-            .padding(.bottom, IslandChrome.compactTipBottom)
-            .frame(minHeight: compact ? 30 : 34)
+        if compact {
+            meetingMatchedCompactChrome { ScreenCaptureTipIslandView(kind: .screenshot, compact: true) }
+        } else {
+            ScreenCaptureTipIslandView(kind: .screenshot, compact: true)
+                .padding(.horizontal, IslandChrome.contentHorizontal)
+                .padding(.bottom, IslandChrome.compactTipBottom)
+                .frame(minHeight: SettingsIslandPreviewWidth.tipDetailMinHeight)
+        }
     }
 
+    @ViewBuilder
     private static func screenRecordSample(compact: Bool) -> some View {
-        ScreenCaptureTipIslandView(kind: .screenRecord, compact: true)
-            .padding(.horizontal, IslandChrome.contentHorizontal)
-            .padding(.bottom, IslandChrome.compactTipBottom)
-            .frame(minHeight: compact ? 30 : 34)
+        if compact {
+            meetingMatchedCompactChrome { ScreenCaptureTipIslandView(kind: .screenRecord, compact: true) }
+        } else {
+            ScreenCaptureTipIslandView(kind: .screenRecord, compact: true)
+                .padding(.horizontal, IslandChrome.contentHorizontal)
+                .padding(.bottom, IslandChrome.compactTipBottom)
+                .frame(minHeight: SettingsIslandPreviewWidth.tipDetailMinHeight)
+        }
     }
 
     @ViewBuilder
@@ -650,7 +717,7 @@ enum WidgetSamplePreview {
         style: PeripheralBatteryNoticeCard.Style,
         compact: Bool
     ) -> some View {
-        // 库卡：与会议 tip 同 290×30 chrome，避免窄内容同比放大后黑岛虚高。
+        // 库卡：与会议 tip 同 203×34 chrome，避免窄内容同比放大后黑岛虚高。
         if compact {
             meetingMatchedCompactChrome {
                 PeripheralBatteryNoticeCard.previewSample(
@@ -729,16 +796,18 @@ enum WidgetSamplePreview {
         if compact {
             meetingMatchedCompactChrome {
                 DownloadCompactStandbyView(
-                    fileName: "Docker.raw",
+                    fileName: "Docker",
                     phase: .downloading,
                     speedBytesPerSecond: 41_000_000,
                     progressFraction: 0.82,
+                    previewNotchWidth: SettingsIslandPreviewWidth.libraryPreviewCenterClear(),
+                    contentHorizontalInset: 0,
                     onTap: {}
                 )
             }
         } else {
             DownloadCompactStandbyView.previewSample(
-                fileName: "Docker.raw",
+                fileName: "Docker",
                 phase: .downloading,
                 speedBytesPerSecond: 41_000_000,
                 progressFraction: 0.82
@@ -759,8 +828,8 @@ enum WidgetSamplePreview {
     private static func stocksSample(compact: Bool) -> some View {
         // 两卡紧凑样张：单卡约 128（价签不截断）；纵向贴合内容，勿拉高。
         StockIslandView.previewSample(compact: true)
-            .padding(.horizontal, compact ? 8 : IslandChrome.contentHorizontal)
-            .padding(.vertical, compact ? 8 : 10)
+            .padding(.horizontal, compact ? SettingsIslandPreviewWidth.libraryInset : IslandChrome.contentHorizontal)
+            .padding(.vertical, compact ? SettingsIslandPreviewWidth.libraryInset : 10)
             .fixedSize(horizontal: true, vertical: true)
     }
 
@@ -779,16 +848,16 @@ enum WidgetSamplePreview {
 
     private static func volumeSample(compact: Bool) -> some View {
         DeckVolumePreviewSample(compact: compact)
-            .frame(height: compact ? 168 : 230)
-            .padding(.horizontal, compact ? 8 : 12)
-            .padding(.vertical, compact ? 10 : 14)
+            .frame(height: compact ? SettingsIslandPreviewWidth.libraryPanelHeight : 230)
+            .padding(.horizontal, compact ? SettingsIslandPreviewWidth.libraryInset : 12)
+            .padding(.vertical, compact ? SettingsIslandPreviewWidth.libraryInset : 14)
     }
 
     private static func shelfSample(compact: Bool) -> some View {
         DeckShelfPreviewSample(compact: compact)
-            .frame(height: compact ? 168 : 230)
-            .padding(.horizontal, compact ? 8 : 12)
-            .padding(.vertical, compact ? 10 : 14)
+            .frame(height: compact ? SettingsIslandPreviewWidth.libraryPanelHeight : 230)
+            .padding(.horizontal, compact ? SettingsIslandPreviewWidth.libraryInset : 12)
+            .padding(.vertical, compact ? SettingsIslandPreviewWidth.libraryInset : 14)
     }
 
     private static func genericSample(title: String, symbol: String, compact: Bool) -> some View {

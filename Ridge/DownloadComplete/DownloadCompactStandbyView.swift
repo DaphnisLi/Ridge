@@ -13,12 +13,18 @@ struct DownloadCompactStandbyView: View {
     var progressFraction: Double? = nil
     var flushSide: IslandFlushWingStyle.Side? = nil
     var bareWingContent: Bool = false
-    var previewNotchWidth: CGFloat = 110
+    /// `nil`：真岛跟 `islandNotchWidth` 环境值；非 nil：预览样张固定中空宽
+    /// （环境默认 160 会把 290 宽的库卡翼压到放不下「下载中」）。
+    var previewNotchWidth: CGFloat? = nil
+    /// 岛内左右留白：真岛 10；库卡/详情预览已由 chrome 统一 10pt，传 0 防叠两层。
+    var contentHorizontalInset: CGFloat = 10
     var onTap: (() -> Void)? = nil
 
     @ObservedObject private var downloadSettings = DownloadCompleteSettings.shared
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+    /// 库卡预览翼行宽（`nil` = 真岛）；仅用于收窄全岛中空与 minWidth。
+    @Environment(\.islandLibraryRowWidth) private var libraryRowWidth
     @State private var localHover = false
 
     private let checkGreen = Color(red: 0.325, green: 0.882, blue: 0.435)
@@ -36,12 +42,17 @@ struct DownloadCompactStandbyView: View {
     static let peninsulaEdgeProgressHeight: CGFloat = DownloadPeninsulaProgressMetrics.edgeLineHeight
 
     private var notchWidth: CGFloat {
-        envNotchWidth > 40 ? envNotchWidth : previewNotchWidth
+        if let previewNotchWidth { return previewNotchWidth }
+        return envNotchWidth > 40 ? envNotchWidth : 110
     }
 
     /// 有刘海时全岛中空宽度；胶囊态为 0（连续排布）。
+    /// 库卡预览按 `islandLibraryRowWidth` 收中空（与 90 翼 tip 同档），只收宽、字号与高不变。
     private var centerClearWidth: CGFloat {
-        IslandChrome.wingTipCenterClearWidth(
+        if libraryRowWidth != nil {
+            return SettingsIslandPreviewWidth.libraryPreviewCenterClear()
+        }
+        return IslandChrome.wingTipCenterClearWidth(
             notchWidth: notchWidth,
             isCapsulePresentation: usesCapsulePresentation
         )
@@ -220,7 +231,7 @@ struct DownloadCompactStandbyView: View {
         let notchGap = clear > 0.5 ? IslandChrome.wingTipNotchSideGap : 0
         return HStack(spacing: 0) {
             fullIslandLeadCluster
-                .padding(.leading, 10)
+                .padding(.leading, contentHorizontalInset)
                 .padding(.trailing, notchGap)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .clipped()
@@ -234,7 +245,7 @@ struct DownloadCompactStandbyView: View {
 
             fullIslandTrailingProgressCluster
                 .padding(.leading, notchGap)
-                .padding(.trailing, 10)
+                .padding(.trailing, contentHorizontalInset)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .clipped()
         }
@@ -322,7 +333,7 @@ struct DownloadCompactStandbyView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .frame(
-            minWidth: SettingsIslandPreviewWidth.library,
+            minWidth: libraryRowWidth ?? SettingsIslandPreviewWidth.library,
             minHeight: SettingsIslandPreviewWidth.tipBarHeight
         )
         .onAppear {
@@ -353,7 +364,7 @@ struct DownloadCompactStandbyView: View {
                     .minimumScaleFactor(0.85)
                     .layoutPriority(1)
             }
-            .padding(.leading, 10)
+            .padding(.leading, contentHorizontalInset)
             .padding(.trailing, notchGap)
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
@@ -377,7 +388,7 @@ struct DownloadCompactStandbyView: View {
 
             openBadge
                 .padding(.leading, notchGap)
-                .padding(.trailing, 10)
+                .padding(.trailing, contentHorizontalInset)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .clipped()
         }
@@ -442,7 +453,8 @@ struct DownloadCompactStandbyView: View {
         phase: DownloadIslandPhase = .completed,
         speedBytesPerSecond: Double? = nil,
         progressFraction: Double? = nil,
-        flushSide: IslandFlushWingStyle.Side? = nil
+        flushSide: IslandFlushWingStyle.Side? = nil,
+        previewNotchWidth: CGFloat = 110
     ) -> some View {
         let card = DownloadCompactStandbyView(
             fileName: fileName,
@@ -451,6 +463,8 @@ struct DownloadCompactStandbyView: View {
             progressFraction: progressFraction ?? (phase == .downloading ? 0.82 : nil),
             flushSide: flushSide,
             bareWingContent: false,
+            previewNotchWidth: previewNotchWidth,
+            contentHorizontalInset: 0,
             onTap: {}
         )
         if let flushSide {
@@ -474,7 +488,7 @@ extension DownloadCompactStandbyView {
         item: DownloadCompleteItem,
         flushSide: IslandFlushWingStyle.Side? = nil,
         bareWingContent: Bool = false,
-        previewNotchWidth: CGFloat = 110,
+        previewNotchWidth: CGFloat? = nil,
         onTap: (() -> Void)? = nil
     ) {
         self.init(

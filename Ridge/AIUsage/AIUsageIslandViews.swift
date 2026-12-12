@@ -95,8 +95,9 @@ struct AIUsageIslandCardView: View {
                     ),
                     height: barHeight,
                     totalWidth: totalWidth,
-                    leftAlignment: .center,
-                    rightAlignment: .center
+                    // 库卡/详情预览：贴满翼外缘（chrome 已给 10pt），与其它 tip 一致；真岛仍居中成簇。
+                    leftAlignment: compact ? .leading : .center,
+                    rightAlignment: compact ? .trailing : .center
                 ) {
                     providerIcon
                 } right: {
@@ -234,7 +235,8 @@ struct AIUsageIslandCardView: View {
         stage: AIUsageStage = .abundant,
         remainingPercent: Int? = nil,
         compact: Bool = true,
-        flushSide: IslandFlushWingStyle.Side? = nil
+        flushSide: IslandFlushWingStyle.Side? = nil,
+        previewNotchWidth: CGFloat = 110
     ) -> AIUsageIslandCardView {
         let settings = AIUsageSettings.shared
         let remaining: Int
@@ -260,7 +262,8 @@ struct AIUsageIslandCardView: View {
             resetsAt: Date().addingTimeInterval(resetOffset),
             errorMessage: nil,
             compact: compact,
-            flushSide: flushSide
+            flushSide: flushSide,
+            previewNotchWidth: previewNotchWidth
         )
     }
 }

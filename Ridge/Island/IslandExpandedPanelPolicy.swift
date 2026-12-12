@@ -376,4 +376,14 @@ enum IslandExpandedPanelPolicy {
             designSticky: designSticky
         )
     }
+
+    /// 设置窗与展开岛常在屏幕上方重叠：命中设置窗默认要把点击让给它（否则关闭钮/输入被岛吞）。
+    /// 但指针已在**已展开面板内**时岛画在设置窗之上，必须让岛收点击，
+    /// 否则媒体展开态的播放 / 切歌 / 队列 / 路由钮全部点不到。
+    static func shouldPassThroughToSettings(
+        pointerOverSettings: Bool,
+        pointerOnExpandedPanel: Bool
+    ) -> Bool {
+        pointerOverSettings && !pointerOnExpandedPanel
+    }
 }
