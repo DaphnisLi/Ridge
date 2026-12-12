@@ -76,6 +76,16 @@ final class ControlCenterPanelTests: XCTestCase {
             ControlCenterRoundedGlassChrome.cardCornerRadius + 0.1,
             "行情卡圆角须明显小于胶囊半圆，且不大于混音台小卡"
         )
+        // 点卡 → Yahoo Finance 该标的详情（PRODUCT §5.4）。
+        XCTAssertEqual(
+            StockDetailLink.quoteURL(symbol: "AAPL")?.absoluteString,
+            "https://finance.yahoo.com/quote/AAPL"
+        )
+        XCTAssertEqual(
+            StockDetailLink.quoteURL(symbol: " 0700.HK ")?.absoluteString,
+            "https://finance.yahoo.com/quote/0700.HK"
+        )
+        XCTAssertNil(StockDetailLink.quoteURL(symbol: "   "))
         XCTAssertGreaterThan(ControlCenterChrome.bottomSheetSlideDuration, 0)
         // popUpMenu 高于程序坞；整窗偏白半透明（非全透明）。
         XCTAssertEqual(ControlCenterChrome.bottomSheetWindowLevel, .popUpMenu)
@@ -113,31 +123,20 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertEqual(ControlCenterChrome.bottomSheetShadowOpacity, 0.234, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetShadowRadius, 37.44, accuracy: 0.01)
         XCTAssertEqual(ControlCenterChrome.bottomSheetShadowY, -9.36, accuracy: 0.01)
-        // 屏底控件 = 控制中心同款玻璃 + 近白文案（PRODUCT §6.1）。
+        // 二级面板控件 = 控制中心同款玻璃 + 近白文案（PRODUCT §6.1）。
         XCTAssertEqual(ControlCenterChrome.bottomSheetActionDiameter, 28, accuracy: 0.1)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterSize, 26, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetPanelFillOpacity, 0, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetTitleWhite, 1.0, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetActionIconWhite, 1.0, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardColumns, 3)
+        // 剪贴板 / 股票 / 音量：倒计时同款二级面板；条目单列；仅搜索。
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardColumns, 1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardGridSpacing, 6, accuracy: 0.1)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterLeadingGap, 14, accuracy: 0.1)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterSpacing, 8, accuracy: 0.1)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardSearchWidthFraction, 0.40, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterTipOpacity, 0.72, accuracy: 0.001)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY, -24, accuracy: 0.1)
-        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardToolbarTopPadding, 30, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardToolbarTopPadding, 8, accuracy: 0.1)
+        XCTAssertEqual(ControlCenterChrome.estimatedSecondaryDeckPanelHeight, 360, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardBounceInset, 10, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardPageHorizontalPadding, 10, accuracy: 0.1)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardTapScale, 1.02, accuracy: 0.001)
         XCTAssertEqual(ControlCenterChrome.bottomSheetClipboardTapLiftY, -1, accuracy: 0.1)
-        // overlay(alignment: .top) + offset：tip 顶缘 ≈ |offsetY|；顶留白须盖住，并留数 pt 余量。
-        XCTAssertLessThan(
-            abs(ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY) + 4,
-            ControlCenterChrome.bottomSheetClipboardToolbarTopPadding + 0.1
-        )
-        XCTAssertEqual(ClipboardCategory.filterCases, [.all, .text, .link, .color, .image, .code])
-        XCTAssertFalse(ClipboardCategory.filterCases.contains(.screenshot))
         XCTAssertTrue(ClipboardCategory.looksLikeCode("func foo() { return 1 }"))
         XCTAssertFalse(ClipboardCategory.looksLikeCode("普通一句话"))
     }
@@ -329,10 +328,11 @@ final class ControlCenterPanelTests: XCTestCase {
         )
     }
 
-    func test_controlCenter_sheetTiles_openBottomSheet() {
-        let sheetTiles: [MenuControlCenterTileID] = [.shelf, .stocks, .volume]
-        for id in sheetTiles {
-            XCTAssertTrue(id.opensBottomSheet, id.rawValue)
+    func test_controlCenter_deckTiles_openSecondaryPanelNotBottomSheet() {
+        let deckTiles: [MenuControlCenterTileID] = [.shelf, .stocks, .volume]
+        for id in deckTiles {
+            XCTAssertFalse(id.opensBottomSheet, id.rawValue)
+            XCTAssertTrue(id.showsNavigateChevronOnHover, id.rawValue)
             XCTAssertNotNil(MenuControlCenterSheetKind(tile: id), id.rawValue)
         }
         XCTAssertFalse(MenuControlCenterTileID.countdown.opensBottomSheet)
@@ -341,6 +341,7 @@ final class ControlCenterPanelTests: XCTestCase {
             Set(ControlCenterActions.BottomSheet.allCases.map(\.rawValue)),
             Set(["shelf", "stocks", "volume"])
         )
+        XCTAssertGreaterThan(ControlCenterChrome.estimatedSecondaryDeckPanelHeight, 100)
     }
 
     @MainActor

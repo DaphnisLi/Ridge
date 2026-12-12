@@ -47,10 +47,7 @@ struct ControlCenterBottomSheetRoot: View {
                 Group {
                     switch sheet {
                     case .shelf:
-                        ShelfClipboardDeckView(
-                            onOpenSettings: openSettings,
-                            onClose: onClose
-                        )
+                        ShelfClipboardDeckView()
                     case .stocks:
                         StockIslandView(
                             session: StockSession.shared,

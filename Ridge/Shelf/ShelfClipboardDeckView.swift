@@ -1,25 +1,18 @@
 import AppKit
 import SwiftUI
 
-/// 控制中心底栏：剪贴板历史（瞬时货架已撤，PRODUCT §5.4 / §6）。
+/// 控制中心二级面板：剪贴板历史（仅搜索 + 单列条目，PRODUCT §5.4 / §6）。
 struct ShelfClipboardDeckView: View {
-    var onOpenSettings: () -> Void = {}
-    var onClose: () -> Void = {}
-
     @ObservedObject private var clipboard = ClipboardHistoryStore.shared
     @State private var clipboardSearch = ""
-    @State private var clipboardCategory: ClipboardCategory = .all
-    @State private var hoveredClipboardCategory: ClipboardCategory?
     @State private var bouncingClipboardID: UUID?
 
     private let accentBlue = Color(red: 0.23, green: 0.51, blue: 0.96)
     private let accentPurple = Color(red: 0.545, green: 0.361, blue: 0.965)
-    /// 底栏内容：控制中心同款玻璃 + 近白文案（PRODUCT §6.1）。
     private let primaryText = ControlCenterChrome.bottomSheetPrimaryText
     private let secondaryText = ControlCenterChrome.bottomSheetSecondaryText
     private let tertiaryText = ControlCenterChrome.bottomSheetTertiaryText
     private let hairline = ControlCenterChrome.bottomSheetHairline
-    private let columns = ControlCenterChrome.bottomSheetClipboardColumns
     private let gridSpacing = ControlCenterChrome.bottomSheetClipboardGridSpacing
 
     var body: some View {
@@ -35,11 +28,10 @@ struct ShelfClipboardDeckView: View {
             .accessibilityLabel(L10n.Shelf.deckTitle)
     }
 
-    // MARK: - Clipboard
-
     private var clipboardColumn: some View {
         VStack(alignment: .leading, spacing: 8) {
-            clipboardToolbar
+            clipboardSearchField
+                .frame(height: ControlCenterChrome.bottomSheetActionDiameter)
 
             Rectangle()
                 .fill(hairline)
@@ -57,16 +49,12 @@ struct ShelfClipboardDeckView: View {
                     .foregroundStyle(secondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else {
-                // 屏底可 key 面板用系统 ScrollView（岛内 AlwaysVisible 依赖 local 滚轮，底栏常丢事件）。
                 ScrollView(.vertical, showsIndicators: true) {
-                    clipboardGrid(rows)
-                        // 左右内留给 scale 回弹；禁贴视口硬边被裁成「左边界」。
+                    clipboardList(rows)
                         .padding(.horizontal, ControlCenterChrome.bottomSheetClipboardBounceInset)
                         .padding(.bottom, 4)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                // 勿把搜索文案写进 id：中文上屏后 id 一变整表重建 → 搜索框失焦。
-                .id(clipboardCategory.rawValue)
             }
         }
         .onChange(of: clipboardSearch) { _, query in
@@ -74,96 +62,20 @@ struct ShelfClipboardDeckView: View {
             guard !trimmed.isEmpty else { return }
             AppLog.debug("Clipboard", "搜索筛选", [
                 "queryLen": trimmed.count,
-                "category": clipboardCategory.rawValue,
-                "matches": filteredClipboardRows.count
-            ])
-        }
-        .onChange(of: clipboardCategory) { _, category in
-            AppLog.info("Clipboard", "类型筛选", [
-                "category": category.rawValue,
                 "matches": filteredClipboardRows.count
             ])
         }
         .padding(.horizontal, ControlCenterChrome.bottomSheetClipboardPageHorizontalPadding)
-        // 顶留白给筛选 tip（气泡贴近钮，但仍须完整露出）。
         .padding(.top, ControlCenterChrome.bottomSheetClipboardToolbarTopPadding)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// 无标题：搜索（约 40% 宽）+ 筛选 | 设置 / 关闭（PRODUCT §6）。
-    private var clipboardToolbar: some View {
-        GeometryReader { geo in
-            let searchWidth = geo.size.width * ControlCenterChrome.bottomSheetClipboardSearchWidthFraction
-            HStack(alignment: .center, spacing: ControlCenterChrome.bottomSheetClipboardFilterLeadingGap) {
-                clipboardSearchField
-                    .frame(width: max(120, searchWidth), height: ControlCenterChrome.bottomSheetActionDiameter)
-                clipboardCategoryFilters
-                Spacer(minLength: 8)
-                toolbarIconButton(
-                    systemName: "gearshape",
-                    fontSize: 13,
-                    weight: .semibold,
-                    action: onOpenSettings,
-                    label: L10n.Common.settings
-                )
-                toolbarIconButton(
-                    systemName: "xmark",
-                    fontSize: 11,
-                    weight: .bold,
-                    action: onClose,
-                    label: L10n.Common.close
-                )
-            }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
-        }
-        .frame(height: ControlCenterChrome.bottomSheetActionDiameter)
-        .zIndex(2)
-    }
-
-    private func toolbarIconButton(
-        systemName: String,
-        fontSize: CGFloat,
-        weight: Font.Weight,
-        action: @escaping () -> Void,
-        label: String
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: fontSize, weight: weight))
-                .foregroundStyle(ControlCenterChrome.bottomSheetActionIconColor)
-                .frame(
-                    width: ControlCenterChrome.bottomSheetActionDiameter,
-                    height: ControlCenterChrome.bottomSheetActionDiameter
-                )
-                .background { ControlCenterClearGlassBackground() }
-                .overlay { ControlCenterTileEdgeHairlinesOverlay() }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .help(label)
-    }
-
-    private func clipboardGrid(_ rows: [ClipboardHistoryItem]) -> some View {
-        let chunked = stride(from: 0, to: rows.count, by: columns).map { start in
-            Array(rows[start..<min(start + columns, rows.count)])
-        }
-        return VStack(alignment: .leading, spacing: gridSpacing) {
-            ForEach(Array(chunked.enumerated()), id: \.offset) { _, chunk in
-                HStack(alignment: .top, spacing: gridSpacing) {
-                    ForEach(chunk) { item in
-                        clipboardRow(item)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if chunk.count < columns {
-                        ForEach(0..<(columns - chunk.count), id: \.self) { _ in
-                            Color.clear
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 1)
-                        }
-                    }
-                }
+    private func clipboardList(_ rows: [ClipboardHistoryItem]) -> some View {
+        VStack(alignment: .leading, spacing: gridSpacing) {
+            ForEach(rows) { item in
+                clipboardRow(item)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -175,14 +87,12 @@ struct ShelfClipboardDeckView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(secondaryText)
                 .allowsHitTesting(false)
-            // AppKit 字段：点击时主动升 key + firstResponder（SwiftUI TextField 在浮层上常丢焦）。
             ShelfClipboardSearchField(
                 text: $clipboardSearch,
                 placeholder: L10n.Shelf.clipboardSearchPlaceholder,
                 lightChrome: false
             )
             .frame(maxWidth: .infinity, minHeight: 16, maxHeight: 18)
-            // 清除钮始终占位：有字才显示；条件插入会改 HStack 结构 → 中文上屏后搜索框失焦。
             Button {
                 clipboardSearch = ""
             } label: {
@@ -203,69 +113,8 @@ struct ShelfClipboardDeckView: View {
         .accessibilityLabel(L10n.Shelf.clipboardSearchPlaceholder)
     }
 
-    private var clipboardCategoryFilters: some View {
-        HStack(spacing: ControlCenterChrome.bottomSheetClipboardFilterSpacing) {
-            ForEach(ClipboardCategory.filterCases) { category in
-                let selected = clipboardCategory == category
-                let hovering = hoveredClipboardCategory == category
-                Button {
-                    clipboardCategory = category
-                } label: {
-                    Image(systemName: category.symbol)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(selected ? primaryText : secondaryText)
-                        .frame(
-                            width: ControlCenterChrome.bottomSheetClipboardFilterSize,
-                            height: ControlCenterChrome.bottomSheetClipboardFilterSize
-                        )
-                        .background { ControlCenterClearGlassBackground() }
-                        .overlay { ControlCenterTileEdgeHairlinesOverlay() }
-                        .overlay {
-                            if selected {
-                                Capsule()
-                                    .strokeBorder(Color.white.opacity(0.45), lineWidth: 1)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(category.title)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .overlay(alignment: .top) {
-                    // 对齐专注热力格 tip：钮上方黑底白字气泡。
-                    if hovering {
-                        Text(category.title)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color.black.opacity(ControlCenterChrome.bottomSheetClipboardFilterTipOpacity))
-                            )
-                            .fixedSize()
-                            .offset(y: ControlCenterChrome.bottomSheetClipboardFilterTipOffsetY)
-                            .transition(.opacity)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .zIndex(hovering ? 2 : 0)
-                .onHover { isHovering in
-                    if isHovering {
-                        hoveredClipboardCategory = category
-                    } else if hoveredClipboardCategory == category {
-                        hoveredClipboardCategory = nil
-                    }
-                }
-            }
-        }
-        .animation(.easeOut(duration: 0.12), value: hoveredClipboardCategory)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.Shelf.clipboardFilterA11y)
-    }
-
     private var filteredClipboardRows: [ClipboardHistoryItem] {
-        let base = clipboard.items(in: clipboardCategory)
+        let base = clipboard.items
         let query = clipboardSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return base }
         return base.filter { Self.matchesClipboardItem($0, query: query) }

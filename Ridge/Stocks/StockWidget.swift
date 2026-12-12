@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import SwiftUI
 
-/// 股票行情：自选不设上限；屏底玻璃卡展示现价 / 涨跌 / 分时（多只横滑）。
+/// 股票行情：自选不设上限；控制中心二级面板单列展示现价 / 涨跌 / 分时。
 @MainActor
 final class StockWidget: IslandWidget {
     static let manifest = WidgetManifest(

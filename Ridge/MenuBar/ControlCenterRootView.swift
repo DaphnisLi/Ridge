@@ -459,11 +459,11 @@ struct ControlCenterRootView: View {
         case .countdown:
             ControlCenterActions.presentCountdownPicker()
         case .shelf:
-            ControlCenterActions.presentBottomSheet(.shelf)
+            ControlCenterActions.presentShelfPanel()
         case .stocks:
-            ControlCenterActions.presentBottomSheet(.stocks)
+            ControlCenterActions.presentStocksPanel()
         case .volume:
-            ControlCenterActions.presentBottomSheet(.volume)
+            ControlCenterActions.presentVolumePanel()
         }
     }
 

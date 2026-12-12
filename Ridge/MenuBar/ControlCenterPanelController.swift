@@ -131,32 +131,45 @@ final class ControlCenterPanelController {
 
     /// 关主面板，打开倒计时二级同款弹窗。
     func presentCountdownPicker() {
-        dismissBottomSheet(reason: "countdownPicker")
-        dismissMain(reason: "countdownPicker")
-        let contentHeight = measurePreferredHeight(
-            ControlCenterCountdownPanelView(drawsPanelBackground: false),
-            fallback: ControlCenterChrome.estimatedCountdownPanelHeight
-        )
+        presentSecondaryPanel(
+            reason: "countdownPicker",
+            fallbackHeight: ControlCenterChrome.estimatedCountdownPanelHeight
+        ) {
+            ControlCenterCountdownPanelView(drawsPanelBackground: false)
+        }
+    }
+
+    /// 关主面板，打开与倒计时同款的二级面板（剪贴板 / 股票 / 音量等）。
+    func presentSecondaryPanel<Content: View>(
+        reason: String,
+        fallbackHeight: CGFloat,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        dismissBottomSheet(reason: reason)
+        dismissMain(reason: reason)
+        let root = content()
+        let contentHeight = measurePreferredHeight(root, fallback: fallbackHeight)
         let place = placement(preferredHeight: contentHeight, statusButton: lastStatusButton)
         let hosting: NSViewController
         if place.needsScroll {
             hosting = makeHosting(
                 ControlCenterScrollHost(maxHeight: place.size.height) {
-                    ControlCenterCountdownPanelView(drawsPanelBackground: false)
+                    content()
                 }
             )
         } else {
-            hosting = makeHosting(ControlCenterCountdownPanelView(drawsPanelBackground: true))
+            hosting = makeHosting(root)
         }
         let framed = Self.frameWithFogBleed(contentPlacement: place)
         let panel = makeGlassPanel(size: framed.size, hosting: hosting)
         panel.setFrameOrigin(framed.origin)
         panel.orderFrontRegardless()
-        IslandInteractionFocus.makeKeyOnly(window: panel, reason: "controlCenterCountdown")
+        IslandInteractionFocus.makeKeyOnly(window: panel, reason: "controlCenter:\(reason)")
         detailPanel = panel
         detailHosting = hosting
         installDetailClickOutsideMonitors()
-        AppLog.info("ControlCenter", "倒计时二级面板已打开", [
+        AppLog.info("ControlCenter", "二级面板已打开", [
+            "reason": reason,
             "x": Int(framed.origin.x),
             "y": Int(framed.origin.y),
             "h": Int(framed.size.height),

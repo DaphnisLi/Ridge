@@ -1,45 +1,29 @@
 import AppKit
-import CoreAudio
 import SwiftUI
 
-/// 控制台声音组件：主输出 + 设备切换 + 按 App 混音。
+/// 控制中心二级面板：主输出音量 + 按 App 混音（无设备切换，PRODUCT §5.4）。
 struct SoundMixerDeckView: View {
     @ObservedObject private var sound = SoundSession.shared
 
     private let accent = Color(red: 0.28, green: 0.45, blue: 0.92)
     private let accentGreen = Color(red: 0.12, green: 0.62, blue: 0.32)
-    private let blueMid = Color(red: 0.35, green: 0.52, blue: 0.95)
-    /// 底栏浅色内容卡视口垫色。
     private let scrollViewportFill = ControlCenterChrome.bottomSheetPanelFill
     private let primaryText = ControlCenterChrome.bottomSheetPrimaryText
     private let secondaryText = ControlCenterChrome.bottomSheetSecondaryText
-    private let tertiaryText = ControlCenterChrome.bottomSheetTertiaryText
-
-    private var displayOutputs: [SoundOutputDevice] {
-        SoundMixerDebugMock.enabled ? SoundMixerDebugMock.devices : sound.outputDevices
-    }
 
     private var displayApps: [SoundAppRow] {
         SoundMixerDebugMock.enabled ? SoundMixerDebugMock.apps : sound.apps
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let gap: CGFloat = 12
-            let leftW = (geo.size.width - gap) * (5.0 / 12.0)
-            let rightW = geo.size.width - gap - leftW
-            HStack(alignment: .top, spacing: gap) {
-                masterColumn
-                    .frame(width: leftW, height: geo.size.height, alignment: .topLeading)
-                appsColumn
-                    .frame(width: rightW, height: geo.size.height, alignment: .topLeading)
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            masterVolumeRow
+            appsSection
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
             sound.start()
             AppLog.warn("Sound", "混音台页已显示", [
-                "outputs": displayOutputs.count,
                 "apps": displayApps.count,
                 "mock": SoundMixerDebugMock.enabled
             ])
@@ -48,210 +32,50 @@ struct SoundMixerDeckView: View {
         .accessibilityLabel(L10n.Sound.mixerTitle)
     }
 
-    // MARK: - Left: master + devices
+    // MARK: - Master volume（独占一行）
 
-    private var masterColumn: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    HStack(spacing: 4) {
-                        Image(systemName: "speaker.wave.2.fill")
-                            .font(.system(size: 13))
-                            .foregroundStyle(accent)
-                        Text(L10n.Sound.masterOutputVolume)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(primaryText.opacity(0.85))
-                    }
-                    Spacer(minLength: 0)
-                    Text("\(percent(sound.masterVolume))%")
-                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(primaryText)
+    private var masterVolumeRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                HStack(spacing: 4) {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(accent)
+                    Text(L10n.Sound.masterOutputVolume)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(primaryText.opacity(0.85))
                 }
-
-                MixerGradientTrack(
-                    value: Binding(
-                        get: { sound.masterVolume },
-                        set: { next in
-                            AppLog.info("Sound", "主音量拖动", ["volume": String(format: "%.2f", next)])
-                            sound.setMasterVolume(next)
-                        }
-                    ),
-                    gradientColors: [
-                        NSColor(red: 0.23, green: 0.51, blue: 1.0, alpha: 1),
-                        NSColor(red: 0.510, green: 0.659, blue: 1.0, alpha: 1),
-                        NSColor(red: 0.678, green: 0.776, blue: 1.0, alpha: 1)
-                    ],
-                    glow: NSColor(red: 0.678, green: 0.776, blue: 1.0, alpha: 0.45)
-                )
-                .frame(height: 18)
+                Spacer(minLength: 0)
+                Text("\(percent(sound.masterVolume))%")
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(primaryText)
             }
 
-            Text(L10n.Sound.currentOutputDevice)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(secondaryText)
-                .textCase(.uppercase)
-                .tracking(0.8)
-                .padding(.top, 14)
-                .padding(.bottom, 6)
-
-            if displayOutputs.isEmpty {
-                Text(L10n.Sound.noOutputDevices)
-                    .font(.system(size: 11))
-                    .foregroundStyle(secondaryText)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-            } else {
-                // 选中 / 未选中同一列表一起滑，仅样式不同。
-                AlwaysVisibleScrollView(viewportFill: scrollViewportFill, usesCompositingGroup: false) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(orderedOutputs) { device in
-                            if device.isDefault {
-                                selectedDeviceCard(device)
-                            } else {
-                                otherDeviceRow(device)
-                            }
-                        }
+            MixerGradientTrack(
+                value: Binding(
+                    get: { sound.masterVolume },
+                    set: { next in
+                        AppLog.info("Sound", "主音量拖动", ["volume": String(format: "%.2f", next)])
+                        sound.setMasterVolume(next)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
+                ),
+                gradientColors: [
+                    NSColor(red: 0.23, green: 0.51, blue: 1.0, alpha: 1),
+                    NSColor(red: 0.510, green: 0.659, blue: 1.0, alpha: 1),
+                    NSColor(red: 0.678, green: 0.776, blue: 1.0, alpha: 1)
+                ],
+                glow: NSColor(red: 0.678, green: 0.776, blue: 1.0, alpha: 0.45)
+            )
+            .frame(height: 18)
         }
         .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(panelBackground)
     }
 
-    /// 当前输出置顶，其余保持原序，整表可滚。
-    private var orderedOutputs: [SoundOutputDevice] {
-        let outputs = displayOutputs
-        let selected = outputs.filter(\.isDefault)
-        let others = outputs.filter { !$0.isDefault }
-        return selected + others
-    }
+    // MARK: - Apps（每行一项）
 
-    private func otherDeviceRow(_ device: SoundOutputDevice) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: deviceSymbol(for: device))
-                .font(.system(size: 13))
-                .foregroundStyle(secondaryText)
-                .frame(width: 16)
-            Text(device.name)
-                .font(.system(size: 11))
-                .foregroundStyle(primaryText.opacity(0.70))
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            if let battery = device.batteryPercent {
-                batteryBadge(percent: battery, emphasized: false)
-            } else if device.transport == kAudioDeviceTransportTypeBuiltIn {
-                Text(L10n.Sound.builtInHint)
-                    .font(.system(size: 10).monospaced())
-                    .foregroundStyle(secondaryText)
-            }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .overlay {
-            MixerAppKitTapOverlay {
-                selectOutputDevice(device)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func selectedDeviceCard(_ device: SoundOutputDevice) -> some View {
-        let cardRadius = ControlCenterRoundedGlassChrome.cardCornerRadius
-        // ZStack 铺满宽度画玻璃底，避免滚动时分层裁切。
-        ZStack {
-            ControlCenterClearGlassRoundedRect(cornerRadius: cardRadius)
-            ControlCenterRoundedRectEdgeHairlinesOverlay(cornerRadius: cardRadius)
-
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(accentGreen.opacity(0.18))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(accentGreen.opacity(0.35), lineWidth: 1)
-                        )
-                    Image(systemName: deviceSymbol(for: device))
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(accentGreen)
-                }
-                .frame(width: 28, height: 28)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(device.name)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(primaryText)
-                        .lineLimit(1)
-                    Text(L10n.Sound.activeOutput)
-                        .font(.system(size: 10))
-                        .foregroundStyle(secondaryText)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 0)
-
-                HStack(spacing: 6) {
-                    if let battery = device.batteryPercent {
-                        batteryBadge(percent: battery, emphasized: true)
-                    }
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(accentGreen)
-                }
-            }
-            .padding(8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
-        .contentShape(Rectangle())
-        .overlay {
-            MixerAppKitTapOverlay {
-                selectOutputDevice(device)
-            }
-        }
-    }
-
-    private func selectOutputDevice(_ device: SoundOutputDevice) {
-        guard !SoundMixerDebugMock.enabled else {
-            AppLog.debug("Sound", "调试假数据：忽略切换输出", ["uid": device.uid])
-            return
-        }
-        guard !device.isDefault else { return }
-        AppLog.info("Sound", "点击切换输出设备", [
-            "name": device.name,
-            "uid": device.uid
-        ])
-        sound.selectOutput(uid: device.uid)
-    }
-
-    private func batteryBadge(percent: Int, emphasized: Bool) -> some View {
-        HStack(spacing: 2) {
-            Image(systemName: batterySymbol(percent))
-                .font(.system(size: emphasized ? 13 : 12))
-            Text("\(percent)%")
-                .font(.system(size: 10, weight: .medium).monospacedDigit())
-        }
-        .foregroundStyle(emphasized ? accentGreen : secondaryText)
-        .accessibilityLabel(L10n.Sound.batteryPercent(percent))
-    }
-
-    private func batterySymbol(_ percent: Int) -> String {
-        switch percent {
-        case 0..<15: return "battery.0percent"
-        case 15..<35: return "battery.25percent"
-        case 35..<60: return "battery.50percent"
-        case 60..<85: return "battery.75percent"
-        default: return "battery.100percent"
-        }
-    }
-
-    // MARK: - Right: apps
-
-    private var appsColumn: some View {
+    private var appsSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 HStack(spacing: 5) {
@@ -276,7 +100,7 @@ struct SoundMixerDeckView: View {
             .padding(.bottom, 8)
             .overlay(alignment: .bottom) {
                 Rectangle()
-                    .fill(Color.black.opacity(0.05))
+                    .fill(Color.white.opacity(0.08))
                     .frame(height: 1)
             }
 
@@ -440,10 +264,6 @@ struct SoundMixerDeckView: View {
 
     private func percent(_ value: Double) -> Int {
         Int((value * 100).rounded())
-    }
-
-    private func deviceSymbol(for device: SoundOutputDevice) -> String {
-        device.routeSymbolName
     }
 }
 

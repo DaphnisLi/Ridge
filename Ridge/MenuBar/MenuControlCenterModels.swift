@@ -28,17 +28,15 @@ enum MenuControlCenterTileID: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 点按后升起屏底弹层的磁贴。
-    var opensBottomSheet: Bool {
+    /// 历史：曾升起屏底弹层；现已改倒计时同款二级面板，恒为 false。
+    var opensBottomSheet: Bool { false }
+
+    /// 点按会打开下一级面板（倒计时 / 剪贴板 / 股票 / 音量二级）→ 悬停右侧出箭头。
+    var showsNavigateChevronOnHover: Bool {
         switch self {
-        case .shelf, .stocks, .volume: return true
+        case .countdown, .shelf, .stocks, .volume: return true
         default: return false
         }
-    }
-
-    /// 点按会打开下一级面板（倒计时二级 / 屏底弹层）→ 悬停右侧出箭头。
-    var showsNavigateChevronOnHover: Bool {
-        self == .countdown || opensBottomSheet
     }
 }
 

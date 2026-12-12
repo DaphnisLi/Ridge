@@ -952,8 +952,12 @@ enum L10n {
         static var widgetSummary: String {
             tr(
                 "stocks.widget.summary",
-                "自选不设上限；屏底展示现价、涨跌与当日分时"
+                "自选不设上限；屏底展示现价、涨跌与当日分时；点卡打开详情"
             )
+        }
+        /// 点行情卡打开浏览器详情（无障碍）。
+        static var openDetailHint: String {
+            tr("stocks.card.open_detail_hint", "在浏览器中打开 Yahoo Finance 详情")
         }
         static func watchlistTitle(_ used: Int) -> String {
             String(

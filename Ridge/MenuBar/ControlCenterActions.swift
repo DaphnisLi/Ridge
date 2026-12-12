@@ -76,9 +76,45 @@ enum ControlCenterActions {
     }
 
     static func presentBottomSheet(_ sheet: BottomSheet) {
-        AppLog.warn("ControlCenter", "打开底栏弹层", ["sheet": sheet.rawValue])
-        ControlCenterPanelController.shared.dismiss(reason: "sheet:\(sheet.rawValue)")
-        ControlCenterPanelController.shared.presentBottomSheet(sheet)
+        // 兼容旧调用：剪贴板 / 股票 / 音量已改二级面板。
+        switch sheet {
+        case .shelf: presentShelfPanel()
+        case .stocks: presentStocksPanel()
+        case .volume: presentVolumePanel()
+        }
+    }
+
+    /// 剪贴板历史 → 倒计时同款二级面板。
+    static func presentShelfPanel() {
+        AppLog.warn("ControlCenter", "打开剪贴板二级面板")
+        ControlCenterPanelController.shared.presentSecondaryPanel(
+            reason: "shelf",
+            fallbackHeight: ControlCenterChrome.estimatedSecondaryDeckPanelHeight
+        ) {
+            ControlCenterShelfPanelView()
+        }
+    }
+
+    /// 股票行情 → 倒计时同款二级面板。
+    static func presentStocksPanel() {
+        AppLog.warn("ControlCenter", "打开股票二级面板")
+        ControlCenterPanelController.shared.presentSecondaryPanel(
+            reason: "stocks",
+            fallbackHeight: ControlCenterChrome.estimatedSecondaryDeckPanelHeight
+        ) {
+            ControlCenterStocksPanelView()
+        }
+    }
+
+    /// 输出音量 → 倒计时同款二级面板。
+    static func presentVolumePanel() {
+        AppLog.warn("ControlCenter", "打开音量二级面板")
+        ControlCenterPanelController.shared.presentSecondaryPanel(
+            reason: "volume",
+            fallbackHeight: ControlCenterChrome.estimatedSecondaryDeckPanelHeight
+        ) {
+            ControlCenterVolumePanelView()
+        }
     }
 
     /// 世界时钟摘要 → 关控制中心并打开设置配置页（无屏底弹层）。

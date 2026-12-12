@@ -835,17 +835,11 @@ private struct DeckShelfPreviewSample: View {
     private let accentPurple = Color(red: 0.545, green: 0.361, blue: 0.965)
 
     var body: some View {
-        // 仅剪贴板历史样张（瞬时货架已撤）；每行三格（对齐 `bottomSheetClipboardColumns`）。
+        // 仅剪贴板历史样张：满宽搜索 + 每行一格（对齐二级面板）。
         DeckPreviewPanel {
             VStack(alignment: .leading, spacing: compact ? 5 : 7) {
                 clipboardHeader
-                LazyVGrid(
-                    columns: Array(
-                        repeating: GridItem(.flexible(), spacing: 6),
-                        count: ControlCenterChrome.bottomSheetClipboardColumns
-                    ),
-                    spacing: 6
-                ) {
+                VStack(alignment: .leading, spacing: 6) {
                     clipRow(symbol: "doc.text", tint: .orange, text: L10n.Shelf.previewClipText, time: L10n.Shelf.previewClipTimeRecent)
                     clipRow(symbol: "link", tint: accentBlue, text: L10n.Shelf.previewClipLink, time: L10n.Shelf.previewClipTimeMid)
                     clipRow(symbol: "paintpalette.fill", tint: accentPurple, text: L10n.Shelf.previewClipColor, time: L10n.Shelf.previewClipTimeOlder)
@@ -855,68 +849,11 @@ private struct DeckShelfPreviewSample: View {
     }
 
     private var clipboardHeader: some View {
-        // 与真机一致：无标题；搜索约 40% + 筛选 | 设置 / 关闭同行。
-        GeometryReader { geo in
-            let searchW = geo.size.width * 0.40
-            HStack(spacing: compact ? 8 : 10) {
-                clipboardSearchField
-                    .frame(width: max(72, searchW))
-                HStack(spacing: compact ? 4 : 6) {
-                    ForEach(
-                        ["square.grid.2x2", "text.alignleft", "link", "paintpalette", "photo", "chevron.left.forwardslash.chevron.right"],
-                        id: \.self
-                    ) { symbol in
-                        Image(systemName: symbol)
-                            .font(.system(size: compact ? 7 : 8, weight: .semibold))
-                            .foregroundStyle(symbol == "square.grid.2x2" ? Color.white : Color.white.opacity(0.72))
-                            .frame(width: compact ? 16 : 18, height: compact ? 16 : 18)
-                            .background {
-                                Capsule()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [
-                                                Color.black.opacity(0.32),
-                                                Color.black.opacity(0.24)
-                                            ],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        )
-                                    )
-                            }
-                            .overlay {
-                                Capsule()
-                                    .strokeBorder(
-                                        Color.white.opacity(symbol == "square.grid.2x2" ? 0.45 : 0.18),
-                                        lineWidth: 0.8
-                                    )
-                            }
-                    }
-                }
-                Spacer(minLength: 4)
-                ForEach(["gearshape", "xmark"], id: \.self) { symbol in
-                    Image(systemName: symbol)
-                        .font(.system(size: compact ? 8 : 9, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: compact ? 16 : 18, height: compact ? 16 : 18)
-                        .background {
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [
-                                            Color.black.opacity(0.32),
-                                            Color.black.opacity(0.24)
-                                        ],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                        }
-                }
-            }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
-        }
-        .frame(height: compact ? 18 : 22)
-        .allowsHitTesting(false)
+        // 与真机一致：仅满宽搜索，无筛选 / 设置 / 关闭。
+        clipboardSearchField
+            .frame(maxWidth: .infinity)
+            .frame(height: compact ? 18 : 22)
+            .allowsHitTesting(false)
     }
 
     /// 假数据搜索框（不可编辑），对齐真岛剪贴板顶栏。

@@ -61,8 +61,6 @@ enum ControlCenterChrome {
     static let bottomSheetActionIconWhite: CGFloat = 1.0
     static var bottomSheetActionIconColor: Color { onTile }
     static let bottomSheetActionDiameter: CGFloat = 28
-    /// 类型筛选钮边长（正方形 → 玻璃胶囊呈正圆）。
-    static let bottomSheetClipboardFilterSize: CGFloat = 26
     static let bottomSheetDividerColor = Color.white.opacity(0.14)
     /// 内容区不再铺白卡；滚动视口透明，露出整窗白罩。
     static let bottomSheetPanelFillOpacity: CGFloat = 0
@@ -77,21 +75,13 @@ enum ControlCenterChrome {
     static var bottomSheetSecondaryText: Color { onTileSecondary }
     static let bottomSheetTertiaryText = Color.white.opacity(0.55)
     static let bottomSheetHairline = Color.white.opacity(0.14)
-    /// 剪贴板历史每行格子数（先填满一行再换行）。
-    static let bottomSheetClipboardColumns: Int = 3
+    /// 剪贴板历史每行格子数（二级面板单列）。
+    static let bottomSheetClipboardColumns: Int = 1
     static let bottomSheetClipboardGridSpacing: CGFloat = 6
-    /// 搜索框与右侧类型筛选的间距。
-    static let bottomSheetClipboardFilterLeadingGap: CGFloat = 14
-    /// 类型筛选钮彼此间距。
-    static let bottomSheetClipboardFilterSpacing: CGFloat = 8
-    /// 顶栏搜索框约占整行宽度比例。
-    static let bottomSheetClipboardSearchWidthFraction: CGFloat = 0.40
-    /// 筛选悬停 tip：黑底不透明（对齐专注热力格）。
-    static let bottomSheetClipboardFilterTipOpacity: CGFloat = 0.72
-    /// tip 相对钮顶上移（负值；贴近钮，勿过大导致顶栏裁切）。
-    static let bottomSheetClipboardFilterTipOffsetY: CGFloat = -24
-    /// 顶栏上内边距：须盖住 tip 顶缘（≈|offsetY|），避免气泡被裁；勿过大空顶。
-    static let bottomSheetClipboardToolbarTopPadding: CGFloat = 30
+    /// 二级面板（剪贴板 / 股票 / 音量）内容过高时的兜底测高。
+    static var estimatedSecondaryDeckPanelHeight: CGFloat { 360 }
+    /// 顶栏上内边距（仅搜索，无需为筛选 tip 预留大空顶）。
+    static let bottomSheetClipboardToolbarTopPadding: CGFloat = 8
     /// 列表左右内留：给点按 scale 回弹留空，禁被滚动视口硬裁。
     static let bottomSheetClipboardBounceInset: CGFloat = 10
     /// 剪贴板页左右外边距（勿过大造成无意义「左边框」感）。

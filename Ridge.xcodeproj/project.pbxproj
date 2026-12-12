@@ -119,6 +119,7 @@
 		62A499099B867E2E68889CDC /* WidgetContextImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5529411C8C28075B164C4D5A /* WidgetContextImpl.swift */; };
 		635808F9AACC033056F3CA6A /* ScreenshotCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A750E150D1021B5D5909EB8 /* ScreenshotCaptureTests.swift */; };
 		63706C93837A7EDEB2F6EF66 /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3353968087EB3EFF5867E04F /* CoreLocation.framework */; };
+		645A7364C0C0614D5121177A /* StockDetailLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5342BCADC67755A0C2CEC28 /* StockDetailLink.swift */; };
 		67182BDAA03F9FA7EE25B249 /* DownloadCompleteTipWidgetConfigSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3582AD1F6FFF39BB260BBD0D /* DownloadCompleteTipWidgetConfigSection.swift */; };
 		6776195AF3B9EC7EA6F9429B /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50603770034DE47EEF814877 /* L10n.swift */; };
 		67D387241C958C68B7C6B2D4 /* ControlCenterLayoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E8F2362338C5FDC81CAC781 /* ControlCenterLayoutStore.swift */; };
@@ -220,6 +221,7 @@
 		BB0A9DF8C27CC8790787FF25 /* GeneralSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8615C58E4BE6EED80BEDE67 /* GeneralSettingsPane.swift */; };
 		BB3203E8150F348528C82282 /* CaptureHotKeyCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3516E62C9271DC712B4B03F4 /* CaptureHotKeyCoordinator.swift */; };
 		BC271AF698E7D0C0C7DF63D7 /* OnboardingIslandMediaDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 857D8F3D5704C8BA855CD241 /* OnboardingIslandMediaDemo.swift */; };
+		BCF4AD9967BB1F2A87366A5B /* ControlCenterSecondaryDeckPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB448C145ED2F57351154D65 /* ControlCenterSecondaryDeckPanels.swift */; };
 		BF4025544B506F41457D3C44 /* ControlCenterRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A329DAA5716C4D7D37E46BE /* ControlCenterRootView.swift */; };
 		BF4CD04EE06A17838AEBCB55 /* WidgetPermissionGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE542A3A94E3093868C25D4C /* WidgetPermissionGateTests.swift */; };
 		BF7C3BB88AC273565B1B17BC /* CopiedNoticeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20320B2EAB19001C56522261 /* CopiedNoticeSettings.swift */; };
@@ -531,6 +533,7 @@
 		A89C6CF2F1E33BD5FAE10DE2 /* BatteryCoreBluetoothMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryCoreBluetoothMonitor.swift; sourceTree = "<group>"; };
 		A9D12129654C47EAFD49CB6E /* DeckModuleConfigSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckModuleConfigSections.swift; sourceTree = "<group>"; };
 		AAF925D8FB9DFE6C1E3D55A1 /* IslandChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandChrome.swift; sourceTree = "<group>"; };
+		AB448C145ED2F57351154D65 /* ControlCenterSecondaryDeckPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlCenterSecondaryDeckPanels.swift; sourceTree = "<group>"; };
 		AB7794C7F4789BBAAB698182 /* StockModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockModels.swift; sourceTree = "<group>"; };
 		AE07D38BD81E9B818E5ADA17 /* CursorSafeStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorSafeStorage.swift; sourceTree = "<group>"; };
 		AE542A3A94E3093868C25D4C /* WidgetPermissionGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPermissionGateTests.swift; sourceTree = "<group>"; };
@@ -603,6 +606,7 @@
 		F03BE483AF59E044F0C720B4 /* NetworkLinkMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkLinkMetrics.swift; sourceTree = "<group>"; };
 		F0FF1F1D605CA37715E1F734 /* ResourceMonitorSettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceMonitorSettingsPane.swift; sourceTree = "<group>"; };
 		F3F3BB91A94D231864830BCB /* IslandOverlaySession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandOverlaySession.swift; sourceTree = "<group>"; };
+		F5342BCADC67755A0C2CEC28 /* StockDetailLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StockDetailLink.swift; sourceTree = "<group>"; };
 		F71972EE883496F0C9B234D0 /* ResourceAppAggregator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceAppAggregator.swift; sourceTree = "<group>"; };
 		F77C39FFB23B4BF2437FD2A7 /* ScreenshotMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotMode.swift; sourceTree = "<group>"; };
 		F7E24F3CDCCD1AD765B326DD /* ControlCenterPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlCenterPanelController.swift; sourceTree = "<group>"; };
@@ -976,6 +980,7 @@
 				4E8F2362338C5FDC81CAC781 /* ControlCenterLayoutStore.swift */,
 				F7E24F3CDCCD1AD765B326DD /* ControlCenterPanelController.swift */,
 				9A329DAA5716C4D7D37E46BE /* ControlCenterRootView.swift */,
+				AB448C145ED2F57351154D65 /* ControlCenterSecondaryDeckPanels.swift */,
 				F7F58B58374B9DBD4D6B6738 /* MenuBarController.swift */,
 				FE89ADF6C899CF8B3B3F2203 /* MenuControlCenterModels.swift */,
 			);
@@ -985,6 +990,7 @@
 		95F7FC6C28B032236E4C01D0 /* Stocks */ = {
 			isa = PBXGroup;
 			children = (
+				F5342BCADC67755A0C2CEC28 /* StockDetailLink.swift */,
 				93EA63BEE5683B482701E421 /* StockIslandViews.swift */,
 				AB7794C7F4789BBAAB698182 /* StockModels.swift */,
 				AE5DC410A52187315FA80E61 /* StockNetwork.swift */,
@@ -1326,6 +1332,7 @@
 				67D387241C958C68B7C6B2D4 /* ControlCenterLayoutStore.swift in Sources */,
 				EB9B38B1872F52111D08A191 /* ControlCenterPanelController.swift in Sources */,
 				BF4025544B506F41457D3C44 /* ControlCenterRootView.swift in Sources */,
+				BCF4AD9967BB1F2A87366A5B /* ControlCenterSecondaryDeckPanels.swift in Sources */,
 				C598D08747403D15CEF6C488 /* ControlDeckIslandView.swift in Sources */,
 				94B76F0F2523241948C36B95 /* ControlDeckSettings.swift in Sources */,
 				5A5FAF628460840B773CAA96 /* ControlDeckSettingsPane.swift in Sources */,
@@ -1505,6 +1512,7 @@
 				07C3537DC59E89A52F22B961 /* SoundProcessMonitor.swift in Sources */,
 				85A757A1A9A9C38CB46C6D3B /* SoundSession.swift in Sources */,
 				5B179643451CD3B2B0612E4A /* SoundSettings.swift in Sources */,
+				645A7364C0C0614D5121177A /* StockDetailLink.swift in Sources */,
 				E4600D6376CCF890DB980440 /* StockIslandViews.swift in Sources */,
 				3224FD5F78ADC744FF364248 /* StockModels.swift in Sources */,
 				9CD825B58E7198BE54B0D16F /* StockNetwork.swift in Sources */,

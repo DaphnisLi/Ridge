@@ -95,43 +95,32 @@ enum ControlDeckContentSize {
         }
     }
 
-    /// 混音台面板最小高（含壳层）：单设备也要留足滑条/设备卡呼吸感。
+    /// 混音台面板最小高（含壳层）：主音量 + App 区呼吸感。
     static let volumePanelMinHeight: CGFloat = 230
 
-    /// 混音台面板高：按左右栏内容估算，上限为原固定高 `controlDeckMinHeight`。
+    /// 混音台面板高：主音量 + App 行单列估算，上限为原固定高 `controlDeckMinHeight`。
+    /// `deviceCount` 保留参数兼容旧调用，已忽略（无设备列表）。
     static func volumePanelHeight(deviceCount: Int, appCount: Int) -> CGFloat {
         let maxPanel = NotchGeometry.controlDeckMinHeight
-        let left = estimatedVolumeLeftHeight(deviceCount: deviceCount)
-        let right = estimatedVolumeRightHeight(appCount: appCount)
-        let needed = max(left, right)
+        let needed = estimatedVolumeColumnHeight(appCount: appCount)
         let floored = max(needed, volumePanelMinHeight)
         return min(maxPanel, floored)
     }
 
-    /// 对齐 `SoundMixerDeckView` 左栏：主音量 + 整表设备（选中卡更高）。
-    private static func estimatedVolumeLeftHeight(deviceCount: Int) -> CGFloat {
-        let padding: CGFloat = 28
-        let masterBlock: CGFloat = 48
-        let sectionHeader: CGFloat = 36
-        guard deviceCount > 0 else {
-            return padding + masterBlock + sectionHeader + 28
-        }
-        // 选中卡约 52，未选中行约 36；列表内共滚。
-        let list = 52 + CGFloat(max(0, deviceCount - 1)) * 36
-        return padding + masterBlock + sectionHeader + list
-    }
-
-    /// 对齐右栏：标题 + App 行（最多展示 8）。
-    private static func estimatedVolumeRightHeight(appCount: Int) -> CGFloat {
-        let padding: CGFloat = 28
+    /// 对齐 `SoundMixerDeckView` 单列：主音量卡 + App 区（最多 8 行）。
+    private static func estimatedVolumeColumnHeight(appCount: Int) -> CGFloat {
+        let masterCard: CGFloat = 72
+        let gap: CGFloat = 10
+        let appsPadding: CGFloat = 28
         let header: CGFloat = 40
         let shown = min(max(appCount, 0), 8)
+        let appsBody: CGFloat
         if shown == 0 {
-            return padding + header + 44
+            appsBody = header + 44
+        } else {
+            appsBody = header + 12 + CGFloat(shown) * 44
         }
-        let listTop: CGFloat = 12
-        let row: CGFloat = 44
-        return padding + header + listTop + CGFloat(shown) * row
+        return masterCard + gap + appsPadding + appsBody
     }
 }
 

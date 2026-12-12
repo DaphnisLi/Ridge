@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// 屏底股票行情卡（根视图无外圈 padding）；自选不设上限，多只横滑。
+/// 股票行情二级面板：自选不设上限，每只独占一行（PRODUCT §5.4）。
 struct StockIslandView: View {
     @ObservedObject var session: StockSession
     @ObservedObject var settings: StockSettings
     @Environment(\.bottomSheetLightContent) private var lightContent
 
-    private static let columnSpacing: CGFloat = 8
-    /// 多于此时每卡按「可视 3 格」等分宽度横滑。
-    private static let equalSplitVisibleSlots = 3
+    private static let rowSpacing: CGFloat = 8
 
     var body: some View {
         let items = displaySnapshots
@@ -24,34 +22,24 @@ struct StockIslandView: View {
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity)
             } else {
-                GeometryReader { geo in
-                    let cardW = Self.equalCardWidth(count: items.count, containerWidth: geo.size.width)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: Self.columnSpacing) {
-                            ForEach(items) { snap in
-                                StockIslandCard(
-                                    snap: snap,
-                                    settings: settings
-                                )
-                                .frame(width: cardW, alignment: .leading)
-                            }
+                ScrollView(.vertical, showsIndicators: true) {
+                    VStack(alignment: .leading, spacing: Self.rowSpacing) {
+                        ForEach(items) { snap in
+                            StockIslandCard(
+                                snap: snap,
+                                settings: settings
+                            )
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: items.isEmpty ? 44 : 132)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear {
-            AppLog.debug("Stocks", "底栏行情卡", ["count": items.count])
+            AppLog.debug("Stocks", "二级面板行情列表", ["count": items.count])
         }
-    }
-
-    /// ≤3：均分整行；>3：每卡宽度 = 行宽按 3 格等分（同宽横滑）。
-    static func equalCardWidth(count: Int, containerWidth: CGFloat) -> CGFloat {
-        let n = max(count, 1)
-        let slots = min(n, equalSplitVisibleSlots)
-        let gaps = columnSpacing * CGFloat(max(slots - 1, 0))
-        return max(1, (containerWidth - gaps) / CGFloat(slots))
     }
 
     private var displaySnapshots: [StockQuoteSnapshot] {
@@ -253,7 +241,7 @@ private struct StockIslandCard: View {
             }
         }
         .padding(pad)
-        // 屏底 / 预览：圆角矩形玻璃（PRODUCT §5.4）；禁胶囊大圆角、禁浅色实心底。
+        // 二级面板 / 预览：圆角矩形玻璃（PRODUCT §5.4）；禁胶囊大圆角、禁浅色实心底。
         .background {
             ControlCenterClearGlassRoundedRect(
                 cornerRadius: ControlCenterRoundedGlassChrome.stockCardCornerRadius
@@ -272,9 +260,22 @@ private struct StockIslandCard: View {
         )
         .opacity(snap.isStale ? 0.72 : 1)
         .fixedSize(horizontal: false, vertical: true)
+        .contentShape(
+            RoundedRectangle(
+                cornerRadius: ControlCenterRoundedGlassChrome.stockCardCornerRadius,
+                style: .continuous
+            )
+        )
+        .onTapGesture {
+            // 设置预览样张禁跳转。
+            guard !compactChrome else { return }
+            StockDetailLink.openQuote(symbol: snap.symbol, reason: "stockCardTap")
+        }
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(
             "\(snap.symbol)，\(displayName(for: snap))，\(snap.price)，\(StockSession.formatPercent(snap.changePercent))"
         )
+        .accessibilityHint(compactChrome ? "" : L10n.Stocks.openDetailHint)
     }
 
     /// 名称与代码相同时只显示一侧，避免「AAPL / AAPL」。
