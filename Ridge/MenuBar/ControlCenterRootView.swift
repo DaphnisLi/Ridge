@@ -423,25 +423,36 @@ struct ControlCenterRootView: View {
             }
     }
 
-    /// 极小纯文字：宽高贴合文案，无大卡。
+    /// 最底一行：左设置 · 中编辑控制/完成 · 右退出（极小纯文字，无大卡）。
     private var editControlsButton: some View {
-        HStack {
-            Spacer(minLength: 0)
-            Text(layout.isEditing ? L10n.ControlCenter.editDone : L10n.ControlCenter.editControls)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(ControlCenterChrome.onTileSecondary)
-                .padding(.vertical, 2)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    layout.setEditing(!layout.isEditing)
-                }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel(
-                    layout.isEditing ? L10n.ControlCenter.editDone : L10n.ControlCenter.editControls
-                )
-            Spacer(minLength: 0)
+        HStack(spacing: 0) {
+            footerTextButton(L10n.Common.settings) {
+                ControlCenterActions.openSettings()
+            }
+            Spacer(minLength: 8)
+            footerTextButton(
+                layout.isEditing ? L10n.ControlCenter.editDone : L10n.ControlCenter.editControls
+            ) {
+                layout.setEditing(!layout.isEditing)
+            }
+            Spacer(minLength: 8)
+            footerTextButton(L10n.Common.quitApp) {
+                ControlCenterActions.quitApp()
+            }
         }
         .padding(.top, 2)
+    }
+
+    private func footerTextButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(ControlCenterChrome.onTileSecondary)
+            .padding(.vertical, 2)
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(title)
     }
 
     private func handleTap(_ id: MenuControlCenterTileID) {

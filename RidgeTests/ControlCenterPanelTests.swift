@@ -11,7 +11,7 @@ final class ControlCenterPanelTests: XCTestCase {
             "shelf", "stocks", "volume"
         ]
         XCTAssertEqual(Set(MenuControlCenterTileID.allCases.map(\.rawValue)), expected)
-        XCTAssertFalse(expected.contains("settings"), "设置只走右键菜单，不进控制中心磁贴")
+        XCTAssertFalse(expected.contains("settings"), "设置走底栏文字钮/右键，不进快捷磁贴")
     }
 
     func test_controlCenter_bottomSheetHeight_is200() {

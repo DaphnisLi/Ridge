@@ -117,6 +117,19 @@ enum ControlCenterActions {
         }
     }
 
+    /// 底栏「设置」：关面板后打开设置大窗（同右键菜单）。
+    static func openSettings() {
+        AppLog.info("ControlCenter", "底栏打开设置")
+        MenuBarController.shared?.presentSettingsFromControlCenter()
+    }
+
+    /// 底栏「退出」：结束应用。
+    static func quitApp() {
+        AppLog.info("ControlCenter", "底栏退出应用")
+        ControlCenterPanelController.shared.dismiss(reason: "quit")
+        NSApp.terminate(nil)
+    }
+
     /// 世界时钟摘要 → 关控制中心并打开设置配置页（无屏底弹层）。
     static func openWorldClockSettings() {
         AppLog.info("ControlCenter", "世界时钟摘要打开设置")
