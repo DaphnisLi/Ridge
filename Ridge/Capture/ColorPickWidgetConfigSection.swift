@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 取色设置：样张预览 + 自动复制十六进制（快捷键见侧栏「快捷键」）。
+/// 取色设置：自动复制十六进制（快捷键见侧栏「快捷键」）。
 struct ColorPickWidgetConfigSection: View {
     @ObservedObject private var settings = ColorPickSettings.shared
 
@@ -8,7 +8,6 @@ struct ColorPickWidgetConfigSection: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    previewStage
                     optionsCard
                 }
                 .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
@@ -28,32 +27,6 @@ struct ColorPickWidgetConfigSection: View {
             AppLog.warn("ColorPick", "配置页已显示", [
                 "saveToHistory": settings.saveToHistory
             ])
-        }
-    }
-
-    private var previewStage: some View {
-        SettingsIslandStage(
-            title: nil,
-            options: [
-                SettingsIslandStageOption(
-                    id: "guide",
-                    title: L10n.Shelf.previewStageColorPick,
-                    badge: L10n.Shelf.previewStageColorPickBadge,
-                    symbol: "eyedropper",
-                    tint: SettingsChrome.primary,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .capsule,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                )
-            ],
-            selection: .constant("guide")
-        ) { _ in
-            ColorPickTipIslandView(compact: true)
-                .padding(.horizontal, IslandChrome.contentHorizontal)
-                .padding(.bottom, IslandChrome.compactTipBottom)
-                .frame(minHeight: 34)
         }
     }
 

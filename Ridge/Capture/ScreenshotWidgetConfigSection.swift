@@ -1,11 +1,17 @@
 import SwiftUI
 
-/// 截屏设置：样张预览（快捷键见侧栏「快捷键」）。
+/// 截屏设置简介（快捷键见侧栏「快捷键」）。
 struct ScreenshotWidgetConfigSection: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                previewStage
+                SettingsCard {
+                    Text(L10n.Screenshot.widgetSummary)
+                        .font(SettingsChrome.Font.body)
+                        .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(SettingsChrome.Spacing.cardPadding)
+                }
             }
             .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
             .padding(.top, 16)
@@ -17,32 +23,6 @@ struct ScreenshotWidgetConfigSection: View {
         .background(SettingsChrome.pageBackground)
         .onAppear {
             AppLog.warn("ScreenCapture", "截屏配置页已显示")
-        }
-    }
-
-    private var previewStage: some View {
-        SettingsIslandStage(
-            title: nil,
-            options: [
-                SettingsIslandStageOption(
-                    id: "guide",
-                    title: L10n.Screenshot.previewStageTitle,
-                    badge: L10n.Screenshot.previewStageBadge,
-                    symbol: "camera.viewfinder",
-                    tint: SettingsChrome.primary,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .capsule,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                )
-            ],
-            selection: .constant("guide")
-        ) { _ in
-            ScreenCaptureTipIslandView(kind: .screenshot, compact: true)
-                .padding(.horizontal, IslandChrome.contentHorizontal)
-                .padding(.bottom, IslandChrome.compactTipBottom)
-                .frame(minHeight: 34)
         }
     }
 }

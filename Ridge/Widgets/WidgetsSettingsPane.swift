@@ -733,8 +733,6 @@ private struct WidgetPreviewPane: View {
             if widgetID == "builtin.media" {
                 MediaWidgetConfigSection()
             } else {
-                SettingsIslandPreviewCard(widgetID: widgetID)
-
                 VStack(alignment: .leading, spacing: 8) {
                     Text(manifest.displayName)
                         .font(.system(size: 22, weight: .semibold))

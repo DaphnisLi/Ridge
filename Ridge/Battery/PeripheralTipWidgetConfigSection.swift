@@ -1,15 +1,13 @@
 import SwiftUI
 
-/// 外设提示设置：低电 / 满电 / 接入三档 + 岛上样张。
+/// 外设提示设置：低电 / 满电 / 接入三档。
 struct PeripheralTipWidgetConfigSection: View {
     @ObservedObject private var settings = BatterySettings.shared
-    @State private var previewSelection = "connect"
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    previewStage
                     BatteryAlertOptionsCard()
                 }
                 .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
@@ -35,51 +33,4 @@ struct PeripheralTipWidgetConfigSection: View {
             ])
         }
     }
-
-    private var previewStage: some View {
-        SettingsIslandStage(
-            options: [
-                SettingsIslandStageOption(
-                    id: "connect",
-                    title: L10n.PeripheralTip.previewConnect,
-                    badge: L10n.PeripheralTip.previewConnectBadge,
-                    symbol: "link",
-                    tint: SettingsChrome.primary,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .capsule,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                ),
-                SettingsIslandStageOption(
-                    id: "full",
-                    title: L10n.PeripheralTip.previewFull,
-                    badge: "100%",
-                    symbol: "battery.100.bolt",
-                    tint: SettingsChrome.secondary,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .capsule,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                ),
-                SettingsIslandStageOption(
-                    id: "low",
-                    title: L10n.PeripheralTip.previewLow,
-                    badge: "\(settings.lowThresholdPercent)%",
-                    symbol: "battery.25",
-                    tint: SettingsChrome.error,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .capsule,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                )
-            ],
-            selection: $previewSelection
-        ) { option in
-            WidgetSamplePreview.content(for: "builtin.peripheralTip.\(option.id)", compact: true)
-        }
-    }
-
 }

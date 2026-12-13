@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// 本机电池 tip 设置：四态样张 + 低电阈值（分项提醒随小组件总开关）。
+/// 本机电池 tip 设置：低电阈值（分项提醒随小组件总开关）。
 struct MacBatteryTipWidgetConfigSection: View {
     @ObservedObject private var settings = MacBatterySettings.shared
     @ObservedObject private var session = MacBatterySession.shared
-    @State private var previewSelection = "charging"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,7 +29,6 @@ struct MacBatteryTipWidgetConfigSection: View {
                         }
                     }
 
-                    previewStage
                     thresholdCard
                 }
                 .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
@@ -53,65 +51,6 @@ struct MacBatteryTipWidgetConfigSection: View {
                 "threshold": settings.lowThresholdPercent
             ])
         }
-    }
-
-    private var previewStage: some View {
-        SettingsIslandStage(
-            options: [
-                tipOption(
-                    id: "charging",
-                    title: L10n.MacBattery.previewCharging,
-                    badge: "78%",
-                    symbol: "bolt.fill",
-                    tint: SettingsChrome.primary
-                ),
-                tipOption(
-                    id: "full",
-                    title: L10n.MacBattery.previewFull,
-                    badge: "100%",
-                    symbol: "battery.100",
-                    tint: SettingsChrome.secondary
-                ),
-                tipOption(
-                    id: "low",
-                    title: L10n.MacBattery.previewLow,
-                    badge: "\(settings.lowThresholdPercent)%",
-                    symbol: "battery.25",
-                    tint: SettingsChrome.error
-                ),
-                tipOption(
-                    id: "unplugged",
-                    title: L10n.MacBattery.previewUnplug,
-                    badge: "64%",
-                    symbol: "battery.75",
-                    tint: SettingsChrome.onSurfaceVariant
-                )
-            ],
-            selection: $previewSelection
-        ) { option in
-            WidgetSamplePreview.content(for: "builtin.macBatteryTip.\(option.id)", compact: true)
-        }
-    }
-
-    private func tipOption(
-        id: String,
-        title: String,
-        badge: String,
-        symbol: String,
-        tint: Color
-    ) -> SettingsIslandStageOption {
-        SettingsIslandStageOption(
-            id: id,
-            title: title,
-            badge: badge,
-            symbol: symbol,
-            tint: tint,
-            maxIslandWidth: SettingsIslandPreviewWidth.tip,
-            hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-            outlineStyle: .capsule,
-            minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-            compactShell: true
-        )
     }
 
     private var thresholdCard: some View {

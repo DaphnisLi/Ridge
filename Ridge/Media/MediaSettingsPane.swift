@@ -1,69 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// 嵌入「正在播放」小组件预览页的配置区。
+/// 嵌入「正在播放」小组件配置页的配置区。
 struct MediaWidgetConfigSection: View {
-    /// 左侧为常驻小岛「正在播放」，右侧才是点按后的展开面板。
-    @State private var previewTab: MediaPreviewTab = .playing
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            islandPreviewCard
             supportedPlayersCard
         }
         .onAppear {
-            // 预览只用假数据；勿在此 start Now Playing，避免设置窗跟真播放 0.5s 刷。
-            AppLog.debug("Media", "媒体配置区已显示（预览页）", ["tab": previewTab.rawValue])
+            AppLog.debug("Media", "媒体配置区已显示")
         }
-    }
-
-    private var islandPreviewCard: some View {
-        SettingsIslandStage(
-            options: MediaPreviewTab.allCases.map(stageOption),
-            selection: Binding(
-                get: { previewTab.rawValue },
-                set: { previewTab = MediaPreviewTab(rawValue: $0) ?? .playing }
-            )
-        ) { option in
-            let tab = MediaPreviewTab(rawValue: option.id) ?? .playing
-            Group {
-                switch tab {
-                case .playing:
-                    // 与 IslandContentView 收起态同构：左右 10、定高 mediaCompact−4，禁再垫 vertical。
-                    MediaCompactStandbyView.previewSample(animatedEqualizer: true)
-                        .padding(.horizontal, MediaPreviewChrome.compactHorizontal)
-                        .frame(height: MediaPreviewChrome.compactContentHeight)
-                case .expanded:
-                    // 预览无刘海：顶用可见 inset；勿 .vertical 对称垫，也勿照搬真岛顶 0。
-                    MediaIslandCardView.previewSample(animatedEqualizer: false)
-                        .padding(.horizontal, MediaPreviewChrome.expandedHorizontal)
-                        .padding(.top, MediaPreviewChrome.expandedTop)
-                        .padding(.bottom, MediaPreviewChrome.expandedBottom)
-                }
-            }
-            .id(tab.rawValue)
-        }
-    }
-
-    private func stageOption(_ tab: MediaPreviewTab) -> SettingsIslandStageOption {
-        SettingsIslandStageOption(
-            id: tab.rawValue,
-            title: tab.stageTitle,
-            badge: tab.stageBadge,
-            symbol: tab.symbol,
-            tint: tab.tint,
-            // 待命按典型刘海预览宽（110+两侧翼），勿用胶囊地板 88（会缩成小黑团）。
-            // hugs 关掉，黑岛定宽，封面↔律动才能拉开。
-            maxIslandWidth: tab.isCompact
-                ? NotchGeometry.mediaCompactPanelWidth(notchWidth: 110)
-                : SettingsIslandPreviewWidth.expanded,
-            hugsContent: false,
-            outlineStyle: .capsule,
-            minStageHeight: tab.isCompact
-                ? SettingsIslandPreviewWidth.tipStageMinHeight
-                : 168,
-            compactShell: tab.isCompact
-        )
     }
 
     private var supportedPlayersCard: some View {
@@ -163,47 +109,6 @@ struct MediaWidgetConfigSection: View {
                     .font(SettingsChrome.Font.iconInline)
                     .foregroundStyle(.white)
             }
-        }
-    }
-}
-
-// MARK: - 预览形态
-
-private enum MediaPreviewTab: String, CaseIterable, Identifiable {
-    /// 播放中常驻小岛（左）。
-    case playing
-    /// 点按小岛后才出现的展开控制面板（右，非常驻）。
-    case expanded
-
-    var id: String { rawValue }
-
-    var isCompact: Bool { self == .playing }
-
-    var stageTitle: String {
-        switch self {
-        case .playing: return L10n.Media.previewStagePlaying
-        case .expanded: return L10n.Media.previewStageExpanded
-        }
-    }
-
-    var stageBadge: String {
-        switch self {
-        case .playing: return L10n.Media.previewStandbyBadge
-        case .expanded: return L10n.Media.previewExpandedBadge
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .playing: return "waveform"
-        case .expanded: return "music.note.list"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .playing: return Color(red: 0.196, green: 0.843, blue: 0.294)
-        case .expanded: return Color(red: 1.0, green: 0.42, blue: 0.29)
         }
     }
 }

@@ -1,16 +1,14 @@
 import SwiftUI
 
-/// 浏览器下载设置：完成后快速动作 + 进行中/完成样张。
+/// 浏览器下载设置：完成后快速动作。
 struct DownloadCompleteTipWidgetConfigSection: View {
     @ObservedObject private var settings = DownloadCompleteSettings.shared
     @ObservedObject private var session = DownloadCompleteSession.shared
-    @State private var previewID = "downloading"
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    previewCard
                     quickActionsCard
                 }
                 .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
@@ -78,73 +76,6 @@ struct DownloadCompleteTipWidgetConfigSection: View {
                 .frame(maxWidth: 320)
             }
 
-        }
-    }
-
-    private var previewCard: some View {
-        SettingsIslandStage(
-            options: [
-                SettingsIslandStageOption(
-                    id: "downloading",
-                    title: L10n.DownloadComplete.downloadingBadge,
-                    badge: L10n.DownloadComplete.downloadingBadge,
-                    symbol: "arrow.down.circle.fill",
-                    tint: SettingsChrome.primary,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: true,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                ),
-                SettingsIslandStageOption(
-                    id: "completed",
-                    title: L10n.DownloadComplete.doneBadge,
-                    badge: L10n.DownloadComplete.doneBadge,
-                    symbol: "checkmark.circle.fill",
-                    tint: SettingsChrome.secondary,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: true,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                ),
-                SettingsIslandStageOption(
-                    id: "peninsula",
-                    title: L10n.DownloadComplete.peninsulaPreviewStage,
-                    badge: L10n.DownloadComplete.peninsulaPreviewStage,
-                    symbol: "rectangle.righthalf.inset.filled",
-                    tint: SettingsChrome.primary,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: true,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                ),
-            ],
-            selection: $previewID
-        ) { option in
-            Group {
-                if option.id == "downloading" {
-                    DownloadCompactStandbyView.previewSample(
-                        fileName: "Docker.raw",
-                        phase: .downloading,
-                        speedBytesPerSecond: 41_000_000,
-                        progressFraction: 0.82
-                    )
-                } else if option.id == "peninsula" {
-                    DownloadCompactStandbyView.previewSample(
-                        fileName: "Docker.raw",
-                        phase: .downloading,
-                        speedBytesPerSecond: 41_000_000,
-                        progressFraction: 0.82,
-                        flushSide: .trailing
-                    )
-                } else {
-                    DownloadCompactStandbyView.previewSample(
-                        fileName: "Docker.raw",
-                        phase: .completed
-                    )
-                }
-            }
-            .frame(minHeight: SettingsIslandPreviewWidth.tipDetailMinHeight)
-            .allowsHitTesting(false)
         }
     }
 }

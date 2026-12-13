@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 框选文字提取设置：样张预览 + 剪贴板等（快捷键见侧栏「快捷键」）。
+/// 框选文字提取设置：剪贴板等（快捷键见侧栏「快捷键」）。
 struct OCRSelectWidgetConfigSection: View {
     @ObservedObject private var settings = OCRSelectSettings.shared
 
@@ -8,7 +8,6 @@ struct OCRSelectWidgetConfigSection: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    previewStage
                     optionsCard
                 }
                 .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
@@ -28,32 +27,6 @@ struct OCRSelectWidgetConfigSection: View {
             AppLog.warn("OCRSelect", "配置页已显示", [
                 "saveToHistory": settings.saveToHistory
             ])
-        }
-    }
-
-    private var previewStage: some View {
-        SettingsIslandStage(
-            title: nil,
-            options: [
-                SettingsIslandStageOption(
-                    id: "guide",
-                    title: L10n.OCRSelect.previewStageTitle,
-                    badge: L10n.OCRSelect.previewStageBadge,
-                    symbol: "text.viewfinder",
-                    tint: SettingsChrome.primary,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .capsule,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                )
-            ],
-            selection: .constant("guide")
-        ) { _ in
-            OCRSelectTipIslandView(compact: true)
-                .padding(.horizontal, IslandChrome.contentHorizontal)
-                .padding(.bottom, IslandChrome.compactTipBottom)
-                .frame(minHeight: 34)
         }
     }
 

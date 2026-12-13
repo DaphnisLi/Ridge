@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// 网络 / VPN tip 设置：定位授权（SSID）+ 五态样张。
+/// 网络 / VPN tip 设置：定位授权（SSID）。
 struct NetworkLinkTipWidgetConfigSection: View {
     @ObservedObject private var location = NetworkLinkLocationAccess.shared
-    @State private var previewSelection = NetworkLinkTipKind.wifiConnected.rawValue
     @State private var isRequestingLocation = false
 
     var body: some View {
@@ -11,7 +10,6 @@ struct NetworkLinkTipWidgetConfigSection: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
                     locationPermissionCard
-                    previewStage
                 }
                 .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
                 .padding(.top, 16)
@@ -72,85 +70,6 @@ struct NetworkLinkTipWidgetConfigSection: View {
                 try? await Task.sleep(nanoseconds: 1_600_000_000)
                 isRequestingLocation = false
             }
-        }
-    }
-
-    private var previewStage: some View {
-        SettingsIslandStage(
-            options: NetworkLinkTipKind.allCases.map { kind in
-                tipOption(
-                    id: kind.rawValue,
-                    title: previewTitle(kind),
-                    badge: previewBadge(kind),
-                    symbol: previewSymbol(kind),
-                    tint: previewTint(kind)
-                )
-            },
-            selection: $previewSelection
-        ) { option in
-            WidgetSamplePreview.content(
-                for: "builtin.networkLinkTip.\(option.id)",
-                compact: true
-            )
-        }
-    }
-
-    private func tipOption(
-        id: String,
-        title: String,
-        badge: String,
-        symbol: String,
-        tint: Color
-    ) -> SettingsIslandStageOption {
-        SettingsIslandStageOption(
-            id: id,
-            title: title,
-            badge: badge,
-            symbol: symbol,
-            tint: tint,
-            maxIslandWidth: SettingsIslandPreviewWidth.tip,
-            hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-            outlineStyle: .capsule,
-            minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-            compactShell: true
-        )
-    }
-
-    private func previewTitle(_ kind: NetworkLinkTipKind) -> String {
-        switch kind {
-        case .wifiConnected: return L10n.NetworkLink.previewWifiConnected
-        case .wiredConnected: return L10n.NetworkLink.previewWiredConnected
-        case .vpnConnected: return L10n.NetworkLink.previewVPNConnected
-        case .wifiDisconnected: return L10n.NetworkLink.previewWifiDisconnected
-        case .vpnDisconnected: return L10n.NetworkLink.previewVPNDisconnected
-        }
-    }
-
-    private func previewBadge(_ kind: NetworkLinkTipKind) -> String {
-        switch kind {
-        case .wifiConnected: return "Wi‑Fi"
-        case .wiredConnected: return L10n.NetworkLink.wiredShort
-        case .vpnConnected: return "VPN"
-        case .wifiDisconnected, .vpnDisconnected: return L10n.NetworkLink.disconnectedBadge
-        }
-    }
-
-    private func previewSymbol(_ kind: NetworkLinkTipKind) -> String {
-        switch kind {
-        case .wifiConnected: return "wifi"
-        case .wiredConnected: return "cable.connector"
-        case .vpnConnected: return "lock.shield.fill"
-        case .wifiDisconnected: return "wifi.slash"
-        case .vpnDisconnected: return "lock.open"
-        }
-    }
-
-    private func previewTint(_ kind: NetworkLinkTipKind) -> Color {
-        switch kind {
-        case .wifiConnected, .wiredConnected, .vpnConnected:
-            return SettingsChrome.secondary
-        case .wifiDisconnected, .vpnDisconnected:
-            return SettingsChrome.onSurfaceVariant
         }
     }
 }

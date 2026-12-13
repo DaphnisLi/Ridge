@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 「电量与外设」实况预览 + 排序 / 点击操作。
+/// 「电量与外设」排序 / 点击操作。
 struct BatteryWidgetConfigSection: View {
     @ObservedObject private var session = BatterySession.shared
     @ObservedObject private var settings = BatterySettings.shared
@@ -9,8 +9,6 @@ struct BatteryWidgetConfigSection: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    SettingsIslandPreviewCard(widgetID: "system.controlDeck.battery")
-
                     Text(L10n.Battery.sortPrioritySection)
                         .font(SettingsChrome.Font.caption)
                         .foregroundStyle(SettingsChrome.onSurfaceVariant)

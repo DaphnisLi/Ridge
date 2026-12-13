@@ -2,7 +2,7 @@ import AppKit
 import EventKit
 import SwiftUI
 
-/// 嵌入「下一场会议」小组件预览页的配置区（含岛预览）。
+/// 嵌入「下一场会议」小组件配置页的配置区。
 struct MeetingWidgetConfigSection: View {
     @ObservedObject private var settings = MeetingSettings.shared
     @ObservedObject private var calendar = MeetingCalendarService.shared
@@ -12,7 +12,6 @@ struct MeetingWidgetConfigSection: View {
     @State private var customLink: String = ""
     @State private var customError: String?
     @State private var isRequestingAuth = false
-    @State private var previewUrgency: MeetingLeadUrgency = .relaxed
     @FocusState private var focusedField: Field?
 
     private enum Field: Hashable {
@@ -30,7 +29,6 @@ struct MeetingWidgetConfigSection: View {
                 VStack(alignment: .leading, spacing: 16) {
                     // 未授权置顶；已授权整卡不展示。
                     authCard
-                    islandPreviewCard
                     leadMinutesCard
                     tipDismissCard
                     supportedPlatformsCard
@@ -84,39 +82,6 @@ struct MeetingWidgetConfigSection: View {
 
     private func resignFields() {
         focusedField = nil
-    }
-
-    // MARK: - 岛预览（绿 / 琥珀 / 红三态）
-
-    private var islandPreviewCard: some View {
-        SettingsIslandStage(
-            options: MeetingLeadUrgency.allCases.map { urgency in
-                SettingsIslandStageOption(
-                    id: urgency.rawValue,
-                    title: urgency.stageTitle,
-                    badge: urgency.stageBadge,
-                    symbol: "circle.fill",
-                    tint: urgency.settingsTint,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .capsule,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                )
-            },
-            selection: Binding(
-                get: { previewUrgency.rawValue },
-                set: { previewUrgency = MeetingLeadUrgency(rawValue: $0) ?? .relaxed }
-            )
-        ) { option in
-            let urgency = MeetingLeadUrgency(rawValue: option.id) ?? .relaxed
-            // 预览壳无 IslandChrome：舞台补左右/底，与真岛 notchWing 令牌一致。
-            MeetingIslandCardView.previewSample(urgency: urgency, compact: true)
-                .padding(.horizontal, IslandChrome.contentHorizontal)
-                .padding(.bottom, IslandChrome.compactTipBottom)
-                .frame(minHeight: SettingsIslandPreviewWidth.tipDetailMinHeight)
-                .id(urgency.rawValue)
-        }
     }
 
     // MARK: - 日历授权（仅未授权时置顶展示）

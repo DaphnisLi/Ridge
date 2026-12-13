@@ -1,16 +1,14 @@
 import SwiftUI
 
-/// 设置页：岛预览三态 + 三阶阈值卡 + Cursor 双槽 Bento。
+/// 设置页：三阶阈值卡 + Cursor 双槽 Bento。
 struct AIUsageWidgetConfigSection: View {
     @ObservedObject private var settings = AIUsageSettings.shared
     @ObservedObject private var session = AIUsageSession.shared
-    @State private var previewStage: AIUsageStage = .abundant
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    islandStage
                     thresholdsBento
                     cursorProviderCard
                 }
@@ -32,45 +30,6 @@ struct AIUsageWidgetConfigSection: View {
             Task { await AIUsageSession.shared.refresh(reason: "settingsAppear") }
             AppLog.debug("AIUsage", "设置配置区已显示")
         }
-    }
-
-    // MARK: - 岛预览三态
-
-    private var islandStage: some View {
-        SettingsIslandStage(
-            options: [
-                stageOption(.abundant, badge: "\(settings.abundantThreshold)%"),
-                stageOption(.warning, badge: "\(settings.warningThreshold)%"),
-                stageOption(.critical, badge: "\(settings.criticalThreshold)%")
-            ],
-            selection: Binding(
-                get: { previewStage.rawValue },
-                set: { previewStage = AIUsageStage(rawValue: $0) ?? .abundant }
-            )
-        ) { option in
-            let stage = AIUsageStage(rawValue: option.id) ?? .abundant
-            // 与会议 tip 同款：预览壳无 IslandChrome，舞台只补左右/底。
-            AIUsageIslandCardView.previewSample(stage: stage, compact: true)
-                .padding(.horizontal, IslandChrome.contentHorizontal)
-                .padding(.bottom, IslandChrome.compactTipBottom)
-                .frame(minHeight: 34)
-                .id("\(stage.rawValue)-\(settings.abundantThreshold)-\(settings.warningThreshold)-\(settings.criticalThreshold)")
-        }
-    }
-
-    private func stageOption(_ stage: AIUsageStage, badge: String) -> SettingsIslandStageOption {
-        SettingsIslandStageOption(
-            id: stage.rawValue,
-            title: stage.label,
-            badge: badge,
-            symbol: "circle.fill",
-            tint: stage.settingsAccent,
-            maxIslandWidth: SettingsIslandPreviewWidth.tip,
-            hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-            outlineStyle: .capsule,
-            minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-            compactShell: true
-        )
     }
 
     // MARK: - 三阶阈值卡

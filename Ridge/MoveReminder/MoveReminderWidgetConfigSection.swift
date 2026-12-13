@@ -1,17 +1,14 @@
 import SwiftUI
 
-/// 久坐起身提醒设置：岛样张 + 触发 / 离开重置 / 反馈免打扰。
+/// 久坐起身提醒设置：触发 / 离开重置 / 反馈免打扰。
 struct MoveReminderWidgetConfigSection: View {
     @ObservedObject private var settings = MoveReminderSettings.shared
     @ObservedObject private var session = MoveReminderSession.shared
-
-    private let amber = Color(red: 1.0, green: 0.584, blue: 0.0)
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    islandPreviewStage
                     activeTriggerCard
                     leaveResetCard
                     feedbackCard
@@ -35,39 +32,6 @@ struct MoveReminderWidgetConfigSection: View {
                 "leave": settings.leaveResetMinutes,
                 "rest": settings.suggestedRestMinutes
             ])
-        }
-    }
-
-    // MARK: - 岛样张（上直角下圆角，与真岛一致）
-
-    private var islandPreviewStage: some View {
-        SettingsIslandStage(
-            options: [
-                SettingsIslandStageOption(
-                    id: "move",
-                    title: L10n.MoveReminder.widgetName,
-                    badge: "\(settings.activeTriggerMinutes)m",
-                    symbol: "figure.seated.side.right",
-                    tint: amber,
-                    maxIslandWidth: SettingsIslandPreviewWidth.tip,
-                    hugsContent: WidgetSamplePreview.tipPreviewHugsContent,
-                    outlineStyle: .capsule,
-                    minStageHeight: SettingsIslandPreviewWidth.tipStageMinHeight,
-                    compactShell: true
-                )
-            ],
-            selection: .constant("move")
-        ) { _ in
-            // 与会议 tip 同款：预览壳无 IslandChrome，舞台只补左右/底。
-            MoveReminderNoticeCard.previewSample(
-                activeMinutes: settings.activeTriggerMinutes,
-                restMinutes: settings.suggestedRestMinutes,
-                compact: true
-            )
-            .padding(.horizontal, IslandChrome.contentHorizontal)
-            .padding(.bottom, IslandChrome.compactTipBottom)
-            .frame(minHeight: 34)
-            .id("\(settings.activeTriggerMinutes)-\(settings.suggestedRestMinutes)")
         }
     }
 

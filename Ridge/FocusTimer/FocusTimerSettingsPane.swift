@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// 嵌入「番茄倒计时」配置页：四态 Tab 舞台 + 今日倒计时/正计时双栏 + 预设。
+/// 嵌入「番茄倒计时」配置页：今日倒计时/正计时双栏 + 预设。
 struct FocusTimerWidgetConfigSection: View {
     @ObservedObject private var settings = FocusTimerSettings.shared
-    @State private var previewTab: FocusTimerPreviewTab = .standby
     /// 看板补填：正在编辑的记录 id。
     @State private var editingRecordID: UUID?
     @State private var titleDraft: String = ""
@@ -34,7 +33,6 @@ struct FocusTimerWidgetConfigSection: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
-                    islandStageCard
                     // 概览 + 预设并排，再接今日倒计时 | 正计时双栏。
                     overviewAndPresetsRow
                     historyBoard
@@ -55,101 +53,6 @@ struct FocusTimerWidgetConfigSection: View {
         .background(SettingsChrome.pageBackground)
         .onAppear {
             AppLog.debug("FocusTimer", "设置配置区已显示", ["today": boardRecords.count])
-        }
-    }
-
-    // MARK: - 四态舞台（统一 SettingsIslandStage）
-
-    private var islandStageCard: some View {
-        SettingsIslandStage(
-            options: FocusTimerPreviewTab.allCases.map(stageOption),
-            selection: Binding(
-                get: { previewTab.rawValue },
-                set: { previewTab = FocusTimerPreviewTab(rawValue: $0) ?? .standby }
-            )
-        ) { option in
-            let tab = FocusTimerPreviewTab(rawValue: option.id) ?? .standby
-            // 详情：待命胶囊 / 选时·终局展开；库卡才用会议同款 290 chrome。
-            FocusTimerIslandCardView.previewSample(phase: tab.phase, compact: tab.isCompact)
-                .padding(
-                    .horizontal,
-                    tab.isCompact ? 8 : IslandChrome.contentHorizontal
-                )
-                .padding(.top, previewTopPadding(tab))
-                .padding(.bottom, previewBottomPadding(tab))
-        }
-    }
-
-    private func previewTopPadding(_ tab: FocusTimerPreviewTab) -> CGFloat {
-        // 待命胶囊：上下留白一致，内容在岛内垂直居中（原顶 8 / 底 6，看着偏低）。
-        if tab.isCompact {
-            return 6
-        }
-        // 终局翼 tip：顶 0（贴刘海），与真岛 notchWingTip 一致。
-        if tab == .completed { return FocusTimerContentSize.completedPreviewTopInset }
-        return IslandChrome.contentBottom
-    }
-
-    private func previewBottomPadding(_ tab: FocusTimerPreviewTab) -> CGFloat {
-        if tab.isCompact { return 6 }
-        if tab == .completed { return FocusTimerContentSize.completedBottomInset }
-        return IslandChrome.contentBottom
-    }
-
-    private func stageOption(_ tab: FocusTimerPreviewTab) -> SettingsIslandStageOption {
-        SettingsIslandStageOption(
-            id: tab.rawValue,
-            title: tabTitle(tab),
-            badge: tabBadge(tab),
-            symbol: tabIcon(tab),
-            tint: tabTint(tab),
-            // 详情宽与媒体统一；库卡另走 290。
-            maxIslandWidth: tab.isCompact
-                ? SettingsIslandPreviewWidth.standby
-                : SettingsIslandPreviewWidth.expanded,
-            hugsContent: tab == .completed,
-            minStageHeight: tab.isCompact ? 120 : (tab == .completed ? 100 : 148),
-            compactShell: tab.isCompact
-        )
-    }
-
-    private func tabTitle(_ tab: FocusTimerPreviewTab) -> String {
-        switch tab {
-        case .standby: return L10n.FocusTimer.phaseStandby
-        case .picking: return L10n.FocusTimer.phasePicking
-        case .overtime: return L10n.FocusTimer.phaseOvertime
-        case .countUp: return L10n.FocusTimer.phaseCountUp
-        case .completed: return L10n.FocusTimer.phaseCompleted
-        }
-    }
-
-    private func tabBadge(_ tab: FocusTimerPreviewTab) -> String {
-        switch tab {
-        case .standby: return "23:42"
-        case .picking: return L10n.FocusTimer.tabBadgeCustom
-        case .overtime: return "+10m"
-        case .countUp: return "1:27:32"
-        case .completed: return "25m"
-        }
-    }
-
-    private func tabIcon(_ tab: FocusTimerPreviewTab) -> String {
-        switch tab {
-        case .standby: return "hourglass"
-        case .picking: return "slider.horizontal.3"
-        case .overtime: return "alarm.fill"
-        case .countUp: return "timer"
-        case .completed: return "checkmark.seal.fill"
-        }
-    }
-
-    private func tabTint(_ tab: FocusTimerPreviewTab) -> Color {
-        switch tab {
-        case .standby: return SettingsChrome.primary
-        case .picking: return Color(red: 0.30, green: 0.29, blue: 0.79)
-        case .overtime: return Color(red: 0.85, green: 0.47, blue: 0.02)
-        case .countUp: return Color(red: 0.20, green: 0.70, blue: 0.40)
-        case .completed: return SettingsChrome.secondary
         }
     }
 
