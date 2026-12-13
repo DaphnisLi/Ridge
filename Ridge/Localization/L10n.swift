@@ -3759,12 +3759,12 @@ enum L10n {
         static var screenshotLongInProgress: String {
             tr("control_center.screenshot_long_in_progress", "长截屏中")
         }
-        static var screenshotLongStop: String { tr("control_center.screenshot_long_stop", "停止") }
+        static var screenshotLongStop: String { tr("control_center.screenshot_long_stop", "结束") }
         static var screenshotLongStopKeycap: String {
             tr("control_center.screenshot_long_stop_keycap", "⏎")
         }
         static var screenshotLongStopHint: String {
-            tr("control_center.screenshot_long_stop_hint", "按回车停止长截屏")
+            tr("control_center.screenshot_long_stop_hint", "按回车结束长截屏，滚到底部会自动结束")
         }
         static var screenshotNeedScreenCapture: String {
             tr(

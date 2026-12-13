@@ -94,8 +94,8 @@ final class IslandController: NSObject {
     private var suppressHoverExpandUntil = Date.distantPast
     /// 拖文件接近货架时临时抬高层级，便于抢到投放命中。
     private var isShelfDragElevated = false
-    /// OCR 全屏遮罩为 screenSaver 级；引导 tip 须抬到其上方才看得见，且保持穿透。
-    private var isOCRCaptureElevated = false
+    /// 截屏 / 录屏 / 框选的全屏遮罩是 screenSaver 级；引导 tip 须抬到其上方才看得见，且保持穿透。
+    private var isCaptureOverlayElevated = false
     /// 取色 / OCR 进行中：强制整窗穿透，且禁止悬停再展开，避免挡系统放大镜或吞掉 mouseUp。
     private var isExternalPointerToolActive = false
     /// 整岛暂存拖入会话是否仍有效（接近区或投放命中）。
@@ -402,9 +402,9 @@ final class IslandController: NSObject {
 
     /// 恢复 resting 层级（设置打开 / 关窗时调用）。
     private func resetTransientWindowElevation(reason: String) {
-        guard isShelfDragElevated || isOCRCaptureElevated else { return }
+        guard isShelfDragElevated || isCaptureOverlayElevated else { return }
         isShelfDragElevated = false
-        isOCRCaptureElevated = false
+        isCaptureOverlayElevated = false
         isShelfFileDragPinned = false
         window.level = islandRestingLevel
         AppLog.warn("Island", "恢复岛窗 resting 层级", [
@@ -1275,12 +1275,18 @@ final class IslandController: NSObject {
             window.resignKey()
         }
         demoteIslandInteractionIfNeeded(reason: "beginExternalTool:\(reason)")
-        // OCR 遮罩盖住 status 级岛窗；抬到 screenSaver 之上才能看见引导 tip。
-        setOCRCaptureWindowElevation(reason.contains("OCR") || reason.contains("ocr"))
+        // 截屏 / 录屏 / 框选都自铺 screenSaver 级全屏遮罩，会把 status 级岛窗（含引导 tip）压住；
+        // 抬到遮罩之上才能看见「截屏 | 长截屏」「长截屏中 | ⏎ 结束」。
+        // 取色是系统放大镜（NSColorSampler），不抬，免得岛盖住采样。
+        let lowered = reason.lowercased()
+        let hasOwnOverlay = lowered.contains("screenshot")
+            || lowered.contains("screenrecord")
+            || lowered.contains("ocr")
+        setCaptureOverlayElevation(hasOwnOverlay)
         AppLog.warn("Overlay", "外部指针工具开始", [
             "reason": reason,
             "clickThrough": window.ignoresMouseEvents,
-            "ocrElevated": isOCRCaptureElevated
+            "overlayElevated": isCaptureOverlayElevated
         ])
     }
 
@@ -1393,7 +1399,7 @@ final class IslandController: NSObject {
         // 在取像素 / 选区收尾之后才恢复设置窗（过早恢复会被截进图）。
         MenuBarController.shared?.resumeSettingsAfterOverlay()
         isMouseDownInIsland = false
-        setOCRCaptureWindowElevation(false)
+        setCaptureOverlayElevation(false)
         NSApp.discardEvents(
             matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp],
             before: nil
@@ -2272,30 +2278,31 @@ final class IslandController: NSObject {
                 orderFront: true
             )
             AppLog.debug("Island", "货架拖入：抬高窗口层级")
-        } else if isOCRCaptureElevated {
-            // OCR 仍在：保持高于遮罩，勿掉回 resting。
+        } else if isCaptureOverlayElevated {
+            // 采集覆盖层仍在：保持高于遮罩，勿掉回 resting。
             applyWindowLevel(
                 NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 1),
                 orderFront: false
             )
-            AppLog.debug("Island", "货架拖入结束：仍保持 OCR 抬高层级")
+            AppLog.debug("Island", "货架拖入结束：仍保持采集遮罩抬高层级")
         } else {
             applyWindowLevel(islandRestingLevel, orderFront: false)
             AppLog.debug("Island", "货架拖入：恢复窗口层级")
         }
     }
 
-    private func setOCRCaptureWindowElevation(_ elevated: Bool) {
-        guard isOCRCaptureElevated != elevated else { return }
-        if elevated, MenuBarController.shared?.isSettingsPresented == true {
-            AppLog.warn("Island", "设置展示中跳过 OCR 抬层")
+    private func setCaptureOverlayElevation(_ elevated: Bool) {
+        guard isCaptureOverlayElevated != elevated else { return }
+        // 设置窗真在屏幕上时才跳过：采集期间它已被 orderOut，不能因为「设置会话还在」就不抬 tip。
+        if elevated, MenuBarController.shared?.settingsWindow?.isVisible == true {
+            AppLog.warn("Island", "设置窗可见时跳过采集抬层")
             return
         }
-        isOCRCaptureElevated = elevated
+        isCaptureOverlayElevated = elevated
         if elevated {
             let level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 1)
             applyWindowLevel(level, orderFront: true)
-            AppLog.warn("Island", "OCR 框选：岛窗抬到遮罩之上", [
+            AppLog.warn("Island", "采集遮罩：岛窗抬到遮罩之上", [
                 "level": level.rawValue
             ])
         } else if isShelfDragElevated {
@@ -2303,10 +2310,10 @@ final class IslandController: NSObject {
                 NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.popUpMenuWindow)) + 1),
                 orderFront: false
             )
-            AppLog.debug("Island", "OCR 结束：仍保持货架拖入层级")
+            AppLog.debug("Island", "采集结束：仍保持货架拖入层级")
         } else {
             applyWindowLevel(islandRestingLevel, orderFront: false)
-            AppLog.warn("Island", "OCR 框选：岛窗恢复 resting 层级")
+            AppLog.warn("Island", "采集遮罩：岛窗恢复 resting 层级")
         }
     }
 

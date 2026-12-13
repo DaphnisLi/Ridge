@@ -14,10 +14,17 @@ enum ScreenshotScrollStitcher {
     /// 安全上限：帧数 / 拼接高度（像素）/ 单步等待（等平滑滚动落定）。
     static let maxFrames = 60
     static let maxHeightPx = 16_000
-    static let settleNanoseconds: UInt64 = 500_000_000
-    /// 平滑滚动：一整步拆成多段小滚轮投递，观感放慢且连贯（总时长约再翻一倍）。
+    /// 单步落定最多等这么久（毫秒）。
+    static let settleMs: Int = 200
+    /// 等落定期间分片轮询间隔：回车 / Esc 最多这么久就能打断，且每片试拍一张判断是否已到底。
+    static let settleSliceNanoseconds: UInt64 = 20_000_000
+    /// 至少要等这么久（平滑滚动已起步、页面已重绘）之后画面仍无变化，才算到底。
+    static let bottomEarliestMs: Int = 60
+    /// 到达最早判定点后，试拍都与「滚动前那一帧」一致 = 这一滚没动 = 已到底。
+    static let bottomConfirmProbes = 1
+    /// 平滑滚动：一整步拆成多段小滚轮投递，观感连贯但不拖沓。
     static let scrollChunkCount = 10
-    static let scrollChunkIntervalNanoseconds: UInt64 = 20_000_000
+    static let scrollChunkIntervalNanoseconds: UInt64 = 10_000_000
     /// 每步滚动约占选区高度的比例：太小永远滚不到底，太大可缝合的重合不足。
     static let scrollStepRatio: CGFloat = 0.55
     /// 连续两次「画面确实停在原地」才判定到底：惯性滚动未停 / 丢一次滚轮事件都不误停。
@@ -47,7 +54,8 @@ enum ScreenshotScrollStitcher {
     @MainActor
     static func captureScrollingRegion(
         appKitRect: CGRect,
-        shouldContinue: @escaping () -> Bool
+        shouldContinue: @escaping () -> Bool,
+        isCancelled: @escaping () -> Bool = { false }
     ) async throws -> CGImage {
         let cgRect = ScreenshotWindowHitTest.cgRect(fromAppKit: appKitRect).integral
         guard cgRect.width >= 4, cgRect.height >= 4 else {
@@ -68,7 +76,18 @@ enum ScreenshotScrollStitcher {
         var ambiguousStreak = 0
 
         for index in 0..<maxFrames {
-            guard shouldContinue() else { throw StitchError.cancelled }
+            // Esc 等取消：整段作废，交给会话侧收尾。
+            if isCancelled() { throw StitchError.cancelled }
+            // 回车 / 点岛「⏎ 结束」：已拍到帧就立即收尾拼接（不是丢弃）；
+            // 一帧都没有时先拍一张再收尾，避免「选中后马上回车」产出空图。
+            let stopRequested = !shouldContinue()
+            if stopRequested, !frames.isEmpty {
+                AppLog.warn("ScreenCapture", "长截屏按回车结束（保留已拍内容）", [
+                    "frames": frames.count,
+                    "h": stitchedHeight
+                ])
+                break
+            }
             let frame = try await capture(cgRect: cgRect)
 
             if let previous = frames.last {
@@ -136,9 +155,25 @@ enum ScreenshotScrollStitcher {
                 frames.append(frame)
                 trims.append(0)
                 stitchedHeight = frame.height
-                if index < maxFrames - 1 {
-                    await scrollDown(byPoints: stepPoints, atAppKitPoint: scrollPoint)
-                    try await Task.sleep(nanoseconds: settleNanoseconds)
+                if index < maxFrames - 1, !stopRequested {
+                    try await scrollDown(
+                        byPoints: stepPoints,
+                        atAppKitPoint: scrollPoint,
+                        shouldContinue: shouldContinue,
+                        isCancelled: isCancelled
+                    )
+                    if try await settleAfterScroll(
+                        previous: frame,
+                        cgRect: cgRect,
+                        shouldContinue: shouldContinue,
+                        isCancelled: isCancelled
+                    ) {
+                        AppLog.warn("ScreenCapture", "长截屏到底：落定即收尾", [
+                            "frames": frames.count,
+                            "h": stitchedHeight
+                        ])
+                        break
+                    }
                 }
                 continue
             }
@@ -148,20 +183,38 @@ enum ScreenshotScrollStitcher {
                 break
             }
 
-            if index < maxFrames - 1 {
-                await scrollDown(byPoints: stepPoints, atAppKitPoint: scrollPoint)
-                try await Task.sleep(nanoseconds: settleNanoseconds)
+            if index < maxFrames - 1, !stopRequested {
+                try await scrollDown(
+                    byPoints: stepPoints,
+                    atAppKitPoint: scrollPoint,
+                    shouldContinue: shouldContinue,
+                    isCancelled: isCancelled
+                )
+                if try await settleAfterScroll(
+                    previous: frame,
+                    cgRect: cgRect,
+                    shouldContinue: shouldContinue,
+                    isCancelled: isCancelled
+                ) {
+                    AppLog.warn("ScreenCapture", "长截屏到底：落定即收尾", [
+                        "frames": frames.count,
+                        "h": stitchedHeight
+                    ])
+                    break
+                }
             }
         }
 
         guard let first = frames.first else { throw StitchError.empty }
         if frames.count == 1 { return first }
 
+        let stitchBegan = DispatchTime.now().uptimeNanoseconds
         let stitched = try stitch(frames, trims: trims)
-        AppLog.info("ScreenCapture", "长截屏拼接完成", [
+        AppLog.warn("ScreenCapture", "长截屏拼接完成", [
             "frames": frames.count,
             "w": stitched.width,
-            "h": stitched.height
+            "h": stitched.height,
+            "ms": Int((DispatchTime.now().uptimeNanoseconds - stitchBegan) / 1_000_000)
         ])
         return stitched
     }
@@ -188,17 +241,65 @@ enum ScreenshotScrollStitcher {
         move?.post(tap: .cghidEventTap)
     }
 
+    /// 滚一步（只投滚轮，不等待）。期间按回车可立即停手，Esc 直接抛出取消。
     @MainActor
-    private static func scrollDown(byPoints points: CGFloat, atAppKitPoint point: CGPoint) async {
+    private static func scrollDown(
+        byPoints points: CGFloat,
+        atAppKitPoint point: CGPoint,
+        shouldContinue: () -> Bool,
+        isCancelled: () -> Bool
+    ) async throws {
         // 指针可能被用户挪走：每次滚动前先确认它落在选区内。
         moveCursor(atAppKitPoint: point)
         let total = max(1, Int(points.rounded()))
         let chunk = max(1, total / scrollChunkCount)
         var remaining = total
         while remaining > 0 {
+            if isCancelled() { throw StitchError.cancelled }
+            guard shouldContinue() else { return }
             postScrollPixels(min(chunk, remaining))
             remaining -= min(chunk, remaining)
             try? await Task.sleep(nanoseconds: scrollChunkIntervalNanoseconds)
+        }
+    }
+
+    /// 等这一滚落定；边等边试拍。试拍与滚动前那一帧一模一样即说明这一滚没动 = 已到底，
+    /// 立即返回 true，不再白滚一步、也不再等满整轮落定。
+    /// 判定用真实经过时间（试拍本身也要耗时，不能只数 sleep）。
+    @MainActor
+    private static func settleAfterScroll(
+        previous: CGImage,
+        cgRect: CGRect,
+        shouldContinue: () -> Bool,
+        isCancelled: () -> Bool
+    ) async throws -> Bool {
+        var identicalProbes = 0
+        let began = DispatchTime.now().uptimeNanoseconds
+        while true {
+            if isCancelled() { throw StitchError.cancelled }
+            guard shouldContinue() else { return false }
+            try? await Task.sleep(nanoseconds: settleSliceNanoseconds)
+            let elapsedMs = (DispatchTime.now().uptimeNanoseconds - began) / 1_000_000
+
+            let probe = try await capture(cgRect: cgRect)
+            let diff = analyzeOverlap(previous: previous, current: probe).frameDiff
+            if diff < stationaryFrameDiff {
+                // 刚滚完的一小段时间内画面还没起步 / 还没重绘，先不判定；过点后仍一致才算到底。
+                if elapsedMs >= bottomEarliestMs {
+                    identicalProbes += 1
+                    if identicalProbes >= bottomConfirmProbes {
+                        let ms = Int((DispatchTime.now().uptimeNanoseconds - began) / 1_000_000)
+                        AppLog.warn("ScreenCapture", "到底判定耗时", ["ms": ms])
+                        return true
+                    }
+                }
+            } else {
+                // 画面在动（仍在滚动 / 惯性 / 动画）：重新计数，照常等满落定。
+                identicalProbes = 0
+            }
+
+            let nowMs = (DispatchTime.now().uptimeNanoseconds - began) / 1_000_000
+            if nowMs >= settleMs { return false }
         }
     }
 

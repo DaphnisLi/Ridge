@@ -50,7 +50,7 @@ struct ScreenCaptureTipIslandView: View {
         )
     }
 
-    /// 长截屏已开始滚动拼接：模式锁定，只留「长截屏中 | Esc 停止」。
+    /// 长截屏已开始滚动拼接：模式锁定，只留「长截屏中 | ⏎ 结束」。
     private var showsLongCaptureProgress: Bool {
         kind == .screenshot && !compact && session.isCaptureCommitted && session.mode == .long
     }
@@ -112,7 +112,8 @@ struct ScreenCaptureTipIslandView: View {
             case .screenshot:
                 if showsLongCaptureProgress {
                     Button {
-                        session.cancelScreenshot(reason: "islandStop")
+                        // 结束并出图（不是丢弃）：与 Esc 的取消区分。
+                        session.requestLongCaptureStop(reason: "islandStop")
                     } label: {
                         HStack(spacing: 6) {
                             keycap(L10n.ControlCenter.screenshotLongStopKeycap)

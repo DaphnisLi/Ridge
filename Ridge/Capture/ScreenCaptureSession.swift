@@ -23,6 +23,8 @@ final class ScreenCaptureSession: ObservableObject {
     private var isBusy = false
     private var captureGeneration = 0
     private var recordGeneration = 0
+    /// 长截屏滚动中按了回车 / 点了岛上「⏎ 结束」：只停滚、照常拼接出图（Esc 才是丢弃）。
+    private var longCaptureStopRequested = false
     private var sessionKeyLocalMonitor: Any?
     private var sessionKeyGlobalMonitor: Any?
     private var recordKeyLocalMonitor: Any?
@@ -65,6 +67,7 @@ final class ScreenCaptureSession: ObservableObject {
         isBusy = true
         isCapturing = true
         mode = initialMode
+        longCaptureStopRequested = false
         captureGeneration += 1
         let generation = captureGeneration
         installSessionKeyMonitors()
@@ -132,6 +135,16 @@ final class ScreenCaptureSession: ObservableObject {
             "to": next.rawValue
         ])
         setScreenshotMode(next)
+    }
+
+    /// 长截屏已锁模式时请求结束（回车 / 点岛上「⏎ 结束」）：只停滚，
+    /// 仍把已经拍到的帧拼成图；与 Esc 的「丢弃」区分开。
+    func requestLongCaptureStop(reason: String) {
+        guard isBusy, isCapturing, isCaptureCommitted, mode == .long, !longCaptureStopRequested else {
+            return
+        }
+        longCaptureStopRequested = true
+        AppLog.warn("ScreenCapture", "长截屏请求结束（保留已拍内容）", ["reason": reason])
     }
 
     func cancelScreenshot(reason: String) {
@@ -203,7 +216,13 @@ final class ScreenCaptureSession: ObservableObject {
                     appKitRect: appKitRect,
                     shouldContinue: { [weak self] in
                         guard let self else { return false }
-                        return self.isBusy && self.captureGeneration == generation
+                        return self.isBusy
+                            && self.captureGeneration == generation
+                            && !self.longCaptureStopRequested
+                    },
+                    isCancelled: { [weak self] in
+                        guard let self else { return true }
+                        return !self.isBusy || self.captureGeneration != generation
                     }
                 )
             } else {
@@ -211,6 +230,9 @@ final class ScreenCaptureSession: ObservableObject {
                 image = try await SCScreenshotManager.captureImage(in: cgRect)
             }
             finishScreenshot(reason: "done", image: image)
+        } catch ScreenshotScrollStitcher.StitchError.cancelled {
+            // Esc 取消路径已自行收尾，这里不再二次 finish。
+            AppLog.info("ScreenCapture", "长截屏已取消，放弃拼接")
         } catch {
             AppLog.warn("ScreenCapture", "截屏失败", ["error": "\(error)"])
             finishScreenshot(reason: "captureFailed", image: nil)
@@ -227,6 +249,7 @@ final class ScreenCaptureSession: ObservableObject {
         isBusy = false
         isCapturing = false
         isCaptureCommitted = false
+        longCaptureStopRequested = false
         ScreenshotDimOverlayController.shared.hide()
         mode = .default
         removeSessionKeyMonitors()
@@ -236,14 +259,16 @@ final class ScreenCaptureSession: ObservableObject {
         forceDismissScreenshotGuide(reason: reason)
 
         if let image {
+            let copyBegan = DispatchTime.now().uptimeNanoseconds
             copyImageToPasteboard(image)
             AppLog.warn("ScreenCapture", "截屏完成并写入剪贴板", [
                 "reason": reason,
                 "w": image.width,
-                "h": image.height
+                "h": image.height,
+                "copyMs": Int((DispatchTime.now().uptimeNanoseconds - copyBegan) / 1_000_000)
             ])
             // 对齐 OCR：先 end 穿透，再投 copy tip（此时独占槽已空）。
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in
                 guard let self else { return }
                 self.forceDismissScreenshotGuide(reason: "preCopy:\(reason)")
                 IslandController.shared?.endExternalPointerTool(reason: "screenshotDone:\(reason)")
@@ -279,6 +304,7 @@ final class ScreenCaptureSession: ObservableObject {
     private func clearScreenshotIsland(reason: String) {
         ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "clear:\(reason)")
         isCaptureCommitted = false
+        longCaptureStopRequested = false
         ScreenshotDimOverlayController.shared.hide()
         removeSessionKeyMonitors()
         ScreenshotSelectionController.shared.abortSilently()
@@ -324,10 +350,9 @@ final class ScreenCaptureSession: ObservableObject {
             cancelScreenshot(reason: "esc:\(source)")
             return source.hasPrefix("sessionLocal") ? nil : event
         }
-        // 长截屏滚动拼接中：回车 = 停止（岛上键帽同步显示 ⏎）。
+        // 长截屏滚动拼接中：回车 = 结束并出图（岛上键帽同步显示 ⏎）。
         if event.keyCode == 36, isCaptureCommitted, mode == .long {
-            AppLog.info("ScreenCapture", "长截屏回车停止", ["source": source])
-            cancelScreenshot(reason: "return:\(source)")
+            requestLongCaptureStop(reason: "return:\(source)")
             return source.hasPrefix("sessionLocal") ? nil : event
         }
         if event.keyCode == ScreenshotMode.toggleKeyCode {

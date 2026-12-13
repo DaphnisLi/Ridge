@@ -32,27 +32,81 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         return window.frame.contains(mouse)
     }
 
-    /// 设置窗是否因全屏覆盖层被临时收起（结束后要恢复）。
-    private var settingsSuspendedForOverlay = false
+    /// 设置窗被全屏覆盖层临时收起前的现场：结束后据此决定「放回前台」还是「留在后台」。
+    private struct SettingsOverlaySnapshot {
+        /// 采集开始那一刻本 App 是否就是用户正在用的 App。
+        /// 用 frontmostApplication 比对，而不是 `NSApp.isActive`：后者可能滞后（实测出现过
+        /// 前台已是访达、`isActive` 仍为 true 的情况）。
+        var wasFrontmost: Bool
+        var wasKeyWindow: Bool
+        var previousFrontApp: NSRunningApplication?
+    }
+
+    private var settingsOverlaySnapshot: SettingsOverlaySnapshot?
 
     /// 截屏 / 框选等全屏覆盖层开始前调用：先收起设置窗。
     /// 否则覆盖层 `NSApp.activate` 会把设置窗一起带到最前——既像「跳回设置页」，也会被截进图里。
     func suspendSettingsForOverlay() {
-        guard isSettingsPresented, !settingsSuspendedForOverlay,
+        guard isSettingsPresented,
               let window = settingsWindowController?.window, window.isVisible
         else { return }
-        settingsSuspendedForOverlay = true
+        // 覆盖旧快照：上一次采集若异常收尾没走到 resume，以当前状态为准，避免此后再也收不起窗。
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        settingsOverlaySnapshot = SettingsOverlaySnapshot(
+            wasFrontmost: frontApp?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
+            wasKeyWindow: window.isKeyWindow,
+            previousFrontApp: frontApp
+        )
         window.orderOut(nil)
-        AppLog.info("Overlay", "全屏覆盖层开始，临时收起设置窗")
+        AppLog.warn("Overlay", "全屏覆盖层开始，临时收起设置窗", [
+            "appActive": NSApp.isActive,
+            "frontApp": frontApp?.localizedName ?? "",
+            "wasFrontmost": settingsOverlaySnapshot?.wasFrontmost ?? false
+        ])
     }
 
-    /// 覆盖层结束后恢复设置窗；不额外 activate，避免再抢一次焦点。
+    /// 覆盖层结束后恢复设置窗。
+    /// 关键：采集前本 App 不在前台时**不能** orderFront——那会把设置窗顶到用户正在用的 App 前面
+    /// （「设置页突然冒出来」），并顺带把焦点从别的 App 抢走。此时只把窗放回后台，并把前台还给原 App。
     func resumeSettingsAfterOverlay() {
-        guard settingsSuspendedForOverlay else { return }
-        settingsSuspendedForOverlay = false
+        guard let snapshot = settingsOverlaySnapshot else { return }
+        settingsOverlaySnapshot = nil
         guard isSettingsPresented, let window = settingsWindowController?.window else { return }
-        window.orderFront(nil)
-        AppLog.info("Overlay", "全屏覆盖层结束，恢复设置窗")
+
+        if snapshot.wasFrontmost {
+            if snapshot.wasKeyWindow {
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                window.orderFront(nil)
+            }
+            AppLog.warn("Overlay", "全屏覆盖层结束，恢复设置窗（原在前台）")
+            return
+        }
+
+        // 只恢复到后台：orderBack 会显示窗口但压在各 App 正常层窗口之后，不再抢焦点。
+        window.orderBack(nil)
+        // 采集层的 `NSApp.activate` 把前台从用户正在用的 App 抢走了；这里把激活还回去。
+        let wasActive = NSApp.isActive
+        if wasActive {
+            NSApp.deactivate()
+        }
+        AppLog.warn("Overlay", "全屏覆盖层结束，设置窗留在后台", [
+            "deactivate": wasActive,
+            "frontApp": snapshot.previousFrontApp?.localizedName ?? ""
+        ])
+        // 再显式把前台还给原 App：先 deactivate 让系统交出激活，再点名激活原 App，
+        // 两步都做才稳定（只做前者偶尔激活回自己；只做后者在 helper 类 App 上常调不动）。
+        if let previous = snapshot.previousFrontApp,
+           previous.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                let ok = previous.activate(options: [])
+                AppLog.warn("Overlay", "覆盖层结束，归还前台 App", [
+                    "ok": ok,
+                    "app": previous.localizedName ?? ""
+                ])
+            }
+        }
     }
 
     func start(island: IslandController) {

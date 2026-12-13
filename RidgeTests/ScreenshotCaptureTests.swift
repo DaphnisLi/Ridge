@@ -141,7 +141,7 @@ final class ScreenshotCaptureTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ScreenshotScrollStitcher.scrollStepRatio, 0.4, "步长过小永远滚不到底")
         XCTAssertLessThanOrEqual(ScreenshotScrollStitcher.scrollStepRatio, 0.75, "步长过大可缝合重合不足")
         XCTAssertEqual(ScreenshotScrollStitcher.noProgressLimit, 2, "连续两次没动才停，防惯性/丢事件误停")
-        XCTAssertGreaterThanOrEqual(ScreenshotScrollStitcher.settleNanoseconds, 250_000_000)
+        XCTAssertGreaterThanOrEqual(ScreenshotScrollStitcher.settleMs, 180, "单步落定过短会拼进滚动动画中间帧")
         XCTAssertEqual(ScreenshotScrollStitcher.minNewContentPx, 6)
         XCTAssertEqual(ScreenshotScrollStitcher.maxHeightPx, 16_000)
     }
