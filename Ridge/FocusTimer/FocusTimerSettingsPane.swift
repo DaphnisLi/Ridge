@@ -81,9 +81,9 @@ struct FocusTimerWidgetConfigSection: View {
     }
 
     private func previewTopPadding(_ tab: FocusTimerPreviewTab) -> CGFloat {
-        // 待命胶囊：与真岛一致略加大顶距。
+        // 待命胶囊：上下留白一致，内容在岛内垂直居中（原顶 8 / 底 6，看着偏低）。
         if tab.isCompact {
-            return 6 + FocusTimerCompactMetrics.standbyTopNudge
+            return 6
         }
         // 终局翼 tip：顶 0（贴刘海），与真岛 notchWingTip 一致。
         if tab == .completed { return FocusTimerContentSize.completedPreviewTopInset }

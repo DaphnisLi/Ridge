@@ -10,6 +10,10 @@ struct IslandCompactTitleMarquee: View {
     var fontWeight: Font.Weight = .semibold
     var fontDesign: Font.Design = .default
     var foreground: Color = .white
+    /// 文字在可视窗内的对齐：左翼默认 `.leading`；
+    /// 右翼带指示点（如专注「直到 18:00」+ 圆点）用 `.trailing`，短文案才贴着指示点，不留空档。
+    /// 需要轮播时强制 `.leading`（否则一开始先露结尾）。
+    var alignment: Alignment = .leading
     /// 滚动速度（pt/s）。
     var speed: CGFloat = 28
     /// 两段文案间距。
@@ -40,7 +44,11 @@ struct IslandCompactTitleMarquee: View {
             }
             .offset(x: offset)
         }
-        .frame(width: boxWidth, height: max(14, fontSize + 4), alignment: .leading)
+        .frame(
+            width: boxWidth,
+            height: max(14, fontSize + 4),
+            alignment: needsMarquee ? .leading : alignment
+        )
         .clipped()
         .background(alignment: .leading) {
             titleLabel

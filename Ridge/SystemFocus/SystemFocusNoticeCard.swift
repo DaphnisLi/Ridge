@@ -282,6 +282,8 @@ struct SystemFocusNoticeCard: View {
                 fontSize: compact ? 11 : 12,
                 fontWeight: .semibold,
                 foreground: detailColor,
+                // 「直到 18:00」须贴着右侧圆点：轮播窗默认左对齐会在两者之间留空档。
+                alignment: .trailing,
                 logTag: "SystemFocus"
             )
             SystemFocusStatusIndicator(isOn: isOn, accent: modeAccent)

@@ -2,14 +2,12 @@ import AppKit
 import SwiftUI
 
 /// 收起待命与媒体小岛对齐：左环直径 = 封面边长。
-/// 库卡待命外框见 `WidgetSamplePreview.meetingMatchedCompactChrome`（290×30）；详情页仍用本文件样张固有尺寸。
+/// 库卡待命外框见 `WidgetSamplePreview.meetingMatchedCompactChrome`（203×34）；详情页仍用本文件样张固有尺寸。
 enum FocusTimerCompactMetrics {
     /// 与 `MediaCompactStandbyView` 封面 22 一致，避免环偏大把岛撑高。
     static let progressRingDiameter: CGFloat = 22
     static let progressRingLineWidth: CGFloat = 2.5
     static let progressRingIconPointSize: CGFloat = 9
-    /// 满岛待命相对顶边略下移，避免贴顶发挤。
-    static let standbyTopNudge: CGFloat = 2
 }
 
 /// 番茄面板下限：选时走内容 `fixedSize` + IslandChrome；
@@ -246,10 +244,8 @@ struct FocusTimerStandbyView: View {
         }
         .padding(.leading, previewHorizontalInset ?? NotchGeometry.focusTimerStandbyLeadingPadding)
         .padding(.trailing, previewHorizontalInset ?? NotchGeometry.focusTimerStandbyTrailingPadding)
+        // 倒计时 / 正计时都在岛内垂直居中：不再额外加 top nudge（会把内容压低、下边距显得过小）。
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        // 正计时：绿环 / 时长在岛内垂直居中（原统一再下移 2pt，环看着偏低）；
-        // 倒计时保留略下移，加大与顶边空隙。
-        .padding(.top, isCountUp ? 0 : FocusTimerCompactMetrics.standbyTopNudge)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(statusLabel)，\(clockText)")
         .onAppear {

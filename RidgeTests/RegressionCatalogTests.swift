@@ -1261,7 +1261,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(FocusTimerCompactMetrics.progressRingDiameter, 22)
         XCTAssertEqual(FocusTimerCompactMetrics.progressRingLineWidth, 2.5, accuracy: 0.01)
         XCTAssertEqual(FocusTimerCompactMetrics.progressRingIconPointSize, 9)
-        XCTAssertEqual(FocusTimerCompactMetrics.standbyTopNudge, 2)
+        // 不再有 standbyTopNudge：待命内容（倒计时 / 正计时）一律在岛内垂直居中。
     }
 
     func test_uiStyleLock_islandChromeContent() {
