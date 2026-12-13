@@ -25,9 +25,34 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     /// 屏幕坐标是否落在展示中的设置窗上（含标题栏红灯）。
     func isPointerOverPresentedSettings(_ mouse: NSPoint = NSEvent.mouseLocation) -> Bool {
         guard isSettingsPresented,
-              let window = settingsWindowController?.window
+              let window = settingsWindowController?.window,
+              // 覆盖层期间被临时收起的设置窗不算（否则岛会对一块看不见的窗口区域点击穿透）。
+              window.isVisible
         else { return false }
         return window.frame.contains(mouse)
+    }
+
+    /// 设置窗是否因全屏覆盖层被临时收起（结束后要恢复）。
+    private var settingsSuspendedForOverlay = false
+
+    /// 截屏 / 框选等全屏覆盖层开始前调用：先收起设置窗。
+    /// 否则覆盖层 `NSApp.activate` 会把设置窗一起带到最前——既像「跳回设置页」，也会被截进图里。
+    func suspendSettingsForOverlay() {
+        guard isSettingsPresented, !settingsSuspendedForOverlay,
+              let window = settingsWindowController?.window, window.isVisible
+        else { return }
+        settingsSuspendedForOverlay = true
+        window.orderOut(nil)
+        AppLog.info("Overlay", "全屏覆盖层开始，临时收起设置窗")
+    }
+
+    /// 覆盖层结束后恢复设置窗；不额外 activate，避免再抢一次焦点。
+    func resumeSettingsAfterOverlay() {
+        guard settingsSuspendedForOverlay else { return }
+        settingsSuspendedForOverlay = false
+        guard isSettingsPresented, let window = settingsWindowController?.window else { return }
+        window.orderFront(nil)
+        AppLog.info("Overlay", "全屏覆盖层结束，恢复设置窗")
     }
 
     func start(island: IslandController) {

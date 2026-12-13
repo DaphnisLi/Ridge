@@ -839,6 +839,7 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-12-12 | 库卡黑岛只收宽不收高：显示宽 `libraryPreviewWidth = 203`（290 收 30%）、高仍 34；`meetingMatchedCompactChrome` 注入 `islandLibraryRowWidth`（183 = 翼 90×2 + 中空 3），翼行只重算中空、字号与高不变（绕开 `wingTipCenterClearWidth` 的非胶囊 110 下限）；`test_libraryIslandStageStretch_tipLibraryChromeMatchesMeeting` 钉住 203/183/3/34 与缩放下限 1 |
+| 2026-12-13 | 设置窗打开时按截屏 / 框选快捷键会「跳回设置页」：选区层 `NSApp.activate(ignoringOtherApps:)` 把设置窗一起带到最前（还会被截进图）。现 `MenuBarController.suspendSettingsForOverlay()` 在选区层开始前 `orderOut` 设置窗、`resumeSettingsAfterOverlay()` 在拆层时恢复；`isPointerOverPresentedSettings` 增加 `isVisible` 判断，避免岛对看不见的窗口区域点击穿透 |
 | 2026-12-12 | 库卡岛内左右留白统一 10pt：`meetingMatchedCompactChrome` 用 `libraryInset`；预览翼宽统一 90（会议/久坐/截屏/录屏）并改 `.leading/.trailing`；下载卡/专注待命预览传 0；截屏双 pill compact 内边距收紧；catalog `library-preview-content-inset` |
 | 2026-12-12 | 库卡预览文案不再截断：下载卡预览固定中空 110（不吃环境 160）+ `download_complete.label.download` 中文；外设样张名改「AirPods」；catalog `library-preview-copy-truncated` |
 | 2026-12-12 | 全屏隐藏岛放宽菜单栏带：`menuBarCoverAllowance=48`，修影视全屏漏判 |
