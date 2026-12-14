@@ -1259,19 +1259,12 @@ final class IslandController: NSObject {
     /// 进入取色 / OCR：收岛、清按住态、强制穿透，并挡住悬停展开。
     func beginExternalPointerTool(reason: String) {
         isExternalPointerToolActive = true
-        // 只有当设置窗**可见**且 **本 App 不在前台** 时才 orderOut：
-        //   - 设置窗可见 + 本 App 前台 → 用户就在 Ridge 里，想截设置窗，原样保留
-        //   - 设置窗可见 + 本 App 不在前台 → 选区层 activate 会把它带到最前 → 必须 orderOut
-        //   - 设置窗不可见 → 不关它的事
+        // 设置窗可见就保留原位：选区层 level 为 screenSaver，盖在 normal 级设置窗之上，
+        // 不会有「跳回设置页」的观感问题；hide 反而让用户无法选中自己的设置窗作为截屏目标。
+        // 设置窗不可见（orderOut/orderBack）时不做任何事。
         if let mbc = MenuBarController.shared,
            let window = mbc.settingsWindow, window.isVisible {
-            let wasFrontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
-                == ProcessInfo.processInfo.processIdentifier
-            if !wasFrontmost {
-                mbc.suspendSettingsForOverlay()
-            } else {
-                AppLog.warn("Overlay", "设置窗可见但本 App 前台，保留原位", ["reason": reason])
-            }
+            AppLog.warn("Overlay", "设置窗可见，保留原位", ["reason": reason])
         }
         isMouseDownInIsland = false
         pointerDragHoldingExpand = false

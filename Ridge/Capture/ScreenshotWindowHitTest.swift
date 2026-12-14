@@ -11,7 +11,9 @@ struct ScreenshotWindowTarget: Equatable {
 }
 
 enum ScreenshotWindowHitTest {
-    /// 在 AppKit 全局点下找最前可截窗口（排除本进程、菜单栏层）。
+    /// 在 AppKit 全局点下找最前可截窗口。
+    /// 不再排除本进程窗口：Ridge 自己的设置窗 / 控制中心面板都是合法可截目标。
+    /// 岛窗层级不是 0（status / screenSaver 级），会被 layer == 0 的门槛自然过滤掉。
     static func window(atAppKitPoint point: CGPoint) -> ScreenshotWindowTarget? {
         let cgPoint = cgPoint(fromAppKit: point)
         guard let infoList = CGWindowListCopyWindowInfo(
@@ -21,11 +23,8 @@ enum ScreenshotWindowHitTest {
             return nil
         }
 
-        let selfPID = ProcessInfo.processInfo.processIdentifier
         for info in infoList {
-            guard let ownerPID = info[kCGWindowOwnerPID as String] as? pid_t,
-                  ownerPID != selfPID
-            else { continue }
+            guard let ownerPID = info[kCGWindowOwnerPID as String] as? pid_t else { continue }
 
             let layer = info[kCGWindowLayer as String] as? Int ?? 0
             guard layer == 0 else { continue }
