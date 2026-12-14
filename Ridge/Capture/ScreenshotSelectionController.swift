@@ -47,8 +47,30 @@ final class ScreenshotSelectionController {
                 self?.finish(outcome)
             }
             windows.append(window)
-            window.start()
+            // 只 orderFrontRegardless，暂不 makeKey —— 多屏场景下最后一个窗口会抢 key，
+            // 导致副屏窗口永远拿不到 key，AppKit 的规则是非 key 窗口第一次点击只激活不响应，
+            // 第二次点击才触发 mouseDown/mouseUp → 副屏要点两下才能提交选区。
+            window.orderFrontRegardless()
         }
+
+        // 把 key 交给鼠标当前所在屏的窗口：那块屏就是当前屏，画灰遮罩 + 选区；
+        // 其他屏的窗口保持非 key（同时 isPointerInside=false → drawRect 直接 return）。
+        let mousePoint = NSEvent.mouseLocation
+        let mouseScreen = NSScreen.screens.first { $0.frame.contains(mousePoint) }
+            ?? NSScreen.main
+        if let target = windows.first(where: { $0.screen === mouseScreen }) {
+            target.makeKeyAndOrderFront(nil)
+        } else if let first = windows.first {
+            first.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+
+        AppLog.info("ScreenCapture", "选区层已显示", [
+            "screens": windows.count,
+            "mousePoint": "\(mousePoint)",
+            "keyScreen": mouseScreen.map { "main=\($0 === NSScreen.main)" } ?? "nil",
+            "modeToggle": options.handlesModeToggle
+        ])
 
         // 选区 makeKey 后再次钉住控制中心（.transient 已被 beginRetain 拿掉）。
         ControlCenterPanelController.shared.beginRetainVisibleForCapture(reason: "selectionShown")
@@ -61,11 +83,6 @@ final class ScreenshotSelectionController {
                 _ = self?.handleKeyDown(event, source: "global")
             }
         }
-
-        AppLog.info("ScreenCapture", "选区层已显示", [
-            "screens": windows.count,
-            "modeToggle": options.handlesModeToggle
-        ])
     }
 
     func cancel() {
