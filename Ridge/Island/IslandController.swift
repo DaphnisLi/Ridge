@@ -1259,9 +1259,6 @@ final class IslandController: NSObject {
     /// 进入取色 / OCR：收岛、清按住态、强制穿透，并挡住悬停展开。
     func beginExternalPointerTool(reason: String) {
         isExternalPointerToolActive = true
-        // 截屏 / 录屏 / 框选 / 取色都会激活本 App；先收起设置窗，
-        // 否则 `NSApp.activate` 把它带到最前（像「跳回设置页」，还会被截进图里）。
-        MenuBarController.shared?.suspendSettingsForOverlay()
         isMouseDownInIsland = false
         pointerDragHoldingExpand = false
         isPointerOverIsland = false
@@ -1396,8 +1393,6 @@ final class IslandController: NSObject {
     /// 取色 / OCR 结束：清按住钉住。若仍展开（如瞬时通知）只恢复按悬停逻辑穿透，不再强行收岛。
     func endExternalPointerTool(reason: String) {
         isExternalPointerToolActive = false
-        // 在取像素 / 选区收尾之后才恢复设置窗（过早恢复会被截进图）。
-        MenuBarController.shared?.resumeSettingsAfterOverlay()
         isMouseDownInIsland = false
         setCaptureOverlayElevation(false)
         NSApp.discardEvents(
@@ -2293,11 +2288,6 @@ final class IslandController: NSObject {
 
     private func setCaptureOverlayElevation(_ elevated: Bool) {
         guard isCaptureOverlayElevated != elevated else { return }
-        // 设置窗真在屏幕上时才跳过：采集期间它已被 orderOut，不能因为「设置会话还在」就不抬 tip。
-        if elevated, MenuBarController.shared?.settingsWindow?.isVisible == true {
-            AppLog.warn("Island", "设置窗可见时跳过采集抬层")
-            return
-        }
         isCaptureOverlayElevated = elevated
         if elevated {
             let level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 1)
