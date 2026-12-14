@@ -89,12 +89,8 @@ final class ScreenCaptureSession: ObservableObject {
                 }
             }
             // 必须 begin 之后设：begin 开头会清钩子（防上一轮残留窗口误触发）。
-            // 两阶段：撤层前先隐藏设置窗（防闪帧），撤层完成后再 orderBack 压后台 + 归还前台。
-            // 选区层还是 key window 时 `NSApp.deactivate()` 会被系统忽略，
-            // Ridge 仍 active → 设置窗 normal 级就盖在其他 App 之上。
-            ScreenshotSelectionController.shared.onWillTeardown = {
-                MenuBarController.shared?.hideSettingsBeforeTeardown()
-            }
+            // 选区层是 nonactivatingPanel，全程不 activate Ridge，设置窗从未被系统顶到别的 App 之上，
+            // 故撤层后只需把前台归还给采集前的 App。
             ScreenshotSelectionController.shared.onDidTeardown = {
                 MenuBarController.shared?.resumeSettingsAfterOverlay()
             }

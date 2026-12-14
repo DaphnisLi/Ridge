@@ -43,6 +43,8 @@
 | `launch-quiet-tip-flood` | 冷启动刷环境 tip / 晚到接入 tip | 2 | 启动或十余秒内外设接入连弹 | 12s present 静默 + 30s 接入宽限并入已知；`test_islandNoticeBehavior_launchQuiet*` |
 | `download-peninsula-progress-too-tall` | 下载半岛进度不像边缘线 / 未铺满翼宽 | 2 | 底边粗条偏高；进度跟上行 padding 内缩 | 1.5pt 叠翼壳底 overlay 再 clip；`test_downloadPeninsulaProgress_*` |
 | `bottom-sheet-instant-dismiss-on-open` | 点磁贴召唤屏底弹层秒关 / 闪退 | 3 | 底栏闪一下就没；或一点剪贴板整 App SIGSEGV | 禁 `.transient`；松手后再装点外；武装勿 weak 捕获 panel 参数；`test_controlCenter_bottomSheetClearsDock` |
+| `screenshot-settings-window-steals-front` | 截屏时设置窗抢前台 / 自己关掉 / 点击不截屏 | 3 | 设置窗冒到最前；截完设置页自己消失；选区层点了没反应。**切 App 并点击就不抢，只切换不点击就抢** | 选区层 `nonactivatingPanel` + 禁 `NSApp.activate`；`acceptsFirstMouse`；设置窗全程不 orderOut / 不 orderBack；`test_screenshotSettingsWindowStealsFront_*` |
+| `island-expanded-form-glass-leak` | 收缩态提示被画成展开态玻璃 | 2 | 鼠标不在岛上时弹出的提示（RAM / 会议 / 久坐 / 已复制等）岛底变玻璃；用户明确「只有鼠标移上去展开才是展开态」 | 展开态 = 指针驱动 ∧ 面板高度高于刘海；`IslandOverlaySession.expandedByPointer`；`test_islandExpandedForm_*` |
 
 ---
 
@@ -279,6 +281,27 @@
 - **防护:** `isSettingsPresented` 先于 orderFront、关窗先清标记并 orderOut；命中设置用 presented 而非 session；开/关设置强制 resting + click-through；设置展示中禁止抬层  
 - **相关代码:** `MenuBarController`、`IslandController.pollPointer`、`IslandWindow.sendEvent`  
 - **自动化建议:** 设置 presented 且鼠标在设置 frame 内时 `ignoresMouseEvents == true`；windowShouldClose 后 `isSettingsPresented == false`
+
+### screenshot-settings-window-steals-front — 截屏时设置窗抢前台 / 自己关掉 / 点击不截屏
+
+- **recurring:** true  
+- **occurrences:** 3（2026-12-13：① 选区层 `NSApp.activate` 把设置窗带到最前；② `hideSettingsBeforeTeardown` 的 `orderOut` + resume 跳过 `orderBack` → 设置页永久消失；③ `makeKey` 早于 `activate` → 选区层拿不到 key、点击无响应）  
+- **症状:** 设置窗开着、人在别的 App 时按截屏：设置窗冒到最前抢前台 / 截完设置页自己关掉 / 选区层点了没反应不截屏。**关键规律：切到别的 App 并点击其窗口就不抢，只切换不点击就抢**  
+- **根因:** ① 选区层用普通 `NSPanel`，必须 `NSApp.activate(ignoringOtherApps: true)` 才能收事件 —— activate 让 Ridge 变 frontmost，macOS 随之把 regular 级设置窗提到别的 App 窗口之上（`orderBack` 只在本 App 窗口栈内排序、跨 App 无效，压不回去）；② 撤层前 `hideSettingsBeforeTeardown()` 先 `orderOut`，resume 读到 `visibleBefore=false` 跳过 `orderBack` → 窗口永久隐藏（表现为「设置页自己关掉」）；③ `makeKeyAndOrderFront` 在 `NSApp.activate` **之前**执行，App 非 active 时 makeKey 无效 → `keyWindow=nil`，非 key 窗口首击只激活不响应（表现为「点了不截屏」）。规律解释：点击别的 App 会让其窗口真正持 key 且 z-order 在前，只 Cmd+Tab 切换则窗口仍压在 Ridge 设置窗之下  
+- **防护:** 选区层改 `[.borderless, .nonactivatingPanel]` + **禁止** `NSApp.activate`（拿 key、收鼠标都不需要 App active）；`ScreenshotSelectionView.acceptsFirstMouse` 返回 true（App 非 active 也首击直达）；设置窗**全程不动**——不 `orderOut`、不 `orderBack`；`resumeSettingsAfterOverlay` 只在 Ridge 意外仍 active 时 `deactivate` + 点名激活原 App；删掉 `onWillTeardown` / `hideSettingsBeforeTeardown` 两阶段钩子  
+- **相关代码:** `ScreenshotSelectionController.begin` / `teardownUI` / `ScreenshotSelectionWindow`、`MenuBarController.suspendSettingsForOverlay` / `resumeSettingsAfterOverlay`  
+- **自动化:** `test_screenshotSelectionWindow_neverActivatesApp` 钉死选区层 styleMask 含 `nonactivatingPanel` 且 `begin` 源码不含 `NSApp.activate`；设置窗采集前后 `isVisible` 恒 true
+
+### island-expanded-form-glass-leak — 收缩态提示被画成展开态玻璃
+
+- **recurring:** true  
+- **occurrences:** 2（2026-12-14 上一轮「展开态统一玻璃」把程序展开的提示也画成玻璃；同日用户再次指出展开/收缩定义仍有问题，要求「只有鼠标移上去展开才是展开态」）  
+- **症状:** 鼠标不在岛上时弹出的提示（RAM / 会议 / 久坐 / 已复制等）岛底变玻璃；收缩态本该是纯色  
+- **根因:** `IslandContentView.mediaExpandedLiquidGlassActive` 只看 `contentShowsExpanded`（任何展开都算展开态），未区分「指针驱动的展开」与「程序展开」；`shouldHoldKeyForMediaGlass` / `forceExpandedOverlayToKey` 也按「有展开就占 key / 禁穿透」处理  
+- **防护:** `IslandOverlaySession.expandedByPointer`（`IslandController.syncPointerDrivenExpansion` 按指针命中结算，`collapse` 清零）；`IslandContentView.wantsExpandedGlass` = 指针驱动 ∧ `IslandExpandedPanelPolicy.isExpandedSizedPanelHeight`（面板高度 > 刘海高 + 8）；玻璃态 `glassShowsExpanded` 与内容态同进同退（收起保活期不提前灭）；`shouldHoldKeyForMediaGlass` / `stabilizeMediaGlassKeyIfNeeded` / `forceExpandedOverlayToKey` 同步收紧到指针驱动的屏  
+- **相关代码:** `IslandController.syncPointerDrivenExpansion` / `expand` / `collapse`、`IslandOverlaySession`、`IslandContentView.wantsExpandedGlass` / `syncContentShowsExpanded`、`IslandExpandedPanelPolicy.isExpandedSizedPanelHeight`  
+- **自动化:** `test_islandExpandedForm_heightPolicy` / `test_islandExpandedForm_glassRequiresPointerDrivenExpansion`  
+- **日志锚点:** `本屏展开态：指针驱动` / `本屏回落收缩态`；`展开态玻璃切换`；`展开瞬间玻璃诊断`（含 `pointer=`）
 
 ### island-family-presence — 提示/实况/面板上岛与悬停展开
 
@@ -838,6 +861,8 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-14 | 收缩态提示被画成展开态玻璃（occurrences 2，recurring）：根因是 `mediaExpandedLiquidGlassActive` 只看 `contentShowsExpanded`，任何展开（含程序弹出的 tip）都画玻璃。现展开态判据改为「指针驱动的展开 ∧ 面板高度明显高于刘海高」：`IslandOverlaySession.expandedByPointer` 由 `IslandController.syncPointerDrivenExpansion` 按指针命中结算，程序展开 / 指针离开常驻展开一律回落实心黑；`shouldHoldKeyForMediaGlass` 与钉 key 同步收紧。catalog `island-expanded-form-glass-leak` |
+| 2026-12-14 | 截屏时设置窗抢前台 / 自己关掉 / 点击不截屏（occurrences 3，recurring）：根因是选区层普通 `NSPanel` 必须 `NSApp.activate` 才能收事件，activate 把 Ridge 提为 frontmost、regular 级设置窗随之被系统顶到别的 App 之上；叠加撤层前 `orderOut` 让设置页永久消失、`makeKey` 早于 `activate` 让选区层拿不到 key 点击无响应。现选区层改 `nonactivatingPanel` + 禁 `NSApp.activate` + `acceptsFirstMouse`，设置窗全程不动（不 orderOut / 不 orderBack），resume 只归还前台。catalog `screenshot-settings-window-steals-front` |
 | 2026-12-12 | 库卡黑岛只收宽不收高：显示宽 `libraryPreviewWidth = 203`（290 收 30%）、高仍 34；`meetingMatchedCompactChrome` 注入 `islandLibraryRowWidth`（183 = 翼 90×2 + 中空 3），翼行只重算中空、字号与高不变（绕开 `wingTipCenterClearWidth` 的非胶囊 110 下限）；`test_libraryIslandStageStretch_tipLibraryChromeMatchesMeeting` 钉住 203/183/3/34 与缩放下限 1 |
 | 2026-12-13 | 长截屏回车会丢图：旧版 `handleSessionKey` 的 keyCode 36 走 `cancelScreenshot`，`isBusy` 变 false → 拼接器 `throw .cancelled` → 图弃。现改为 `requestLongCaptureStop`（只置 `longCaptureStopRequested`），拼接器新增 `isCancelled` 闭包区分「Esc 丢弃」与「回车/点岛结束」：`shouldContinue=false` 时 `break` 并拼接已拍帧。岛上进度 tip 文案改「⏎ 结束」，点该钮同走 stop |
 | 2026-12-13 | 截屏 / 录屏时岛上引导 tip 被自己的全屏遮罩压住看不见：`IslandController.setOCRCaptureWindowElevation` 泛化（截图 / 录屏 / 框选都抬到 screenSaver+1，取色不抬），且跳过抬层的条件从 `isSettingsPresented` 改为设置窗**可见**——采集期间设置窗已 orderOut，不能因此挡住 tip |

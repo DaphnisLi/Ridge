@@ -45,9 +45,8 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     private var settingsOverlaySnapshot: SettingsOverlaySnapshot?
 
     /// 截屏 / 框选等全屏覆盖层开始前调用：只记录现场，**不隐藏设置窗**。
-    /// 保持可见是为了让设置窗仍在 CG 窗口列表里、能被窗口选中截屏命中（layer == 0）；
-    /// 采集期间由 screenSaver 级选区层全屏盖住，结束后在 `resumeSettingsAfterOverlay` 里
-    /// 据现场决定恢复前台还是 orderBack 留后台并把前台还给原 App，避免设置窗抢前台。
+    /// 设置窗全程保持可见原位——它仍在 CG 窗口列表里、可被窗口选中截屏命中（layer == 0）；
+    /// 采集期间由 screenSaver 级选区层全屏盖住。**禁止** orderOut（那会让设置页自己消失）。
     func suspendSettingsForOverlay() {
         guard isSettingsPresented,
               let window = settingsWindowController?.window, window.isVisible
@@ -66,50 +65,35 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         ])
     }
 
-    /// 覆盖层结束后恢复设置窗。
-    /// 关键：采集前本 App 不在前台时**不能** orderFront——那会把设置窗顶到用户正在用的 App 前面
-    /// （「设置页突然冒出来」），并顺带把焦点从别的 App 抢走。此时只把窗放回后台，并把前台还给原 App。
+    /// 覆盖层结束后把前台还给采集前的 App。
+    /// 选区层是 nonactivatingPanel、全程未 activate Ridge，设置窗从未被系统顶到别的 App 之上，
+    /// 故这里**不 orderOut / 不 orderBack**（orderBack 只在本 App 窗口栈内排序，跨 App 无效），
+    /// 只在 Ridge 意外仍 active 时 deactivate 并点名激活原 App。
     func resumeSettingsAfterOverlay() {
         guard let snapshot = settingsOverlaySnapshot else { return }
         settingsOverlaySnapshot = nil
         guard isSettingsPresented, let window = settingsWindowController?.window else { return }
 
         if snapshot.wasFrontmost {
-            if snapshot.wasKeyWindow {
+            if snapshot.wasKeyWindow, !window.isKeyWindow {
                 window.makeKeyAndOrderFront(nil)
-            } else {
-                window.orderFront(nil)
             }
             AppLog.warn("Overlay", "全屏覆盖层结束，恢复设置窗（原在前台）")
             return
         }
 
-        // 关键：只对「当前仍可见」的窗口做 orderBack。
-        // `orderBack` 会把已隐藏的窗口重新显示出来——首次截屏时设置窗已被
-        // `hideSettingsBeforeTeardown` 隐藏（那一轮没走到钩子），orderBack 就凭空
-        // 把它复活并顶到最前（用户看到的「设置页自己跑出来」）。第二次截屏时它
-        // 本就可见，走正常路径，所以不抢。
-        let visibleBefore = window.isVisible
-        if visibleBefore {
-            window.orderBack(nil)
-        }
-        // 采集层的 `NSApp.activate` 把前台从用户正在用的 App 抢走了；这里把激活还回去。
+        // 采集前用户在别的 App：Ridge 若意外仍 active 就交出去，再点名激活原 App。
         let wasActive = NSApp.isActive
         if wasActive {
             NSApp.deactivate()
         }
-        // 再显式把前台还给原 App：先 deactivate 让系统交出激活，再点名激活原 App，
-        // 两步都做才稳定（只做前者偶尔激活回自己；只做后者在 helper 类 App 上常调不动）。
-        // 必须同步：本方法由 SelectionController.onWillTeardown 在撤选区层之前调用，
-        // 延迟会让设置窗在撤层后仍短暂停在最前（抢前台）。
         var restored = false
         if let previous = snapshot.previousFrontApp,
            previous.processIdentifier != ProcessInfo.processInfo.processIdentifier
         {
             restored = previous.activate(options: [])
         }
-        AppLog.warn("Overlay", "全屏覆盖层结束，设置窗压后台", [
-            "visibleBefore": visibleBefore,
+        AppLog.warn("Overlay", "全屏覆盖层结束，设置窗保持原位", [
             "deactivate": wasActive,
             "policy": NSApp.activationPolicy().rawValue,
             "frontApp": snapshot.previousFrontApp?.localizedName ?? "",
@@ -120,18 +104,6 @@ final class MenuBarController: NSObject, NSWindowDelegate {
             "settingsLevel": window.level.rawValue,
             "appActive": NSApp.isActive
         ])
-    }
-
-    /// 撤选区层**之前**：先隐藏设置窗，避免撤层瞬间它以最前姿态闪一帧。
-    /// 真正恢复可见由 `resumeSettingsAfterOverlay` 在选区层全部 resignKey 之后完成
-    /// （选区层还是 key window 时 `NSApp.deactivate()` 会被系统忽略，Ridge 仍 active，
-    /// 设置窗 normal 级就会盖在其他 App 之上）。
-    func hideSettingsBeforeTeardown() {
-        guard isSettingsPresented,
-              let window = settingsWindowController?.window, window.isVisible
-        else { return }
-        window.orderOut(nil)
-        AppLog.warn("Overlay", "撤层前先隐藏设置窗", ["visible": window.isVisible])
     }
 
     func start(island: IslandController) {

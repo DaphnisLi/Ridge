@@ -857,6 +857,7 @@ final class IslandController: NSObject {
                 ])
             }
             // 展开成功即让 window 成为 key（不 activate），避免首次要点一下才让玻璃 / 边框进到 hover 态。
+            syncPointerDrivenExpansion(reason: "expandAlready:\(reason)")
             forceExpandedOverlayToKey(reason: "expandAlready:\(reason)")
             stabilizeMediaGlassKeyIfNeeded(reason: "expandAlready:\(reason)")
             return
@@ -902,6 +903,7 @@ final class IslandController: NSObject {
             ])
         }
         // 展开成功即让 window 成为 key（不 activate），避免首次要点一下才让玻璃 / 边框进到 hover 态。
+        syncPointerDrivenExpansion(reason: "expand:\(reason)")
         forceExpandedOverlayToKey(reason: "expand:\(reason)")
         // 媒体玻璃：非 key 会发灰；展开后立刻 makeKey（不 activate），避免要点一下才变黑。
         stabilizeMediaGlassKeyIfNeeded(reason: "expand:\(reason)")
@@ -1501,6 +1503,8 @@ final class IslandController: NSObject {
             FocusTimerSession.shared.dismissCompletion()
         }
         for overlay in targets {
+            // 收起即回落收缩态：玻璃跟内容一起滞后到竖向落定（见 IslandContentView.syncContentShowsExpanded）。
+            overlay.expandedByPointer = false
             setOverlayExpanded(overlay, expanded: false, reason: reason)
         }
         syncViewModelAppearanceFromOverlays()
@@ -1568,7 +1572,62 @@ final class IslandController: NSObject {
         hoverTimer = nil
     }
 
+    /// 展开态唯一判据（PRODUCT §2.1）：岛已展开 **且** 指针在岛上（悬停 / 点按 / 按住 / 列表滚动 / 拖文件靠近与投放）。
+    /// 程序展开（瞬时 tip、常驻提示、专注终局、设置实时预览、测试台）一律算收缩态，岛底走实心黑。
+    /// 指针离开但岛即将收起时不清零：留给 `collapse()` 落，玻璃跟内容一起滞后，避免收起前先闪黑。
+    private func syncPointerDrivenExpansion(reason: String) {
+        let mouse = NSEvent.mouseLocation
+        let pointerOverSettings = MenuBarController.shared?.isPointerOverPresentedSettings(mouse) == true
+        let holds = isMouseDownInIsland
+            || pointerDragHoldingExpand
+            || isShelfDropTargeted
+            || isShelfFileDragPinned
+        // 指针离开后岛仍会留着：常驻 tip / 专注终局 / 设置实时预览 → 必须立刻回落收缩态。
+        let staysWithoutPointer = keepsExpandedWithoutHoverNow || isSettingsLivePreview
+        for overlay in overlays {
+            let next: Bool
+            if !overlay.isExpanded || isExternalPointerToolActive {
+                next = false
+            } else if holds {
+                next = true
+            } else {
+                var interactive = false
+                var retention = false
+                if let geo = overlay.geometry {
+                    let hit = pointerIslandHit(
+                        mouse: mouse,
+                        geometry: geo,
+                        expanded: true,
+                        panelSizeOverride: overlay.panelSize
+                    )
+                    interactive = hit.interactive
+                    retention = hit.retention
+                }
+                var onIsland = interactive || retention
+                // 指针在设置窗上：只有真正落在岛面板内才算在岛上；岛实时预览的样张不收点击，一律不算。
+                if pointerOverSettings {
+                    onIsland = interactive && !isSettingsLivePreview
+                }
+                next = onIsland || (!staysWithoutPointer && overlay.expandedByPointer)
+            }
+            guard next != overlay.expandedByPointer else { continue }
+            overlay.expandedByPointer = next
+            overlay.refreshRoot(
+                viewModel: viewModel,
+                settings: settings,
+                runtime: WidgetRuntime.shared
+            )
+            AppLog.warn("Island", next ? "本屏展开态：指针驱动" : "本屏回落收缩态", [
+                "id": Int(overlay.displayID),
+                "reason": reason,
+                "panelH": Int(overlay.panelSize.height),
+                "notchH": Int(overlay.geometry?.notchHeight ?? 0)
+            ])
+        }
+    }
+
     private func pollPointer() {
+        syncPointerDrivenExpansion(reason: "poll")
         guard viewModel.isVisibleOnDisplay else {
             // 隐藏时仍可能占着展开窗框，必须穿透，否则挡下方点击。
             setClickThrough(true, reason: "hidden")
@@ -2403,13 +2462,13 @@ final class IslandController: NSObject {
     /// 曾用于 Liquid Glass 稳色；实心黑底后恒为 false（保留调用点以免大段拆线）。
     private var shouldHoldKeyForMediaGlass: Bool {
         guard MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect else { return false }
-        // 形态只有两态（PRODUCT §2.1）：展开态所有页统一玻璃，不再按 activeID 区分。
+        // 形态只有两态（PRODUCT §2.1）：只有指针驱动的展开才画玻璃；程序展开的提示是实心黑，不占 key。
         // `ignoresMouseEvents=true` 时系统 Liquid Glass 按「窗上无指针」发灰，
-        // 所以只要有展开 overlay 就必须保持收事件。
-        return overlays.contains(where: \.isExpanded)
+        // 所以玻璃在屏时必须保持收事件。
+        return overlays.contains { $0.isExpanded && $0.expandedByPointer }
     }
 
-    /// 展开成功即钉住 key window：绕开媒体页 guard，只要 overlay 已展开就让它成为 key。
+    /// 展开成功即钉住 key window：绕开媒体页 guard，只要指针驱动的展开就让对应窗成为 key。
     /// 避免首次要点一下才让玻璃 / 边框进到 hover 态。
     /// 同时在 policy 非 accessory 且无外部指针/设置窗时 activate App——
     /// Liquid Glass 需 App active + window key 才显示正确的玻璃质感。
@@ -2426,14 +2485,14 @@ final class IslandController: NSObject {
             "appActive": NSApp.isActive,
             "policy": NSApp.activationPolicy().rawValue,
             "overlays": expandedOverlays.map {
-                "key=\($0.window.isKeyWindow) ignore=\($0.window.ignoresMouseEvents) vis=\($0.window.isVisible) alpha=\($0.window.alphaValue)"
+                "key=\($0.window.isKeyWindow) ignore=\($0.window.ignoresMouseEvents) vis=\($0.window.isVisible) alpha=\($0.window.alphaValue) pointer=\($0.expandedByPointer)"
             }.joined(separator: " | ")
         ])
         if isExternalPointerToolActive { return }
         if MenuBarController.shared?.isPointerOverPresentedSettings() == true { return }
         // makeKeyOnly 不 activate，设置窗开着也安全（不会把设置窗顶到最前）。
         // 之前这里 early-return 导致设置页打开时岛窗拿不到 key → 玻璃发灰，点一下才有。
-        for overlay in overlays where overlay.isExpanded {
+        for overlay in overlays where overlay.isExpanded && overlay.expandedByPointer {
             IslandInteractionFocus.makeKeyOnly(
                 window: overlay.window,
                 reason: "expandKey:\(reason)"
@@ -2451,7 +2510,7 @@ final class IslandController: NSObject {
         guard shouldHoldKeyForMediaGlass else { return }
         if isExternalPointerToolActive { return }
         if MenuBarController.shared?.isPointerOverPresentedSettings() == true { return }
-        for overlay in overlays where overlay.isExpanded {
+        for overlay in overlays where overlay.isExpanded && overlay.expandedByPointer {
             IslandInteractionFocus.makeKeyOnly(
                 window: overlay.window,
                 reason: "mediaGlass:\(reason)"

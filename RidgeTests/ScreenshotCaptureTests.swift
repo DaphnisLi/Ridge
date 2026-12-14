@@ -177,6 +177,65 @@ final class ScreenshotCaptureTests: XCTestCase {
         )
     }
 
+    /// 选区层「不抢前台」契约（catalog `screenshot-settings-window-steals-front`，occurrences=3）。
+    /// 根因：普通 NSPanel 必须 `NSApp.activate` 才能收事件 → Ridge 变 frontmost →
+    /// regular 级设置窗被系统顶到用户正在用的 App 之上；且 `makeKey` 早于 `activate`
+    /// 时选区层拿不到 key，点击无响应。必须用 `nonactivatingPanel` + 首击直达。
+    @MainActor
+    func test_screenshotSettingsWindowStealsFront_selectionNeverActivatesApp() {
+        let policy = ScreenshotSelectionController.FrontPolicy.self
+        XCTAssertTrue(
+            policy.requiresNonactivatingPanel,
+            "选区层必须 nonactivatingPanel：普通 panel 需 NSApp.activate 才能收事件，会让设置窗抢前台"
+        )
+        XCTAssertTrue(policy.mustNotActivateApp, "采集全程禁止 NSApp.activate")
+        XCTAssertTrue(
+            policy.acceptsFirstMouse,
+            "App 非 active 时首击必须直达，否则表现为「点了不截屏」"
+        )
+        XCTAssertTrue(
+            policy.settingsWindowStaysVisible,
+            "设置窗采集全程保持可见：禁止 orderOut（= 设置页自己关掉）与 orderBack"
+        )
+    }
+
+    /// 源码钉死：`begin` / `teardownUI` 路径不得再出现 `NSApp.activate`，
+    /// 也不得再出现隐藏设置窗的 `orderOut`（曾导致「设置页自己关掉」）。
+    func test_screenshotSettingsWindowStealsFront_sourceHasNoActivateOrSettingsOrderOut() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let controller = try String(
+            contentsOf: root.appendingPathComponent("Ridge/Capture/ScreenshotSelectionController.swift"),
+            encoding: .utf8
+        )
+        let codeOnly = controller
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+        XCTAssertFalse(
+            codeOnly.contains("NSApp.activate"),
+            "选区层禁止 NSApp.activate：activate 会让 regular 级设置窗抢前台"
+        )
+        XCTAssertTrue(
+            codeOnly.contains(".nonactivatingPanel"),
+            "选区层 styleMask 必须含 .nonactivatingPanel"
+        )
+        XCTAssertTrue(
+            codeOnly.contains("acceptsFirstMouse"),
+            "选区层必须覆写 acceptsFirstMouse：非 active 时首击直达"
+        )
+
+        let menuBar = try String(
+            contentsOf: root.appendingPathComponent("Ridge/MenuBar/MenuBarController.swift"),
+            encoding: .utf8
+        )
+        XCTAssertFalse(
+            menuBar.contains("hideSettingsBeforeTeardown"),
+            "撤层前 orderOut 设置窗的钩子必须删除：那会让设置页自己关掉"
+        )
+    }
+
     /// 顶部固定带（工具栏/粘性头及其投影）不算滚动内容：须量出来并在拼接时裁掉。
     func test_longCapture_fixedTopBandIgnoredAsContent() throws {
         let header = 120

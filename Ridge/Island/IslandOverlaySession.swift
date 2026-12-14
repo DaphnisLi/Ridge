@@ -17,6 +17,9 @@ final class IslandOverlaySession {
     var hidesForFullscreen = false
     /// 本屏是否展开（控制台悬停等按屏独立；tip 共享展开会同时点亮各屏）。
     var isExpanded = false
+    /// 本屏展开是否由指针交互驱动（鼠标在岛面板 / 保展开区内）。
+    /// 程序展开（瞬时 tip、常驻提示、专注终局、设置预览、测试台）恒为 false → 收缩态实心黑（PRODUCT §2.1）。
+    var expandedByPointer = false
     /// 本屏展开面板尺寸（独立于其它屏；共享 tip 时可与 VM 对齐）。
     var panelSize: CGSize = CGSize(width: 160, height: 32)
 
@@ -84,6 +87,7 @@ final class IslandOverlaySession {
             overlayHidesIdleVisual: hidesIdleVisual,
             overlayHidesForFullscreen: hidesForFullscreen,
             overlayIsExpanded: isExpanded,
+            overlayExpandedByPointer: expandedByPointer,
             overlayPanelSize: panelSize
         )
     }

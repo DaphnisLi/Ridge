@@ -433,4 +433,65 @@ final class IslandExpandedPanelPolicyTests: XCTestCase {
             )
         )
     }
+
+    /// island-expanded-form-glass-leak：收缩态高度 = 刘海高；只有明显高于刘海高才算展开态。
+    func test_islandExpandedForm_heightPolicy() {
+        XCTAssertFalse(
+            IslandExpandedPanelPolicy.isExpandedSizedPanelHeight(panelHeight: 32, notchHeight: 32),
+            "翼 tip / 圆岛 / 贴刘海待命不算展开态"
+        )
+        XCTAssertFalse(
+            IslandExpandedPanelPolicy.isExpandedSizedPanelHeight(panelHeight: 40, notchHeight: 32),
+            "仅高出 8pt 以内仍按收缩态"
+        )
+        XCTAssertTrue(
+            IslandExpandedPanelPolicy.isExpandedSizedPanelHeight(panelHeight: 151, notchHeight: 32),
+            "媒体展开面板须判为展开态"
+        )
+    }
+
+    /// island-expanded-form-glass-leak：玻璃只给「指针驱动的展开」，程序展开的提示恒实心黑。
+    func test_islandExpandedForm_glassRequiresPointerDrivenExpansion() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let contentView = try String(
+            contentsOf: root.appendingPathComponent("Ridge/Island/IslandContentView.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(
+            contentView.contains("guard overlayExpandedByPointer else { return false }"),
+            "展开态判据必须先看指针驱动：鼠标不在岛上的程序展开一律收缩态"
+        )
+        XCTAssertTrue(
+            contentView.contains("glassShowsExpanded ? 1 : 0"),
+            "岛底玻璃只跟 glassShowsExpanded（与内容态同进同退）"
+        )
+        XCTAssertFalse(
+            contentView.contains("contentShowsExpanded ? 1 : 0"),
+            "禁止退回「任何展开都画玻璃」：那会把收缩态提示也画成玻璃"
+        )
+
+        let controller = try String(
+            contentsOf: root.appendingPathComponent("Ridge/Island/IslandController.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(
+            controller.contains("syncPointerDrivenExpansion"),
+            "控制器必须按指针命中结算本屏展开态"
+        )
+        XCTAssertTrue(
+            controller.contains("$0.isExpanded && $0.expandedByPointer"),
+            "玻璃在屏才占 key / 禁穿透；程序展开的实心黑提示不得占 key"
+        )
+
+        let session = try String(
+            contentsOf: root.appendingPathComponent("Ridge/Island/IslandOverlaySession.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(
+            session.contains("var expandedByPointer = false"),
+            "每屏必须独立记录展开是否由指针驱动"
+        )
+    }
 }

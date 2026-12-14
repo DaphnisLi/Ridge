@@ -247,6 +247,16 @@ enum IslandExpandedPanelPolicy {
         LockedInvariants.HoverRetention.expandedRetentionFloor(notch: notch)
     }
 
+    /// 展开态高度判据（PRODUCT §2.1）：收缩态高度 = 刘海高，展开态高度远大于刘海高。
+    /// 面板仍贴着刘海高（翼 tip / 圆岛 / 贴刘海待命）时不算展开态，岛底走实心黑。
+    static func isExpandedSizedPanelHeight(
+        panelHeight: CGFloat,
+        notchHeight: CGFloat,
+        slop: CGFloat = 8
+    ) -> Bool {
+        panelHeight > max(notchHeight, 1) + slop
+    }
+
     static func resolvedRetentionPanelSize(
         panel: CGSize,
         stable: CGSize,

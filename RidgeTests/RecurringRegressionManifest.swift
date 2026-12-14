@@ -153,6 +153,18 @@ enum RecurringRegressionManifest {
             testNamePrefixes: [
                 "test_controlCenter_bottomSheet"
             ]
+        ),
+        Entry(
+            id: "screenshot-settings-window-steals-front",
+            testNamePrefixes: [
+                "test_screenshotSettingsWindowStealsFront_"
+            ]
+        ),
+        Entry(
+            id: "island-expanded-form-glass-leak",
+            testNamePrefixes: [
+                "test_islandExpandedForm_"
+            ]
         )
     ]
 
@@ -183,6 +195,7 @@ enum RecurringRegressionManifest {
         names.append(contentsOf: testMethodNames(in: IslandNoticeBehaviorTests.self))
         names.append(contentsOf: testMethodNames(in: IslandDisplayPolicyTests.self))
         names.append(contentsOf: testMethodNames(in: ControlCenterPanelTests.self))
+        names.append(contentsOf: testMethodNames(in: ScreenshotCaptureTests.self))
         return names
     }
 

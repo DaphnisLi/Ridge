@@ -5,6 +5,21 @@ import Foundation
 /// 截屏可开 Tab 切换长短；录屏关闭 Tab。
 @MainActor
 final class ScreenshotSelectionController {
+    /// 选区层「不抢前台」契约（`screenshot-settings-window-steals-front` 回归锚点）。
+    /// 选区层必须用 `nonactivatingPanel`：拿 key、收鼠标都不需要 App active。
+    /// 若改回普通 panel 就必须 `NSApp.activate` 才能收事件，而 activate 会把 Ridge 提为
+    /// frontmost，regular 级设置窗随之被系统顶到用户正在用的 App 之上（抢前台）。
+    enum FrontPolicy {
+        /// 选区层 styleMask 必须含 `nonactivatingPanel`。
+        static let requiresNonactivatingPanel = true
+        /// 采集全程禁止 `NSApp.activate`。
+        static let mustNotActivateApp = true
+        /// App 非 active 时首击也必须直达（否则第一次点击只激活 App，表现为「点了不截屏」）。
+        static let acceptsFirstMouse = true
+        /// 设置窗采集全程保持可见原位：禁止 `orderOut`（= 设置页自己关掉）与 `orderBack`。
+        static let settingsWindowStaysVisible = true
+    }
+
     enum Outcome {
         case cancelled
         /// AppKit 全局矩形（左下原点）。
@@ -27,10 +42,7 @@ final class ScreenshotSelectionController {
     private var completion: ((Outcome) -> Void)?
     private var isActive = false
     private var options: Options = .screenshot
-    /// 撤选区层**之前**同步回调：先隐藏设置窗，避免撤层瞬间它以最前姿态闪一帧。
-    var onWillTeardown: (() -> Void)?
-    /// 选区层全部 resignKey + orderOut **之后**同步回调：此时 `NSApp.deactivate()` 才生效，
-    /// 才能把设置窗 orderBack 压回后台并把前台还给原 App。
+    /// 选区层全部 resignKey + orderOut **之后**同步回调：把前台归还给采集前的 App。
     var onDidTeardown: (() -> Void)?
 
     private init() {}
@@ -40,8 +52,7 @@ final class ScreenshotSelectionController {
         completion: @escaping (Outcome) -> Void
     ) {
         // 先清钩子：begin 开头会 cancel 上一轮残留窗口，那次 teardownUI 不该触发
-        // 本轮「撤层前恢复设置窗」，否则截屏一开始就误把设置窗压回后台。
-        onWillTeardown = nil
+        // 本轮「撤层后归还前台」，否则截屏一开始就误把设置窗压回后台。
         onDidTeardown = nil
         cancel(emitting: false)
         self.options = options
@@ -64,6 +75,10 @@ final class ScreenshotSelectionController {
 
         // 把 key 交给鼠标当前所在屏的窗口：那块屏就是当前屏，画灰遮罩 + 选区；
         // 其他屏的窗口保持非 key（同时 isPointerInside=false → drawRect 直接 return）。
+        //
+        // 关键：**禁止** `NSApp.activate` —— activate 会让 Ridge 变成 frontmost，macOS 随之把
+        // Ridge 的所有窗口（含 regular 级设置窗）提到别的 App 窗口之上，这就是「设置窗抢前台」的根因。
+        // 选区层是 nonactivatingPanel：拿 key、收鼠标都不需要 App active，故全程不 activate。
         let mousePoint = NSEvent.mouseLocation
         let mouseScreen = NSScreen.screens.first { $0.frame.contains(mousePoint) }
             ?? NSScreen.main
@@ -72,10 +87,6 @@ final class ScreenshotSelectionController {
         } else if let first = windows.first {
             first.makeKeyAndOrderFront(nil)
         }
-        // 必须 activate：accessory policy 的 window 在非 active App 下即使 makeKey 也拿不到事件。
-        // 选区层是 screenSaver 级 + orderFrontRegardless，永远盖在设置窗（regular 级）之上，
-        // activate 不会让设置窗露出，最多只是 promote 一下它的 order，视觉上无变化。
-        NSApp.activate(ignoringOtherApps: true)
         let hasVisibleSettings = MenuBarController.shared?.settingsWindow?.isVisible == true
         AppLog.info("ScreenCapture", "选区层已显示", [
             "screens": windows.count,
@@ -83,7 +94,9 @@ final class ScreenshotSelectionController {
             "keyScreen": mouseScreen.map { "main=\($0 === NSScreen.main)" } ?? "nil",
             "modeToggle": options.handlesModeToggle,
             "hasVisibleSettings": hasVisibleSettings,
-            "appActive": NSApp.isActive
+            "appActive": NSApp.isActive,
+            "frontApp": NSWorkspace.shared.frontmostApplication?.localizedName ?? "nil",
+            "keyWindow": NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "nil"
         ])
 
         // 选区 makeKey 后再次钉住控制中心（.transient 已被 beginRetain 拿掉）。
@@ -156,9 +169,8 @@ final class ScreenshotSelectionController {
     }
 
     private func teardownUI() {
-        // 必须先于撤层：设置窗此刻还在最前，先压回后台再撤选区层，
-        // 否则撤层和 resume 之间会渲染一帧设置窗抢前台。
-        onWillTeardown?()
+        // 设置窗全程不动：既不 orderOut（会变成「设置页自己关掉」），也不 orderBack。
+        // 选区层是 nonactivatingPanel，全程未 activate Ridge，故设置窗从未被系统顶到别的 App 之上。
         if let keyLocalMonitor {
             NSEvent.removeMonitor(keyLocalMonitor)
             self.keyLocalMonitor = nil
@@ -168,9 +180,6 @@ final class ScreenshotSelectionController {
             self.keyGlobalMonitor = nil
         }
         for window in windows {
-            // 先 resignKey 再 orderOut：选区层是 key window 时 App 不会放掉 active，
-            // `NSApp.deactivate()` 会被系统忽略 → Ridge 仍 active，设置窗（normal 级）
-            // 就盖在其他 App 之上（orderBack 只在本 App 窗口栈内排序，跨 App 无效）。
             if window.isKeyWindow {
                 window.resignKey()
             }
@@ -178,11 +187,7 @@ final class ScreenshotSelectionController {
             window.close()
         }
         windows.removeAll()
-        // 选区层已全部 resignKey，此时 deactivate 才能真正让 App 交出 active。
-        if NSApp.isActive {
-            NSApp.deactivate()
-        }
-        // 撤层完成后再恢复设置窗（orderBack 压后台 + 归还前台）。
+        // 撤层完成后再恢复设置窗（归还前台）。
         onDidTeardown?()
     }
 }
@@ -205,7 +210,10 @@ private final class ScreenshotSelectionWindow: NSPanel {
         let frame = screen.frame
         super.init(
             contentRect: frame,
-            styleMask: [.borderless],
+            // nonactivatingPanel：拿 key、收鼠标都不需要 activate App。
+            // 绝不能用普通 panel —— 那需要 NSApp.activate 才能收事件，而 activate 会把 Ridge
+            // 提为 frontmost，regular 级设置窗随之被系统顶到用户正在用的 App 之上（抢前台）。
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -227,12 +235,6 @@ private final class ScreenshotSelectionWindow: NSPanel {
         }
         contentView = view
     }
-
-    func start() {
-        orderFrontRegardless()
-        makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
 }
 
 @MainActor
@@ -250,6 +252,10 @@ private final class ScreenshotSelectionView: NSView {
 
     override var isFlipped: Bool { false }
     override var acceptsFirstResponder: Bool { true }
+
+    /// App 非 active 时也必须首击直达：否则第一次点击只用来激活 App，
+    /// 表现为「点了没反应 / 要点两下才截屏」。
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()

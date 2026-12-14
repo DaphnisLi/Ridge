@@ -15,6 +15,8 @@ struct IslandContentView: View {
     var overlayHidesForFullscreen: Bool = false
     /// 本屏是否展开（控制台悬停按屏独立；共享 tip 时各屏都会为 true）。
     var overlayIsExpanded: Bool = false
+    /// 本屏展开是否由指针交互驱动（鼠标在岛上）。程序展开恒为 false → 收缩态实心黑（PRODUCT §2.1）。
+    var overlayExpandedByPointer: Bool = false
     /// 本屏面板尺寸（展开时用；收起走 compactSize）。
     var overlayPanelSize: CGSize = .zero
     @ObservedObject private var controlDeck = ControlDeckSettings.shared
@@ -32,6 +34,8 @@ struct IslandContentView: View {
     @State private var mediaSheetGlassBand: CGFloat = 0
     /// 展开内容是否仍画在壳内：收起时滞后于 `isExpandedHere`，高度落定后再切待命。
     @State private var contentShowsExpanded = false
+    /// 玻璃是否仍画在壳内：与内容态同进同退（收起保活期不提前灭），但只在指针驱动的展开下成立。
+    @State private var glassShowsExpanded = false
     @State private var collapseContentHoldTask: Task<Void, Never>?
     /// 可见壳宽高：分轴 `.animation(value:)` 驱动（宽轻过冲 / 高零回弹）。
     @State private var shellWidth: CGFloat = 160
@@ -346,11 +350,21 @@ struct IslandContentView: View {
 
     private var palette: IslandPalette { settings.theme.palette }
 
-    /// 展开态整岛玻璃：跟内容态（可滞后于壳收起），避免收起半途玻璃先灭留空黑。
-    /// 形态只有两态（PRODUCT §2.1）：收缩态实心黑、展开态统一玻璃，
-    /// **不再按 activeID / Preference 区分**——所有展开页同款玻璃。
+    /// 展开态唯一判据（PRODUCT §2.1）：本屏展开由指针交互驱动（鼠标移到岛上）
+    /// **且** 面板高度明显高于刘海高。程序展开（瞬时 tip / 常驻提示 / 专注终局 / 设置预览 / 测试台）
+    /// 与贴着刘海高的形态一律算收缩态，岛底走实心黑。
+    private var wantsExpandedGlass: Bool {
+        guard overlayExpandedByPointer else { return false }
+        return IslandExpandedPanelPolicy.isExpandedSizedPanelHeight(
+            panelHeight: bodySize.height,
+            notchHeight: overlayNotchHeight
+        )
+    }
+
+    /// 展开态整岛玻璃：跟内容态（可滞后于壳收起），避免收起半途玻璃先灭留空黑；
+    /// 是否为展开态只看 `wantsExpandedGlass`，**不再按 activeID / Preference 区分**。
     private var mediaExpandedLiquidGlassActive: CGFloat {
-        contentShowsExpanded ? 1 : 0
+        glassShowsExpanded ? 1 : 0
     }
 
     /// 面板高度接近收起态时内容垂直居中，避免「上贴下空」。跟可见壳高。
@@ -611,6 +625,18 @@ struct IslandContentView: View {
             syncContentShowsExpanded(logicalExpanded: expanded)
             // 同帧 bodySize 可能已变；显式推一次，避免只靠 onChange(bodySize) 漏跳。
             animateShell(to: bodySize)
+        }
+        .onChange(of: wantsExpandedGlass) { _, glass in
+            // 收起保活期（壳在缩、展开内容仍在）：玻璃跟内容一起滞后，禁止提前灭成黑壳。
+            guard contentShowsExpanded, isExpandedHere else { return }
+            guard glassShowsExpanded != glass else { return }
+            glassShowsExpanded = glass
+            AppLog.warn("Island", "展开态玻璃切换", [
+                "glass": glass,
+                "pointerDriven": overlayExpandedByPointer,
+                "panelH": Int(bodySize.height),
+                "notchH": Int(overlayNotchHeight)
+            ])
         }
         .allowsHitTesting(
             !overlayHidesForFullscreen
@@ -907,7 +933,12 @@ struct IslandContentView: View {
         collapseContentHoldTask = nil
         if logicalExpanded {
             contentShowsExpanded = true
-            AppLog.info("Island", "展开内容瞬时切换（分轴）")
+            // 玻璃当帧定态：程序展开（指针不在岛上）恒实心黑。
+            glassShowsExpanded = wantsExpandedGlass
+            AppLog.info("Island", "展开内容瞬时切换（分轴）", [
+                "glass": glassShowsExpanded,
+                "pointerDriven": overlayExpandedByPointer
+            ])
             return
         }
         let holdNs = IslandMotion.collapseContentHoldNanoseconds(
@@ -915,6 +946,7 @@ struct IslandContentView: View {
         )
         if holdNs == 0 {
             contentShowsExpanded = false
+            glassShowsExpanded = false
             AppLog.info("Island", "收起内容瞬时切换（无壳动画）")
             return
         }
@@ -926,6 +958,7 @@ struct IslandContentView: View {
             guard !Task.isCancelled else { return }
             guard !isExpandedHere else { return }
             contentShowsExpanded = false
+            glassShowsExpanded = false
             // 内容已切回待命：允许把共享面板尺寸压回 compact。
             syncCompactPanelSizeIfNeeded()
             // 不再硬拍壳尺寸：宽度弹簧可能还在收尾抖动，拍回去会把抖动截断。
