@@ -257,7 +257,8 @@ private final class ScreenshotSelectionView: NSView {
             // 窗外（无窗口命中）：当前屏全屏选区。
             highlight = bounds
         } else {
-            highlight = nil
+            // 鼠标根本不在这块屏上（多屏场景）：整个窗口透明，别把副屏染灰。
+            return
         }
 
         guard let hole = highlight, hole.width >= 1, hole.height >= 1 else {
