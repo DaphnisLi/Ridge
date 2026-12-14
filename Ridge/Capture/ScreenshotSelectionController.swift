@@ -27,6 +27,11 @@ final class ScreenshotSelectionController {
     private var completion: ((Outcome) -> Void)?
     private var isActive = false
     private var options: Options = .screenshot
+    /// 撤选区层**之前**同步回调：先隐藏设置窗，避免撤层瞬间它以最前姿态闪一帧。
+    var onWillTeardown: (() -> Void)?
+    /// 选区层全部 resignKey + orderOut **之后**同步回调：此时 `NSApp.deactivate()` 才生效，
+    /// 才能把设置窗 orderBack 压回后台并把前台还给原 App。
+    var onDidTeardown: (() -> Void)?
 
     private init() {}
 
@@ -34,6 +39,10 @@ final class ScreenshotSelectionController {
         options: Options = .screenshot,
         completion: @escaping (Outcome) -> Void
     ) {
+        // 先清钩子：begin 开头会 cancel 上一轮残留窗口，那次 teardownUI 不该触发
+        // 本轮「撤层前恢复设置窗」，否则截屏一开始就误把设置窗压回后台。
+        onWillTeardown = nil
+        onDidTeardown = nil
         cancel(emitting: false)
         self.options = options
         self.completion = completion
@@ -63,13 +72,18 @@ final class ScreenshotSelectionController {
         } else if let first = windows.first {
             first.makeKeyAndOrderFront(nil)
         }
+        // 必须 activate：accessory policy 的 window 在非 active App 下即使 makeKey 也拿不到事件。
+        // 选区层是 screenSaver 级 + orderFrontRegardless，永远盖在设置窗（regular 级）之上，
+        // activate 不会让设置窗露出，最多只是 promote 一下它的 order，视觉上无变化。
         NSApp.activate(ignoringOtherApps: true)
-
+        let hasVisibleSettings = MenuBarController.shared?.settingsWindow?.isVisible == true
         AppLog.info("ScreenCapture", "选区层已显示", [
             "screens": windows.count,
             "mousePoint": "\(mousePoint)",
             "keyScreen": mouseScreen.map { "main=\($0 === NSScreen.main)" } ?? "nil",
-            "modeToggle": options.handlesModeToggle
+            "modeToggle": options.handlesModeToggle,
+            "hasVisibleSettings": hasVisibleSettings,
+            "appActive": NSApp.isActive
         ])
 
         // 选区 makeKey 后再次钉住控制中心（.transient 已被 beginRetain 拿掉）。
@@ -142,6 +156,9 @@ final class ScreenshotSelectionController {
     }
 
     private func teardownUI() {
+        // 必须先于撤层：设置窗此刻还在最前，先压回后台再撤选区层，
+        // 否则撤层和 resume 之间会渲染一帧设置窗抢前台。
+        onWillTeardown?()
         if let keyLocalMonitor {
             NSEvent.removeMonitor(keyLocalMonitor)
             self.keyLocalMonitor = nil
@@ -151,10 +168,22 @@ final class ScreenshotSelectionController {
             self.keyGlobalMonitor = nil
         }
         for window in windows {
+            // 先 resignKey 再 orderOut：选区层是 key window 时 App 不会放掉 active，
+            // `NSApp.deactivate()` 会被系统忽略 → Ridge 仍 active，设置窗（normal 级）
+            // 就盖在其他 App 之上（orderBack 只在本 App 窗口栈内排序，跨 App 无效）。
+            if window.isKeyWindow {
+                window.resignKey()
+            }
             window.orderOut(nil)
             window.close()
         }
         windows.removeAll()
+        // 选区层已全部 resignKey，此时 deactivate 才能真正让 App 交出 active。
+        if NSApp.isActive {
+            NSApp.deactivate()
+        }
+        // 撤层完成后再恢复设置窗（orderBack 压后台 + 归还前台）。
+        onDidTeardown?()
     }
 }
 

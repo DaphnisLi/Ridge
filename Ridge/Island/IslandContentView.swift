@@ -346,17 +346,11 @@ struct IslandContentView: View {
 
     private var palette: IslandPalette { settings.theme.palette }
 
-    /// 媒体展开整岛黑磨砂：跟内容态（可滞后于壳收起），避免收起半途磨砂先灭留空黑。
-    /// 禁止只靠 Preference——首次展开常未送达，要点按钮触发布局才亮磨砂。
+    /// 展开态整岛玻璃：跟内容态（可滞后于壳收起），避免收起半途玻璃先灭留空黑。
+    /// 形态只有两态（PRODUCT §2.1）：收缩态实心黑、展开态统一玻璃，
+    /// **不再按 activeID / Preference 区分**——所有展开页同款玻璃。
     private var mediaExpandedLiquidGlassActive: CGFloat {
-        guard contentShowsExpanded else { return 0 }
-        // 隔空传送投放面与音乐展开同款玻璃底（PRODUCT §5.17）。
-        if shelfMagneticStagingActive { return 1 }
-        let id = runtime.activeID
-        if id == MediaNowPlayingWidget.manifest.id || id == LiveIslandGate.mediaID {
-            return 1
-        }
-        return mediaSheetGlassBand > 0.5 ? 1 : 0
+        contentShowsExpanded ? 1 : 0
     }
 
     /// 面板高度接近收起态时内容垂直居中，避免「上贴下空」。跟可见壳高。

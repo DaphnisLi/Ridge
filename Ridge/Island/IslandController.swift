@@ -856,7 +856,8 @@ final class IslandController: NSObject {
                     "externalTool": isExternalPointerToolActive
                 ])
             }
-            // 媒体玻璃：非 key 会发灰；展开后立刻 makeKey（不 activate），避免要点一下才变黑。
+            // 展开成功即让 window 成为 key（不 activate），避免首次要点一下才让玻璃 / 边框进到 hover 态。
+            forceExpandedOverlayToKey(reason: "expandAlready:\(reason)")
             stabilizeMediaGlassKeyIfNeeded(reason: "expandAlready:\(reason)")
             return
         }
@@ -900,6 +901,8 @@ final class IslandController: NSObject {
                 "externalTool": isExternalPointerToolActive
             ])
         }
+        // 展开成功即让 window 成为 key（不 activate），避免首次要点一下才让玻璃 / 边框进到 hover 态。
+        forceExpandedOverlayToKey(reason: "expand:\(reason)")
         // 媒体玻璃：非 key 会发灰；展开后立刻 makeKey（不 activate），避免要点一下才变黑。
         stabilizeMediaGlassKeyIfNeeded(reason: "expand:\(reason)")
         startScrollPagingMonitors()
@@ -1259,13 +1262,10 @@ final class IslandController: NSObject {
     /// 进入取色 / OCR：收岛、清按住态、强制穿透，并挡住悬停展开。
     func beginExternalPointerTool(reason: String) {
         isExternalPointerToolActive = true
-        // 设置窗可见就保留原位：选区层 level 为 screenSaver，盖在 normal 级设置窗之上，
-        // 不会有「跳回设置页」的观感问题；hide 反而让用户无法选中自己的设置窗作为截屏目标。
-        // 设置窗不可见（orderOut/orderBack）时不做任何事。
-        if let mbc = MenuBarController.shared,
-           let window = mbc.settingsWindow, window.isVisible {
-            AppLog.warn("Overlay", "设置窗可见，保留原位", ["reason": reason])
-        }
+        // 只记录设置窗现场、保持可见（不 orderOut）：可见才能被窗口选中截屏命中；
+        // 采集期间 screenSaver 级选区层全屏盖住它，结束时 resume 据现场决定留后台还是回前台，
+        // 避免采集结束后设置窗停在最前抢焦点。
+        MenuBarController.shared?.suspendSettingsForOverlay()
         isMouseDownInIsland = false
         pointerDragHoldingExpand = false
         isPointerOverIsland = false
@@ -2403,15 +2403,52 @@ final class IslandController: NSObject {
     /// 曾用于 Liquid Glass 稳色；实心黑底后恒为 false（保留调用点以免大段拆线）。
     private var shouldHoldKeyForMediaGlass: Bool {
         guard MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect else { return false }
-        let id = WidgetRuntime.shared.activeID
-        let isMedia = id == MediaNowPlayingWidget.manifest.id || id == LiveIslandGate.mediaID
-        return isMedia && overlays.contains(where: \.isExpanded)
+        // 形态只有两态（PRODUCT §2.1）：展开态所有页统一玻璃，不再按 activeID 区分。
+        // `ignoresMouseEvents=true` 时系统 Liquid Glass 按「窗上无指针」发灰，
+        // 所以只要有展开 overlay 就必须保持收事件。
+        return overlays.contains(where: \.isExpanded)
+    }
+
+    /// 展开成功即钉住 key window：绕开媒体页 guard，只要 overlay 已展开就让它成为 key。
+    /// 避免首次要点一下才让玻璃 / 边框进到 hover 态。
+    /// 同时在 policy 非 accessory 且无外部指针/设置窗时 activate App——
+    /// Liquid Glass 需 App active + window key 才显示正确的玻璃质感。
+    private func forceExpandedOverlayToKey(reason: String) {
+        // 诊断：展开瞬间的玻璃相关状态全量落日志，用于定位「悬停展开无玻璃、点一下才有」。
+        let expandedOverlays = overlays.filter(\.isExpanded)
+        AppLog.warn("Overlay", "展开瞬间玻璃诊断", [
+            "reason": reason,
+            "activeID": WidgetRuntime.shared.activeID ?? "nil",
+            "glassEffect": MediaExpandedMetrics.expandedFrostedUsesSwiftUIGlassEffect,
+            "holdMediaGlass": shouldHoldKeyForMediaGlass,
+            "settingsSession": isSettingsSessionActive,
+            "externalTool": isExternalPointerToolActive,
+            "appActive": NSApp.isActive,
+            "policy": NSApp.activationPolicy().rawValue,
+            "overlays": expandedOverlays.map {
+                "key=\($0.window.isKeyWindow) ignore=\($0.window.ignoresMouseEvents) vis=\($0.window.isVisible) alpha=\($0.window.alphaValue)"
+            }.joined(separator: " | ")
+        ])
+        if isExternalPointerToolActive { return }
+        if MenuBarController.shared?.isPointerOverPresentedSettings() == true { return }
+        // makeKeyOnly 不 activate，设置窗开着也安全（不会把设置窗顶到最前）。
+        // 之前这里 early-return 导致设置页打开时岛窗拿不到 key → 玻璃发灰，点一下才有。
+        for overlay in overlays where overlay.isExpanded {
+            IslandInteractionFocus.makeKeyOnly(
+                window: overlay.window,
+                reason: "expandKey:\(reason)"
+            )
+        }
+        AppLog.debug("Overlay", "展开后钉 key", [
+            "reason": reason,
+            "expandedOverlays": overlays.filter(\.isExpanded).count,
+            "isKey": window.isKeyWindow
+        ])
     }
 
     /// 媒体玻璃稳色（仅 `expandedFrostedUsesSwiftUIGlassEffect` 开启时）；实色黑底直接跳过。
     private func stabilizeMediaGlassKeyIfNeeded(reason: String) {
         guard shouldHoldKeyForMediaGlass else { return }
-        if isSettingsSessionActive { return }
         if isExternalPointerToolActive { return }
         if MenuBarController.shared?.isPointerOverPresentedSettings() == true { return }
         for overlay in overlays where overlay.isExpanded {

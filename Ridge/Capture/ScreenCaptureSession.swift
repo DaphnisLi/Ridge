@@ -88,6 +88,16 @@ final class ScreenCaptureSession: ObservableObject {
                     self?.handleSelection(outcome, generation: generation)
                 }
             }
+            // 必须 begin 之后设：begin 开头会清钩子（防上一轮残留窗口误触发）。
+            // 两阶段：撤层前先隐藏设置窗（防闪帧），撤层完成后再 orderBack 压后台 + 归还前台。
+            // 选区层还是 key window 时 `NSApp.deactivate()` 会被系统忽略，
+            // Ridge 仍 active → 设置窗 normal 级就盖在其他 App 之上。
+            ScreenshotSelectionController.shared.onWillTeardown = {
+                MenuBarController.shared?.hideSettingsBeforeTeardown()
+            }
+            ScreenshotSelectionController.shared.onDidTeardown = {
+                MenuBarController.shared?.resumeSettingsAfterOverlay()
+            }
         }
     }
 
@@ -267,11 +277,15 @@ final class ScreenCaptureSession: ObservableObject {
                 "h": image.height,
                 "copyMs": Int((DispatchTime.now().uptimeNanoseconds - copyBegan) / 1_000_000)
             ])
-            // 对齐 OCR：先 end 穿透，再投 copy tip（此时独占槽已空）。
+            // 关键：SelectionController.finish 里 teardownUI（撤选区层）先于 completion cb 同步执行，
+            // 所以到 handleSelection 时选区层已经没了 → 设置窗正在露出来。必须立刻 endExternalPointerTool
+            // 让 resume（orderBack/orderOut 设置窗 + deactivate + 降 accessory）在这里同步完成，
+            // 否则设置窗会在 0.04s gap 里抢前台。
+            IslandController.shared?.endExternalPointerTool(reason: "screenshotDone:\(reason)")
+            // 投 copy tip 保持延迟：等选区层完全撤完再投，避免 tip 和残留遮罩叠。
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in
                 guard let self else { return }
                 self.forceDismissScreenshotGuide(reason: "preCopy:\(reason)")
-                IslandController.shared?.endExternalPointerTool(reason: "screenshotDone:\(reason)")
                 self.presentCopiedTip()
             }
         } else {
