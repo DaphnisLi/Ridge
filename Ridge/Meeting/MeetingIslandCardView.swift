@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 会前提示紧迫度：满岛三态（充裕绿 / 临近琥珀 / 紧急红）；半岛半块充裕改蓝。
+/// 会前提示紧迫度：三档统一白 / #C66963 / iOS 淡红。
 enum MeetingLeadUrgency: String, CaseIterable, Identifiable, Hashable {
     case relaxed
     case warning
@@ -9,22 +9,22 @@ enum MeetingLeadUrgency: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
 
-    /// >5 分充裕；≤5 且 >2 分琥珀；≤2 分（含已开始）红。
+    /// >5 分充裕；≤5 且 >2 分临近；≤2 分（含已开始）紧急。
     static func resolve(secondsToStart: TimeInterval) -> MeetingLeadUrgency {
         if secondsToStart > 5 * 60 { return .relaxed }
         if secondsToStart > 2 * 60 { return .warning }
         return .critical
     }
 
-    /// 系统绿 #34C759 / 琥珀 #FF9500 / 猩红 #FF3B30（满岛 tip 原色，勿改成 flush 稿色）。
+    /// 充裕白 / 临近 #C66963 / 紧急 iOS 淡红 #FF453A。
     var accent: Color {
         switch self {
         case .relaxed:
-            return Color(red: 0.204, green: 0.780, blue: 0.349)
+            return .white
         case .warning:
-            return Color(red: 1.0, green: 0.584, blue: 0.0)
+            return Color(red: 198.0/255, green: 105.0/255, blue: 99.0/255)
         case .critical:
-            return Color(red: 1.0, green: 0.231, blue: 0.188)
+            return Color(red: 1.0, green: 0.271, blue: 0.227)
         }
     }
 
@@ -117,6 +117,7 @@ struct MeetingIslandCardView: View {
     let secondsToStart: TimeInterval
     let showJoin: Bool
     let showAuth: Bool
+    var startDate: Date? = nil
     var compact: Bool = false
     /// 非 nil 时画单侧 flush 胶囊（双槽左/右），不再撑满双翼。
     var flushSide: IslandFlushWingStyle.Side? = nil
@@ -194,7 +195,8 @@ struct MeetingIslandCardView: View {
     }
 
     private var fullWingBody: some View {
-        // 满岛：左图标+倒计时 · 右会议名（悬停 morph 入会）；翼内相对刘海缘各留 1pt。
+        // idle：日历图标（带日期）+ 时钟 | 倒计时（图片样式）
+        // hover：video.fill + 倒计时 | 会议名/入会（现在的样式）
         IslandNotchWingTipRow(
             wingWidth: wingWidth,
             centerClearWidth: IslandChrome.wingTipCenterClearWidth(
@@ -204,14 +206,18 @@ struct MeetingIslandCardView: View {
             height: barHeight,
             totalWidth: totalWidth,
             leftAlignment: .leading,
-            // 库卡预览：会议名贴右翼外缘（留白与其它 tip 一致）；真岛仍居中。
             rightAlignment: compact ? .trailing : .center
         ) {
-            leftCluster
+            Group {
+                if isHovering { hoverLeftCluster } else { idleLeftCluster }
+            }
         } right: {
-            rightCluster
+            Group {
+                if isHovering { rightCluster } else { idleRightCluster }
+            }
         }
         .contentShape(Rectangle())
+        .animation(.easeOut(duration: 0.18), value: isHovering)
         .animation(.easeOut(duration: 0.18), value: showsFullJoinMorph)
     }
 
@@ -298,9 +304,56 @@ struct MeetingIslandCardView: View {
         )
     }
 
-    // MARK: - Left（满岛：图标 + 倒计时）
+    // MARK: - Idle Left（收缩态：日历 + 时钟图标）
 
-    private var leftCluster: some View {
+    /// 会议日期数字（几号），用于叠在日历图标上。
+    private var dayOfMonth: Int? {
+        guard let startDate else { return nil }
+        let cal = Calendar.current
+        return cal.component(.day, from: startDate)
+    }
+
+    private var idleLeftCluster: some View {
+        HStack(spacing: 4) {
+            // 日历图标 + 日期
+            calendarDayIcon
+                .foregroundStyle(urgency.accent)
+            // 时钟图标
+            Image(systemName: "clock")
+                .font(.system(size: compact ? 10 : 11, weight: .semibold))
+                .foregroundStyle(urgency.accent)
+        }
+        .padding(.leading, compact ? 0 : 2)
+    }
+
+    /// 日历图标：SF `calendar` + 叠中央日期数字（有 startDate 才叠）。
+    private var calendarDayIcon: some View {
+        ZStack {
+            Image(systemName: "calendar")
+                .font(.system(size: compact ? 10 : 11, weight: .semibold))
+            if let day = dayOfMonth {
+                Text("\(day)")
+                    .font(.system(size: compact ? 6 : 7, weight: .bold, design: .rounded))
+                    .offset(y: compact ? -0.5 : -0.5)
+            }
+        }
+        .frame(width: compact ? 15 : 16, height: compact ? 15 : 16)
+    }
+
+    // MARK: - Idle Right（收缩态：倒计时）
+
+    private var idleRightCluster: some View {
+        Text(Self.countdownText(secondsToStart: secondsToStart))
+            .font(.system(size: compact ? 10.5 : 11, weight: .semibold, design: .monospaced))
+            .foregroundStyle(urgency.accent)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .monospacedDigit()
+    }
+
+    // MARK: - Hover Left（悬停态：video.fill + 倒计时）
+
+    private var hoverLeftCluster: some View {
         HStack(spacing: 6) {
             ZStack {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -454,6 +507,7 @@ struct MeetingIslandCardView: View {
             secondsToStart: seconds,
             showJoin: true,
             showAuth: false,
+            startDate: Calendar.current.date(byAdding: .day, value: 3, to: Date()),
             compact: compact,
             flushSide: flushSide,
             previewNotchWidth: compact ? 100 : 110

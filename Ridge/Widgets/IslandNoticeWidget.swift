@@ -481,6 +481,7 @@ private struct MeetingLeadNoticeCard: View {
                 secondsToStart: snap.secondsToStart,
                 showJoin: snap.showJoin,
                 showAuth: snap.showAuth,
+                startDate: snap.startDate,
                 flushSide: flushSide,
                 bareWingContent: bareWingContent,
                 onJoin: { MeetingLeadSession.shared.joinFromNotice() },
