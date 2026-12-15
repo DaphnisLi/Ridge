@@ -224,13 +224,8 @@ struct MeetingIslandCardView: View {
         let spacer = bareWingContent
             ? IslandFlushWingStyle.bareContentSpacerMin
             : CGFloat(4)
-        let flushTint = urgency.flushAccent
         let idleCluster = HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
-            // 三档统一 video.fill；充裕半岛仍用 info 蓝。
-            Image(systemName: urgency.flushSymbolName)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(flushTint)
-                .symbolRenderingMode(.monochrome)
+            meetingAppIcon
             Text(Self.countdownText(secondsToStart: secondsToStart))
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
                 .foregroundStyle(urgency.timerColor)
@@ -303,39 +298,33 @@ struct MeetingIslandCardView: View {
         )
     }
 
-    // MARK: - Idle Left（收缩态：日历 + 时钟图标）
+    // MARK: - 会议图标（固定风格：黑底圆角 + 白 video.fill + 绿点）
 
-    /// 会议日期数字（几号），用于叠在日历图标上。
-    private var dayOfMonth: Int? {
-        guard let startDate else { return nil }
-        let cal = Calendar.current
-        return cal.component(.day, from: startDate)
+    /// Apple 原生会议图标风格，三档紧迫度不染色（绿点恒绿）。
+    /// 收缩、展开、半岛半块统一用这一个。
+    private var meetingAppIcon: some View {
+        let size: CGFloat = compact ? 15 : 16
+        let videoSize: CGFloat = compact ? 8 : 9
+        let dotSize: CGFloat = compact ? 2.5 : 3
+        return ZStack(alignment: .bottomTrailing) {
+            RoundedRectangle(cornerRadius: compact ? 3.5 : 4, style: .continuous)
+                .fill(Color.black)
+            Image(systemName: "video.fill")
+                .font(.system(size: videoSize, weight: .semibold))
+                .foregroundStyle(Color.white)
+            Circle()
+                .fill(Color(red: 0x30/0xFF, green: 0xD1/0xFF, blue: 0x58/0xFF))
+                .frame(width: dotSize, height: dotSize)
+                .offset(x: compact ? -1 : -1.5, y: compact ? -1 : -1.5)
+        }
+        .frame(width: size, height: size)
+        .layoutPriority(1)
     }
+
+    // MARK: - Idle Left（收缩态：单会议图标）
 
     private var idleLeftCluster: some View {
-        HStack(spacing: 4) {
-            // 日历图标 + 日期
-            calendarDayIcon
-                .foregroundStyle(urgency.accent)
-            // 时钟图标
-            Image(systemName: "clock")
-                .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                .foregroundStyle(urgency.accent)
-        }
-    }
-
-    /// 日历图标：SF `calendar` + 叠中央日期数字（有 startDate 才叠）。
-    private var calendarDayIcon: some View {
-        ZStack {
-            Image(systemName: "calendar")
-                .font(.system(size: compact ? 10 : 11, weight: .semibold))
-            if let day = dayOfMonth {
-                Text("\(day)")
-                    .font(.system(size: compact ? 6 : 7, weight: .bold, design: .rounded))
-                    .offset(y: compact ? -0.5 : -0.5)
-            }
-        }
-        .frame(width: compact ? 15 : 16, height: compact ? 15 : 16)
+        meetingAppIcon
     }
 
     // MARK: - Idle Right（收缩态：倒计时）
@@ -349,19 +338,11 @@ struct MeetingIslandCardView: View {
             .monospacedDigit()
     }
 
-    // MARK: - Hover Left（悬停态：video.fill + 倒计时）
+    // MARK: - Hover Left（悬停态：会议图标 + 倒计时）
 
     private var hoverLeftCluster: some View {
         HStack(spacing: 6) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(urgency.accent.opacity(0.20))
-                Image(systemName: urgency.symbolName)
-                    .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                    .foregroundStyle(urgency.accent)
-            }
-            .frame(width: compact ? 15 : 16, height: compact ? 15 : 16)
-            .layoutPriority(1)
+            meetingAppIcon
 
             Text(Self.countdownText(secondsToStart: secondsToStart))
                 .font(.system(size: compact ? 10.5 : 11, weight: .semibold, design: .monospaced))
@@ -369,7 +350,6 @@ struct MeetingIslandCardView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .monospacedDigit()
-                // 贴内容排布：行按固有宽留刘海侧 2pt，勿 fixedSize 画进空位。
         }
     }
 
