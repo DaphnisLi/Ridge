@@ -69,6 +69,11 @@
   width: 100%;
 }
 
+/* 展开面板按内容收拢（通知大面板最小宽 300pt，超宽时跟着内容长）。 */
+.island-content--hug {
+  width: max-content;
+}
+
 .island-content[data-instant="true"] {
   animation: none;
 }
@@ -106,6 +111,13 @@
   color: var(--ridge-icon);
 }
 
+/* 间距 8pt 的簇：设备图标 + 名称、下载进度、专注按钮、内存按钮。 */
+.it-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ridge-flush-icon-gap);
+}
+
 .it-notch {
   display: block;
   flex: none;
@@ -136,15 +148,21 @@
   padding-left: var(--ridge-wing-gap);
 }
 
+/* 半岛翼内律动条靠刘海一侧留 2pt。 */
+.it-eq-end {
+  display: inline-flex;
+  flex: none;
+  padding-right: 2px;
+}
+
 .it-orb {
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  color: var(--ridge-icon);
 }
 
-/* —— 文字与控件 —— */
+/* —— 文字 —— */
 
 .it-text {
   font-size: 13px;
@@ -155,8 +173,38 @@
   white-space: nowrap;
 }
 
+.it-text--dim {
+  color: rgba(255, 255, 255, 0.5);
+}
+
 .it-text--time {
   font-size: 15px;
+}
+
+.it-text--countdown {
+  font-size: 11px;
+}
+
+.it-text--record {
+  font-family: ui-rounded, var(--font);
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.it-text--pick {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.it-text--mem {
+  font-weight: 700;
+  color: #ff3b30;
+}
+
+.it-text--net {
+  font-size: 12px;
+  font-weight: 500;
+  color: #72fe88;
 }
 
 .it-num {
@@ -164,9 +212,16 @@
 }
 
 .it-mono,
-.it-pill--chip {
+.it-extend {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
+
+.it-icon--info {
+  color: #adc6ff;
+}
+
+/* —— 胶囊、键帽、按钮 —— */
 
 .it-pill {
   display: inline-flex;
@@ -175,7 +230,7 @@
   padding: 4px 12px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1;
   color: rgba(255, 255, 255, 0.5);
   white-space: nowrap;
@@ -185,6 +240,7 @@
 }
 
 .it-pill--active {
+  font-weight: 500;
   color: #fff;
   background: rgba(255, 255, 255, var(--ridge-pill-fill));
 }
@@ -195,10 +251,20 @@
   font-weight: 600;
 }
 
-.it-pill--chip {
-  padding: 4px var(--ridge-chip-pad);
-  font-size: 12px;
+.it-pill--pick {
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, var(--ridge-pill-fill));
+}
+
+.it-pill__esc {
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
 }
 
 .it-keycap {
@@ -207,59 +273,52 @@
   padding: 2px 6px;
   border-radius: var(--ridge-keycap-radius);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   color: rgba(255, 255, 255, var(--ridge-keycap-fg));
   background: rgba(255, 255, 255, var(--ridge-keycap-fill));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, var(--ridge-keycap-stroke));
 }
 
-.it-keycap--green {
-  padding: 2px var(--ridge-dl-chip-pad);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  color: #30d158;
-  background: rgba(48, 209, 88, 0.12);
-  box-shadow: inset 0 0 0 1px rgba(48, 209, 88, 0.42);
+.it-join-wing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .it-join {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1;
-  color: #fff;
+  color: #000;
   white-space: nowrap;
-  background: #0a84ff;
+  background: #fff;
 }
 
-.it-open {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ridge-dl-badge-gap);
-  padding: 0 var(--ridge-dl-badge-pad);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  color: #30d158;
-  white-space: nowrap;
+/* —— 下载进度 —— */
+
+.it-dl-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
 }
 
 .it-bar-slot {
   display: flex;
   flex: none;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .it-bar {
   display: block;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .it-bar i {
@@ -267,7 +326,7 @@
   height: 100%;
   border-radius: 999px;
   background: #fff;
-  transition: width 0.8s linear;
+  transition: width 0.12s linear;
 }
 
 .it-percent {
@@ -285,29 +344,44 @@
   right: 0;
 }
 
+/* —— 圆点、环、专注按钮 —— */
+
 .it-dot {
+  position: relative;
   flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: #ff453a;
-  animation: it-breathe 1.6s ease-in-out infinite;
+}
+
+.it-dot::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  content: "";
+  animation: it-pulse 1s ease-out infinite;
 }
 
 .it-dot--quiet {
   width: 4px;
   height: 4px;
-  background: rgba(255, 255, 255, 0.38);
-  animation: none;
+  background: rgba(255, 255, 255, 0.4);
 }
 
-@keyframes it-breathe {
-  0%,
-  100% {
-    opacity: 1;
+.it-dot--quiet::after {
+  content: none;
+}
+
+@keyframes it-pulse {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
   }
-  50% {
-    opacity: 0.35;
+  to {
+    opacity: 0;
+    transform: scale(2.15);
   }
 }
 
@@ -324,13 +398,186 @@
   inset: 0;
 }
 
+/* 环的描边压在路径上，外缘可以略微出框（App 侧不裁切）。 */
+.it-ring {
+  overflow: visible;
+}
+
+/* 外设图标：以来回摆动入场（App: PeripheralDeviceSwing，±12° 绕底边）。 */
+.it-device {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.95);
+  transform-origin: 50% 100%;
+  animation: it-swing 0.55s ease-in-out infinite alternate;
+}
+
+@keyframes it-swing {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+
+/* 会议名轮播（App: IslandCompactTitleMarquee，28pt/s、两段间距 28pt、起滚前停 1.4s）。 */
+.it-marquee {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  max-width: var(--ridge-marquee-cap);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+
+.it-marquee__track {
+  display: inline-flex;
+  gap: var(--ridge-marquee-gap);
+  animation: it-marquee 1s linear var(--ridge-marquee-hold) infinite;
+}
+
+/* 两段文案各占一半，滚一个文案宽 + 一道间距即回到起点。 */
+@keyframes it-marquee {
+  to {
+    transform: translateX(calc(-50% - var(--ridge-marquee-gap) / 2));
+  }
+}
+
+.it-marquee__ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+
+/* 量翼宽用的隐形占位：纵向排布，宽 = 各候选内容里的最宽者。 */
+.it-sizer {
+  position: absolute;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  visibility: hidden;
+}
+
+.it-extend {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px var(--ridge-chip-pad);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
 .it-stop {
   display: grid;
   flex: none;
   place-items: center;
   border-radius: 50%;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+/* —— 取色、内存、网络 —— */
+
+.it-pick-icon {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--ridge-title);
+}
+
+.it-pick-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0070eb;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.85);
+}
+
+.it-mem-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
   color: #fff;
-  background: rgba(255, 255, 255, 0.18);
+  background: #000;
+}
+
+.it-mem-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.it-mem-btn--ghost {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.it-mem-btn--solid {
+  color: #000;
+  background: #fff;
+}
+
+.it-net-left {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ridge-flush-icon-gap);
+  min-width: 64px;
+}
+
+.it-net-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.it-net-dot {
+  position: relative;
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+
+.it-net-dot::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(114, 254, 136, 0.35);
+  content: "";
+  filter: blur(2px);
+}
+
+.it-net-dot::after {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: #72fe88;
+  content: "";
 }
 
 /* —— 律动条与封面 —— */
@@ -377,14 +624,30 @@
 }
 
 .it-art {
+  position: relative;
   display: block;
   flex: none;
   overflow: hidden;
   background: linear-gradient(135deg, #ffb56b 0%, #ff5d8f 50%, #8a5cff 100%);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
 .it-art svg {
   display: block;
+}
+
+/* 展开态封面右下角的来源 App 图标。 */
+.it-art__badge {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  display: grid;
+  place-items: center;
+  width: 36%;
+  height: 36%;
+  border-radius: 22%;
+  background: linear-gradient(180deg, #fb5c74, #fa2d55);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.35);
 }
 
 /* —— 展开面板 —— */
@@ -395,6 +658,72 @@
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+}
+
+/* 展开态通知大面板（下载完成 / 本机电量）：内容最小宽 300pt、高 52pt，块间距 14pt。 */
+.it-notice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: var(--ridge-notice-min-w);
+  height: var(--ridge-notice-h);
+}
+
+.it-notice__meta {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.it-notice__title {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 20px;
+  color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.it-notice__sub {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 16px;
+  color: rgba(255, 255, 255, 0.62);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 下载完成：44 × 44 圆角 10 的缩略图（浅色文档图标）。 */
+.it-dl-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.it-dl-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+}
+
+/* 本机电池图标：外垫水平 10 / 垂直 8，底是状态色 22% 的圆角 12 光晕块。 */
+.it-bat-glyph {
+  display: inline-flex;
+  flex: none;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 69, 58, 0.22);
 }
 
 .it-panel__head {
@@ -408,18 +737,18 @@
 
 .it-meta {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   justify-content: flex-end;
   min-width: 0;
-  margin-left: 10px;
 }
 
 .it-title {
   overflow: hidden;
   font-size: var(--ridge-media-title-size);
   font-weight: 600;
-  line-height: 1.2;
-  color: var(--ridge-title);
+  line-height: 16px;
+  color: #fff;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -428,8 +757,8 @@
   overflow: hidden;
   font-size: var(--ridge-media-artist-size);
   font-weight: 500;
-  line-height: 1.2;
-  color: var(--ridge-secondary);
+  line-height: 14px;
+  color: rgba(255, 255, 255, 0.55);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -440,10 +769,10 @@
 }
 
 .it-time {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 10px;
+  font-weight: 600;
   line-height: 1;
-  color: var(--ridge-secondary);
+  color: rgba(255, 255, 255, 0.45);
   font-variant-numeric: tabular-nums;
 }
 
@@ -451,14 +780,15 @@
   flex: 1 1 auto;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .it-track i {
   display: block;
   height: 100%;
+  min-width: 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.55);
   transition: width 1s linear;
 }
 
@@ -468,21 +798,21 @@
   justify-content: space-between;
 }
 
+.it-transport__main {
+  display: flex;
+  align-items: center;
+}
+
 .it-btn {
   display: grid;
   flex: none;
   place-items: center;
-  border-radius: 50%;
+  color: #fff;
 }
 
-.it-btn--ghost {
-  color: rgba(255, 255, 255, 0.6);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.it-btn--solid {
-  color: #000;
-  background: rgba(255, 255, 255, 0.92);
+.it-btn--corner {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.081);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -492,7 +822,9 @@
 
   .island-content,
   .it-eq i,
-  .it-dot {
+  .it-dot::after,
+  .it-device,
+  .it-marquee__track {
     animation: none;
   }
 }

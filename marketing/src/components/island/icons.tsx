@@ -37,55 +37,30 @@ export function IconDownload({ size = 14, className }: IconProps) {
   );
 }
 
-export function IconCheckCircle({ size = 14, className, color = "#30d158" }: IconProps) {
+/** 「已复制」圆岛内容：板夹轮廓 15 × 17 + 右下角绿色对勾（App 的 SingleClipboardGlyph）。 */
+export function IconCopied() {
   return (
-    <svg {...base(size, className)}>
-      <circle cx="8" cy="8" r="7" fill={color} />
-      <path d="m4.9 8.2 2.1 2.1 4.1-4.3" stroke="#000" strokeOpacity="0.82" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width={32} height={32} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <g transform="translate(8.5 7.5)" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="1.8" y="3.74" width="11.4" height="12.58" rx="2.1" />
+        <rect x="4.05" y="0.68" width="6.9" height="3.06" rx="0.86" />
+      </g>
+      <g transform="translate(20 21)">
+        <circle cx="5.5" cy="5.5" r="5.5" fill="#6ffb85" />
+        <path d="m3.3 5.7 1.5 1.5 3.1-3.4" stroke="#000" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
     </svg>
   );
 }
 
-export function IconClipboardCheck({ size = 18, className }: IconProps) {
+/** 会议 App 图标：16pt 黑色圆角方块 + 白色摄像机 + 右下角绿点。 */
+export function IconMeetingApp() {
   return (
-    <svg {...base(size, className)}>
-      <path
-        d="M5.6 2.6h4.8a.9.9 0 0 1 .9.9v.7h1.1c.7 0 1.2.5 1.2 1.2v7.4c0 .7-.5 1.2-1.2 1.2H3.6a1.2 1.2 0 0 1-1.2-1.2V5.4c0-.7.5-1.2 1.2-1.2h1.1v-.7a.9.9 0 0 1 .9-.9Z"
-        stroke="currentColor"
-        strokeOpacity="0.85"
-        strokeWidth="1.2"
-      />
-      <path d="M6.3 2.6h3.4" stroke="currentColor" strokeOpacity="0.85" strokeWidth="1.2" strokeLinecap="round" />
-      <circle cx="11.3" cy="11.2" r="3.3" fill="#30d158" stroke="#000" strokeWidth="0.9" />
-      <path d="m9.9 11.2 1 1 1.9-2" stroke="#000" strokeOpacity="0.85" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-export function IconVideo({ size = 15, className, color = "#30d158" }: IconProps) {
-  return (
-    <svg {...base(size, className)} fill={color}>
-      <rect x="1.2" y="4" width="9.4" height="8" rx="2" />
-      <path d="M10.9 7.1 14.8 4.8v6.4l-3.9-2.3a.5.5 0 0 1 0-.9Z" />
-    </svg>
-  );
-}
-
-export function IconCalendar({ size = 15, className }: IconProps) {
-  return (
-    <svg {...base(size, className)} stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
-      <rect x="2.2" y="3.2" width="11.6" height="10.6" rx="2.2" />
-      <path d="M2.4 6.6h11.2M5.4 1.9v2.4M10.6 1.9v2.4" />
-      <rect x="5" y="8.6" width="2.2" height="2.2" rx="0.5" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-export function IconClock({ size = 15, className }: IconProps) {
-  return (
-    <svg {...base(size, className)} stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="8" cy="8" r="6.1" />
-      <path d="M8 4.6V8l2.3 1.5" />
+    <svg width={16} height={16} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect width="16" height="16" rx="4" fill="#000" />
+      <rect x="3.5" y="5" width="6" height="6" rx="1.4" fill="#fff" />
+      <path d="M9.9 7.2 12.5 5.4v5.2L9.9 8.8a.4.4 0 0 1 0-.6Z" fill="#fff" />
+      <circle cx="13" cy="13" r="1.5" fill="#30d158" />
     </svg>
   );
 }
@@ -99,15 +74,6 @@ export function IconEyedropper({ size = 15, className }: IconProps) {
   );
 }
 
-export function IconNoEntry({ size = 11, className }: IconProps) {
-  return (
-    <svg {...base(size, className)} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-      <circle cx="8" cy="8" r="5.8" />
-      <path d="m4.2 11.8 7.6-7.6" />
-    </svg>
-  );
-}
-
 export function IconStop({ size = 8, className }: IconProps) {
   return (
     <svg {...base(size, className)} fill="currentColor">
@@ -116,18 +82,86 @@ export function IconStop({ size = 8, className }: IconProps) {
   );
 }
 
-export function IconArrowRight({ size = 11, className }: IconProps) {
+export function IconLaptop({ size = 15, className, color }: IconProps) {
   return (
-    <svg {...base(size, className)} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 8h9.4M8.6 4.2 12.4 8l-3.8 3.8" />
+    <svg {...base(size, className)} fill={color ?? "currentColor"}>
+      <path d="M3.4 3.2h9.2a.9.9 0 0 1 .9.9v6.2H2.5V4.1a.9.9 0 0 1 .9-.9Z" />
+      <path d="M1.2 11.4h13.6a.5.5 0 0 1 .5.6c-.2.8-.9 1.3-1.7 1.3H2.4c-.8 0-1.5-.5-1.7-1.3a.5.5 0 0 1 .5-.6Z" />
     </svg>
   );
 }
 
-/** 专辑封面占位：渐变底 + 音符。 */
-export function Artwork({ size, className }: { size: number; className?: string }) {
+export function IconMemory({ size = 16, className }: IconProps) {
   return (
-    <span className={`it-art${className ? ` ${className}` : ""}`} style={{ width: size, height: size, borderRadius: size * 0.22 }}>
+    <svg {...base(size, className)} fill="currentColor">
+      <rect x="3.6" y="3.6" width="8.8" height="8.8" rx="1.3" />
+      <path
+        d="M5.4 1.4v1.6M8 1.4v1.6M10.6 1.4v1.6M5.4 13v1.6M8 13v1.6M10.6 13v1.6M1.4 5.4H3M1.4 8H3M1.4 10.6H3M13 5.4h1.6M13 8h1.6M13 10.6h1.6"
+        stroke="currentColor"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function IconBellSlash({ size = 12, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path
+        d="M8 2.2a3.6 3.6 0 0 0-3.6 3.6v2.3L3 10.4v.9h10v-.9l-1.4-2.3V5.8A3.6 3.6 0 0 0 8 2.2Zm-1.5 10.2a1.5 1.5 0 0 0 3 0Z"
+        fill="currentColor"
+      />
+      <path d="m2.6 2.6 10.8 10.8" stroke="#000" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="m2.6 2.6 10.8 10.8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconChart({ size = 12, className }: IconProps) {
+  return (
+    <svg {...base(size, className)} fill="currentColor">
+      <rect x="2.6" y="8" width="2.6" height="5.4" rx="0.6" />
+      <rect x="6.7" y="3" width="2.6" height="10.4" rx="0.6" />
+      <rect x="10.8" y="5.8" width="2.6" height="7.6" rx="0.6" />
+    </svg>
+  );
+}
+
+/** 完成对勾：绿色实心圆 + 深色对勾。 */
+export function IconCheck({ size = 17, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <circle cx="8" cy="8" r="7.2" fill="#30d158" />
+      <path d="m4.8 8.2 2.1 2.1 4.2-4.4" stroke="#000" strokeOpacity="0.85" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 下载完成面板缩略图里的文档图标（App: doc.fill，22pt）。 */
+export function IconDoc({ size = 22, className }: IconProps) {
+  return (
+    <svg {...base(size, className)} fill="currentColor">
+      <path d="M4 1.6h5.3v3.4h3.3v8.2a1.2 1.2 0 0 1-1.2 1.2H4a1.2 1.2 0 0 1-1.2-1.2V2.8A1.2 1.2 0 0 1 4 1.6Z" />
+      <path d="m10.3 1.9 2.9 2.9h-2.3a.6.6 0 0 1-.6-.6V1.9Z" />
+    </svg>
+  );
+}
+
+/** 下载完成面板右侧的白色对勾圆环（App: 46pt 框、Ø40 圆、线宽 2.5、18pt 粗体对勾）。 */
+export function IconCheckRing({ size = 46, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 46 46" fill="none" className={className} aria-hidden="true">
+      <circle cx="23" cy="23" r="20" stroke="#fff" strokeWidth="2.5" />
+      <path d="m15.6 23.6 5 5 9.9-10.8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 专辑封面占位：渐变底 + 音符；badge 为展开态右下角的来源 App 图标。 */
+export function Artwork({ size, badge = false }: { size: number; badge?: boolean }) {
+  return (
+    <span className="it-art" style={{ width: size, height: size, borderRadius: size * 0.22 }}>
       <svg viewBox="0 0 16 16" width="100%" height="100%" fill="none" aria-hidden="true">
         <path
           d="M6.2 11.4a1.5 1.5 0 1 1-1-1.4V4.6l6-1.3v5.9a1.5 1.5 0 1 1-1-1.4V5.1l-4 .9v5.4Z"
@@ -135,6 +169,16 @@ export function Artwork({ size, className }: { size: number; className?: string 
           fillOpacity="0.92"
         />
       </svg>
+      {badge && (
+        <span className="it-art__badge">
+          <svg viewBox="0 0 16 16" width="62%" height="62%" fill="none" aria-hidden="true">
+            <path
+              d="M6.2 11.4a1.5 1.5 0 1 1-1-1.4V4.6l6-1.3v5.9a1.5 1.5 0 1 1-1-1.4V5.1l-4 .9v5.4Z"
+              fill="#fff"
+            />
+          </svg>
+        </span>
+      )}
     </span>
   );
 }
@@ -153,7 +197,7 @@ export function IconPlaylist({ size = 18 }: IconProps) {
 export function IconBackward({ size = 22 }: IconProps) {
   return (
     <svg {...base(size)} fill="currentColor">
-      <path d="M8.6 8 2.2 3.6v8.8L8.6 8Zm7 0L9.2 3.6v8.8L15.6 8Z" />
+      <path d="M7.4 8 13.8 3.6v8.8L7.4 8Zm-7 0L6.8 3.6v8.8L.4 8Z" />
     </svg>
   );
 }
@@ -161,16 +205,30 @@ export function IconBackward({ size = 22 }: IconProps) {
 export function IconForward({ size = 22 }: IconProps) {
   return (
     <svg {...base(size)} fill="currentColor">
-      <path d="M7.4 8 13.8 3.6v8.8L7.4 8Zm-7 0L6.8 3.6v8.8L.4 8Z" />
+      <path d="M8.6 8 2.2 3.6v8.8L8.6 8Zm7 0L9.2 3.6v8.8L15.6 8Z" />
     </svg>
   );
 }
 
-export function IconPause({ size = 26 }: IconProps) {
+/** 暂停：两根竖条（App: 宽 0.135 × 高 0.44 × 间隙 0.08 × 画布边长）。 */
+export function IconPauseBars({ size = 64 }: IconProps) {
+  const barW = size * 0.135;
+  const barH = size * 0.44;
+  const gap = size * 0.08;
+  const radius = Math.min(barW / 2, 1.6);
+  const top = (size - barH) / 2;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} fill="currentColor" aria-hidden="true">
+      <rect x={size / 2 - gap / 2 - barW} y={top} width={barW} height={barH} rx={radius} />
+      <rect x={size / 2 + gap / 2} y={top} width={barW} height={barH} rx={radius} />
+    </svg>
+  );
+}
+
+export function IconPlay({ size = 16 }: IconProps) {
   return (
     <svg {...base(size)} fill="currentColor">
-      <rect x="3.4" y="2.4" width="3.2" height="11.2" rx="1" />
-      <rect x="9.4" y="2.4" width="3.2" height="11.2" rx="1" />
+      <path d="M4.5 2.6v10.8a.6.6 0 0 0 .9.5l8.4-5.4a.6.6 0 0 0 0-1L5.4 2.1a.6.6 0 0 0-.9.5Z" />
     </svg>
   );
 }

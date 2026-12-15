@@ -12,12 +12,12 @@
   --ridge-orb: 32px;
   --ridge-orb-gap: 2px;
   --ridge-wing-gap: 2px;
-  --ridge-capsule-wing-gap: 8px;
+  --ridge-capsule-wing-gap: 32px;
   --ridge-flush-radius: 14px;
   --ridge-flush-icon-gap: 8px;
 
   --ridge-capsule-top-gap: 4px;
-  --ridge-capsule-gap: 2px;
+  --ridge-capsule-gap: 4px;
   --ridge-capsule-h: 36px;
   --ridge-capsule-inset: 16px;
   --ridge-capsule-radius: 28px;
@@ -74,6 +74,16 @@
   --ridge-dl-badge-pad: 10px;
   --ridge-dl-badge-gap: 4px;
   --ridge-dl-chip-pad: 4px;
+
+  --ridge-notice-wing: 44px;
+  --ridge-notice-min-w: 300px;
+  --ridge-notice-h: 52px;
+  --ridge-notice-top-notch: 40px;
+  --ridge-notice-top-capsule: 44px;
+
+  --ridge-marquee-cap: 96px;
+  --ridge-marquee-gap: 28px;
+  --ridge-marquee-hold: 1.4s;
 
   --ridge-pill-fill: 0.18;
   --ridge-keycap-fg: 0.45;

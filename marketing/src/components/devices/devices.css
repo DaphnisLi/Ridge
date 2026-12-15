@@ -1,34 +1,59 @@
-/* 设备层：真实机身素材 + 模拟桌面。全景展示整台设备，近景裁到屏幕顶部。 */
+/* 设备层：只展示屏幕（细黑边 + 圆角），桌面与岛都画在同一个圆角矩形里。全景展示整块屏幕，近景裁到屏幕顶部。 */
 
 .device {
+  --k: 1;
   position: relative;
   width: 100%;
   margin: 0;
 }
 
-.device__frame {
+/* 屏幕本体：圆角同时裁切桌面层与岛层，四角不会溢出；外圈是机身黑边与高光。 */
+.device__screen {
   position: relative;
+  overflow: hidden;
   width: 100%;
+  border-radius: calc(14px * var(--k));
+  background: #000;
+  box-shadow:
+    0 0 0 calc(7px * var(--k)) #0b0b0d,
+    0 0 0 calc(8px * var(--k)) rgba(255, 255, 255, 0.16),
+    0 calc(36px * var(--k)) calc(80px * var(--k)) rgba(0, 0, 0, 0.42);
+}
+
+/* 指针落到岛上：整块屏幕以岛（顶部正中）为中心轻微放大，四周压暗。 */
+.device__zoom {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 0;
+  transition: transform 0.7s cubic-bezier(0.33, 1, 0.32, 1);
+}
+
+.device__screen[data-focus] .device__zoom {
+  transform: scale(1.16);
+}
+
+.device__dim {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(64% 52% at 50% 0%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 36%, rgba(0, 0, 0, 0.66) 100%);
+  transition: opacity 0.5s ease;
+}
+
+.device__screen[data-focus] .device__dim {
+  opacity: 1;
 }
 
 .device__layer {
   position: absolute;
-  overflow: hidden;
+  inset: 0;
 }
 
 .device__layer--desktop {
   z-index: 1;
   background: #000;
-}
-
-.device__art {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  user-select: none;
 }
 
 .device__layer--overlay {
@@ -43,69 +68,94 @@
   transform-origin: 0 0;
 }
 
-/* —— 机身投影 —— */
+/* —— 演示指针（逻辑 pt） —— */
 
-.device--macbook .device__shadow {
+.ptr {
   position: absolute;
-  z-index: 0;
-  right: 9%;
-  bottom: -2.2%;
-  left: 9%;
-  height: 7%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
-  filter: blur(10px);
+  z-index: 8;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transition: opacity 0.35s ease;
 }
 
-.device--display {
-  container-type: inline-size;
+.ptr--hidden {
+  opacity: 0;
 }
 
-.display-stand {
-  position: relative;
-  width: 100%;
-  height: 17cqw;
-}
-
-.display-stand__neck {
+.ptr__pos {
   position: absolute;
   top: 0;
-  left: 50%;
-  width: 15cqw;
-  height: 15.4cqw;
-  background: linear-gradient(90deg, #a7a9ae 0%, #dadbdf 18%, #f3f4f6 50%, #d3d5d9 82%, #9d9fa4 100%);
-  transform: translateX(-50%);
+  left: 0;
+  width: 20px;
+  height: 24px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+  transform: translate(calc(var(--x) - 2px), calc(var(--y) - 2px));
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: ptr-in 0.35s ease both;
 }
 
-.display-stand__neck::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.08) 26%, rgba(0, 0, 0, 0) 52%);
-  content: "";
+.ptr__arrow {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 4px 3px;
 }
 
-.display-stand__foot {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: 30cqw;
-  height: 2.3cqw;
-  border-radius: 0.9cqw 0.9cqw 0.3cqw 0.3cqw;
-  background: linear-gradient(180deg, #f6f7f9 0%, #d2d4d8 46%, #a2a4a9 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transform: translateX(-50%);
+.ptr__arrow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.display-stand__shadow {
+.ptr__ring {
   position: absolute;
-  bottom: -1.5cqw;
-  left: 50%;
-  width: 42cqw;
-  height: 3.6cqw;
+  top: -10px;
+  left: -10px;
+  width: 24px;
+  height: 24px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0));
-  filter: blur(0.5cqw);
-  transform: translateX(-50%);
+  opacity: 0;
+}
+
+.ptr.is-clicking .ptr__ring {
+  animation: ptr-ring 0.55s ease-out both;
+}
+
+.ptr.is-clicking .ptr__arrow {
+  animation: ptr-press 0.32s ease both;
+}
+
+@keyframes ptr-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ptr-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes ptr-press {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.84);
+  }
 }
 
 /* —— 模拟桌面（逻辑 pt） —— */
@@ -445,6 +495,156 @@
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.25);
   content: "";
+}
+
+/* —— 音乐窗口 —— */
+
+.music {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  color: #1d1d1f;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.22),
+    0 34px 80px rgba(0, 0, 0, 0.36),
+    0 6px 18px rgba(0, 0, 0, 0.2);
+}
+
+.music__toolbar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: #f4f4f6;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+}
+
+.music__transport {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  color: #3a3a3c;
+  transform: translate(-50%, -50%);
+}
+
+.music__play {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  transition: background-color 0.2s ease;
+}
+
+.music.is-playing .music__play {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.music__body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.music__sidebar {
+  flex: none;
+  width: 180px;
+  padding: 14px 8px;
+  background: #ececf0;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.08);
+}
+
+.music__glyph {
+  width: 14px;
+  height: 14px;
+  border-radius: 3.5px;
+  background: #fa2d55;
+}
+
+.music__main {
+  flex: 1 1 auto;
+  padding: 30px 34px;
+  background: #fff;
+}
+
+.music__hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 26px;
+}
+
+.music__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: 6px;
+}
+
+.music__title {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.music__artist {
+  margin-top: 4px;
+  font-size: 16px;
+  color: #6e6e73;
+}
+
+.music__bar {
+  overflow: hidden;
+  height: 5px;
+  margin-top: 22px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.music__bar i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 999px;
+  background: #fa2d55;
+  transition: width 7s linear;
+}
+
+.music.is-playing .music__bar i {
+  width: 56%;
+}
+
+.music__list {
+  margin-top: 28px;
+}
+
+.music__track {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.06);
+}
+
+.music__track.is-active {
+  font-weight: 600;
+  color: #d0143c;
+  background: rgba(250, 45, 85, 0.1);
+}
+
+.music__track-no {
+  width: 18px;
+  font-variant-numeric: tabular-nums;
+  color: #8e8e93;
 }
 
 /* —— 桌面图标 —— */

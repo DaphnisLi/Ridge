@@ -13,13 +13,13 @@
     "notchRightOrbDiameter": 32,
     "notchRightOrbGap": 2,
     "wingTipNotchSideGap": 2,
-    "capsuleWingTipCenterGap": 8,
+    "capsuleWingTipCenterGap": 32,
     "outerBottomRadius": 14,
     "iconLabelSpacing": 8
   },
   "capsule": {
     "topGap": 4,
-    "dualWingCenterGap": 2,
+    "dualWingCenterGap": 4,
     "syntheticNotchHeight": 36,
     "expandedContentInset": 16,
     "cornerRadiusFloor": 28
@@ -134,5 +134,18 @@
     "tabKeycapFill": 0.06,
     "tabKeycapStroke": 0.12,
     "tabKeycapRadius": 4
+  },
+  "notice": {
+    "peripheralWingWidth": 44,
+    "contentMinWidth": 300,
+    "contentHeight": 52,
+    "topInsetNotch": 40,
+    "topInsetCapsule": 44
+  },
+  "marquee": {
+    "titleCap": 96,
+    "speed": 28,
+    "gap": 28,
+    "holdSeconds": 1.4
   }
 }

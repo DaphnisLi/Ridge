@@ -1,4 +1,5 @@
 import { useI18n } from "../i18n";
+import { DownloadButton } from "./download/DownloadButton";
 import { BrandMark } from "./Header";
 
 export function Hero() {
@@ -10,9 +11,7 @@ export function Hero() {
         <h1>Ridge</h1>
         <p className="hero__lead">{dict.hero.lead}</p>
         <div className="hero__actions">
-          <a className="btn btn--primary" href="#notch">
-            {dict.hero.ctaPrimary}
-          </a>
+          <DownloadButton className="btn--primary" label={dict.hero.ctaPrimary} />
           <a className="btn" href="#pricing">
             {dict.hero.ctaSecondary}
           </a>
@@ -77,6 +76,13 @@ export function Pricing() {
               </li>
             ))}
           </ul>
+          <div className="price__actions">
+            <DownloadButton className="btn--primary" label={dict.pricing.download} />
+            <button type="button" className="btn" disabled>
+              {dict.pricing.buy}
+            </button>
+          </div>
+          <p className="price__note">{dict.pricing.trial}</p>
           <p className="price__note">{dict.pricing.note}</p>
         </div>
       </div>

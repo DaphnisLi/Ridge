@@ -178,9 +178,16 @@ button {
   letter-spacing: -0.01em;
 }
 
-.brand svg {
-  width: 22px;
-  height: 22px;
+.brand__icon {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+.site-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .nav {
@@ -285,6 +292,17 @@ button {
   background: var(--accent-hover);
 }
 
+.btn--sm {
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .hero__note {
   margin-top: 18px;
   font-size: 13px;
@@ -321,12 +339,17 @@ button {
   transform: translateX(-50%);
 }
 
+/* 近景下露出屏幕上沿的黑边，裁切框里才读得出这是一块屏。 */
+.stage--zoom .device__screen {
+  margin-top: calc(8px * var(--k));
+}
+
 .stage--notch.stage--zoom {
-  --device-k: 2.6;
+  --device-k: 2.2;
 }
 
 .stage--capsule.stage--zoom {
-  --device-k: 2.35;
+  --device-k: 2.2;
 }
 
 .player {
@@ -527,6 +550,14 @@ button {
   color: var(--accent);
 }
 
+.price__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 30px;
+}
+
 .price__note {
   margin-top: 26px;
   font-size: 13px;
@@ -638,11 +669,11 @@ button {
   }
 
   .stage--notch.stage--zoom {
-    --device-k: 3.8;
+    --device-k: 3.2;
   }
 
   .stage--capsule.stage--zoom {
-    --device-k: 3.4;
+    --device-k: 3.2;
   }
 
   .player__controls {

@@ -1,13 +1,19 @@
 import { useI18n } from "../i18n";
 import { LANGS, LANG_NAMES, type Lang } from "../i18n/types";
+import { DownloadButton } from "./download/DownloadButton";
 
-/** 品牌标：屏幕顶上一座岛。 */
+/** 品牌标：App 的真实图标（由已安装的 Ridge.app 导出，含 macOS 圆角底与投影）。 */
 export function BrandMark() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect width="24" height="24" rx="6" fill="currentColor" />
-      <path d="M6 0h12v5a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V0Z" fill="var(--bg)" />
-    </svg>
+    <img
+      className="brand__icon"
+      src={`${import.meta.env.BASE_URL}app-icon-64.png`}
+      srcSet={`${import.meta.env.BASE_URL}app-icon-64.png 1x, ${import.meta.env.BASE_URL}app-icon-180.png 2x, ${import.meta.env.BASE_URL}app-icon-512.png 3x`}
+      alt=""
+      width={26}
+      height={26}
+      draggable={false}
+    />
   );
 }
 
@@ -49,7 +55,10 @@ export function Header() {
           <a href="#pricing">{dict.nav.pricing}</a>
           <a href="#faq">{dict.nav.faq}</a>
         </nav>
-        <LangSwitch />
+        <div className="site-header__actions">
+          <DownloadButton className="btn--primary btn--sm" />
+          <LangSwitch />
+        </div>
       </div>
     </header>
   );

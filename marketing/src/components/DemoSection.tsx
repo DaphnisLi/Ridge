@@ -38,9 +38,13 @@ export function DemoSection({ id, mode, copy, demo, view, onView }: Props) {
   const activeRef = useRef<HTMLButtonElement>(null);
   const scene = dict.scenes[demo.scene.id];
   const deviceProps = {
-    scene: demo.scene.id,
+    island: demo.island,
     hovered: demo.hovered,
     toggled: demo.toggled,
+    pointer: demo.pointer,
+    clickSeq: demo.clickSeq,
+    window: demo.window,
+    playing: demo.playing,
     label: mode === "notch" ? dict.a11y.stageNotch : dict.a11y.stageCapsule,
   };
 

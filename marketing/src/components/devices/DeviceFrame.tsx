@@ -1,92 +1,88 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { SceneId } from "../../demo/scenes";
-import tokens from "../../styles/tokens.generated.json";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { DESK_W } from "../../demo/layout";
+import type { DeskWindow, IslandState, PointerSpot } from "../../demo/scenes";
 import { IslandDemo, type IslandMode } from "../island/IslandDemo";
 import { DesktopScreen } from "./DesktopScreen";
+import { Pointer } from "./Pointer";
 import "./devices.css";
 
-/** 两种设备共用同一逻辑宽度，岛的相对大小才有可比性。 */
-export const DESK_W = 1512;
+/** 演示用刘海（逻辑 pt）：真实的 14 英寸 MacBook Pro 是 172 × 32。 */
+const NOTCH_W = 172;
+const NOTCH_H = 32;
 
 type Props = {
   mode: IslandMode;
-  /** 机身素材。 */
-  art: string;
-  /** 机身素材宽高比。 */
-  aspect: number;
-  /** 屏幕挖孔相对机身素材的位置与大小（百分比，量自素材）。 */
-  screen: { left: number; top: number; width: number; height: number };
-  /** 屏幕的逻辑高度（pt）。 */
+  /** 屏幕逻辑高度（pt）。 */
   deskHeight: number;
   label: string;
-  className: string;
-  scene: SceneId;
+  className?: string;
+  island: IslandState;
   hovered: boolean;
   toggled: boolean;
-  children?: ReactNode;
+  pointer: PointerSpot;
+  clickSeq: number;
+  window: DeskWindow;
+  playing: boolean;
 };
 
-export function DeviceFrame({
-  mode,
-  art,
-  aspect,
-  screen,
-  deskHeight,
-  label,
-  className,
-  scene,
-  hovered,
-  toggled,
-  children,
-}: Props) {
+/**
+ * 只展示屏幕：外框是带圆角的屏幕本身，桌面层与岛层都画在同一个圆角矩形里，四角不会溢出。
+ * 指针落到岛上时，整块屏幕以岛为中心轻微放大并压暗四周，把焦点聚到岛上。
+ */
+export function DeviceFrame({ mode, deskHeight, label, className = "", ...demo }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [scale, setScale] = useState(0);
 
   useLayoutEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return;
-    const update = () => setScale(((frame.clientWidth * screen.width) / 100 / DESK_W));
+    const el = frameRef.current;
+    if (!el) return;
+    const update = () => {
+      const width = el.clientWidth;
+      if (width > 0) setScale(width / DESK_W);
+    };
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(frame);
+    observer.observe(el);
     return () => observer.disconnect();
-  }, [screen.width]);
+  }, []);
 
-  const rect: CSSProperties = {
-    left: `${screen.left}%`,
-    top: `${screen.top}%`,
-    width: `${screen.width}%`,
-    height: `${screen.height}%`,
-  };
-  const scaled: CSSProperties = {
-    width: DESK_W,
-    height: deskHeight,
-    transform: `scale(${scale})`,
-  };
+  const scaled: CSSProperties = { width: DESK_W, height: deskHeight, transform: `scale(${scale})` };
 
   return (
-    <figure className={`device ${className}`} role="img" aria-label={label}>
-      <div className="device__frame" ref={frameRef} style={{ aspectRatio: aspect }}>
-        {/* 桌面在机身素材之下：素材的屏框与圆角把桌面裁成屏幕形状 */}
-        <div className="device__layer device__layer--desktop" style={rect}>
-          <DesktopScreen mode={mode} width={DESK_W} height={deskHeight} scale={scale} />
-        </div>
-        <img className="device__art" src={art} alt="" draggable={false} />
-        {/* 硬件刘海、岛与屏幕反光在机身素材之上 */}
-        <div className="device__layer device__layer--overlay" style={rect}>
-          <div className="device__scale" style={scaled}>
-            {mode === "notch" && (
-              <div
-                className="hw-notch"
-                style={{ width: tokens.geometry.notchWidth, height: tokens.geometry.notchHeight }}
-              />
-            )}
-            <IslandDemo mode={mode} scene={scene} hovered={hovered} toggled={toggled} />
-            <div className="desk__glare" />
+    <figure
+      className={`device ${className}`.trim()}
+      role="img"
+      aria-label={label}
+      style={{ "--k": scale } as CSSProperties}
+    >
+      <div
+        className="device__screen"
+        ref={frameRef}
+        data-focus={demo.hovered || undefined}
+        style={{ aspectRatio: `${DESK_W} / ${deskHeight}` }}
+      >
+        <div className="device__zoom">
+          <div className="device__layer device__layer--desktop">
+            <DesktopScreen
+              mode={mode}
+              width={DESK_W}
+              height={deskHeight}
+              scale={scale}
+              window={demo.window}
+              playing={demo.playing}
+            />
+          </div>
+          <div className="device__dim" />
+          <div className="device__layer device__layer--overlay">
+            <div className="device__scale" style={scaled}>
+              {mode === "notch" && <div className="hw-notch" style={{ width: NOTCH_W, height: NOTCH_H }} />}
+              <IslandDemo mode={mode} island={demo.island} hovered={demo.hovered} toggled={demo.toggled} />
+              <Pointer spot={demo.pointer} clickSeq={demo.clickSeq} />
+              <div className="desk__glare" />
+            </div>
           </div>
         </div>
       </div>
-      {children}
     </figure>
   );
 }

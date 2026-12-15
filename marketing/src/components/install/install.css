@@ -1,0 +1,516 @@
+/* 安装引导页：DMG 窗口示意 + 循环拖拽演示（5.2s 一轮）。深浅色跟随全局 token。 */
+
+.install {
+  --dmg-bg: #fbfbfd;
+  --dmg-bar: #ececef;
+  --dmg-line: rgba(0, 0, 0, 0.1);
+  --dmg-arrow: #9a9aa0;
+  padding: clamp(48px, 8vw, 96px) 0 clamp(56px, 8vw, 96px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .install {
+    --dmg-bg: #1e1e20;
+    --dmg-bar: #2a2a2c;
+    --dmg-line: rgba(255, 255, 255, 0.1);
+    --dmg-arrow: #6e6e73;
+  }
+}
+
+.install__head {
+  max-width: 640px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.install__head h1 {
+  font-size: clamp(34px, 5vw, 52px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.install__head p {
+  margin-top: 14px;
+  font-size: clamp(16px, 1.6vw, 19px);
+  color: var(--text-2);
+}
+
+.dmg {
+  width: min(620px, 100%);
+  margin: clamp(32px, 5vw, 48px) auto 0;
+  border-radius: 14px;
+  background: var(--dmg-bg);
+  box-shadow:
+    0 0 0 1px var(--dmg-line),
+    0 30px 70px rgba(0, 0, 0, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.dmg__bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 14px 14px 0 0;
+  background: var(--dmg-bar);
+  box-shadow: inset 0 -1px 0 var(--dmg-line);
+}
+
+.dmg__lights {
+  display: flex;
+  gap: 8px;
+}
+
+.dmg__lights i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.dmg__lights i:nth-child(2) {
+  background: #febc2e;
+}
+
+.dmg__lights i:nth-child(3) {
+  background: #28c840;
+}
+
+.dmg__title {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.dmg__body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  padding: clamp(36px, 7vw, 64px) clamp(16px, 6vw, 56px);
+}
+
+.dmg__slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dmg__app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  animation: dmg-drag 5.2s cubic-bezier(0.45, 0.05, 0.2, 1) infinite both;
+  transition:
+    transform 0.3s ease,
+    opacity 0.3s ease;
+}
+
+.dmg__app:focus-visible {
+  outline: none;
+}
+
+.dmg__app:focus-visible .dmg__icon {
+  border-radius: 26px;
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.dmg__icon {
+  position: relative;
+  display: block;
+  width: 112px;
+  height: 112px;
+}
+
+.dmg__icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.dmg__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* 被拖动的图标不带走名称：拖动期间名称淡出，不与文件夹名称叠在一起。 */
+.dmg__app .dmg__label {
+  animation: dmg-label 5.2s ease infinite both;
+}
+
+.dmg__arrow {
+  width: 48px;
+  height: 24px;
+  color: var(--dmg-arrow);
+  animation: dmg-arrow 5.2s ease infinite both;
+}
+
+.dmg__folder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 22px;
+  animation: dmg-target 5.2s ease infinite both;
+}
+
+.dmg__folder > svg {
+  width: 96px;
+  height: 80px;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.18));
+}
+
+.dmg__folder-mark {
+  font-family: var(--font);
+  font-size: 30px;
+  font-weight: 700;
+  fill: #fff;
+}
+
+.dmg__check {
+  position: absolute;
+  right: 4px;
+  bottom: 8px;
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+  animation: dmg-check 5.2s ease infinite both;
+}
+
+.dmg__check svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dmg__pointer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 24px;
+  margin: -3px 0 0 -4px;
+  pointer-events: none;
+  transform-origin: 4px 3px;
+  animation: dmg-pointer 5.2s ease-in-out infinite both;
+}
+
+.dmg__pointer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+/* —— 循环演示：靠近 → 按下 → 拖到文件夹 → 松手 → 复位 —— */
+
+@keyframes dmg-drag {
+  0%,
+  14% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(0, -6px) scale(1.05);
+  }
+  58%,
+  66% {
+    opacity: 1;
+    transform: translate(var(--drag), -6px) scale(1.05);
+  }
+  74% {
+    opacity: 0;
+    transform: translate(var(--drag), 0) scale(0.45);
+  }
+  75%,
+  88% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes dmg-pointer {
+  0% {
+    opacity: 0;
+    transform: translate(-64px, 56px) scale(1);
+  }
+  5% {
+    opacity: 1;
+  }
+  14%,
+  18% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  21% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.86);
+  }
+  27%,
+  62% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  66% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.86);
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes dmg-target {
+  0%,
+  52% {
+    background-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+  }
+  60%,
+  72% {
+    background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  82%,
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes dmg-check {
+  0%,
+  68% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  74%,
+  88% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes dmg-arrow {
+  0%,
+  18% {
+    opacity: 1;
+  }
+  30%,
+  88% {
+    opacity: 0.28;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes dmg-label {
+  0%,
+  14% {
+    opacity: 1;
+  }
+  20%,
+  88% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* —— 手动拖拽 / 已放入 —— */
+
+.dmg[data-dragging] .dmg__app,
+.dmg[data-dragging] .dmg__pointer,
+.dmg[data-dragging] .dmg__arrow,
+.dmg[data-dragging] .dmg__folder,
+.dmg[data-dragging] .dmg__check,
+.dmg[data-returning] .dmg__app,
+.dmg[data-returning] .dmg__pointer,
+.dmg[data-returning] .dmg__arrow,
+.dmg[data-returning] .dmg__folder,
+.dmg[data-returning] .dmg__check {
+  animation: none;
+}
+
+/* 拖拽中图标紧跟指针（不做缓动），松手没放上才过渡回原位。 */
+.dmg[data-dragging] .dmg__app {
+  position: relative;
+  z-index: 2;
+  cursor: grabbing;
+  transition: none;
+}
+
+.dmg[data-dragging] .dmg__icon img {
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.28));
+  transform: scale(1.05);
+}
+
+.dmg[data-dragging] .dmg__pointer {
+  opacity: 0;
+}
+
+.dmg[data-dragging] .dmg__app .dmg__label,
+.dmg[data-returning] .dmg__app .dmg__label,
+.dmg[data-dropped] .dmg__app .dmg__label {
+  opacity: 0;
+  animation: none;
+}
+
+.dmg[data-over] .dmg__folder,
+.dmg[data-dropped] .dmg__folder {
+  background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.dmg[data-dropped] .dmg__app,
+.dmg[data-dropped] .dmg__pointer,
+.dmg[data-dropped] .dmg__arrow,
+.dmg[data-dropped] .dmg__folder,
+.dmg[data-dropped] .dmg__check {
+  animation: none;
+}
+
+.dmg[data-dropped] .dmg__app {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dmg[data-dropped] .dmg__pointer {
+  opacity: 0;
+}
+
+.dmg[data-dropped] .dmg__arrow {
+  opacity: 0.28;
+}
+
+.dmg[data-dropped] .dmg__check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* —— 步骤 —— */
+
+.install__status {
+  min-height: 1.5em;
+  margin-top: 18px;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.install__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  max-width: 920px;
+  margin: clamp(40px, 6vw, 64px) auto 0;
+  list-style: none;
+  counter-reset: install-step;
+}
+
+.install__steps li {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  counter-increment: install-step;
+}
+
+.install__steps li::before {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  content: "0" counter(install-step);
+}
+
+.install__steps h2 {
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.install__steps p {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.install__back {
+  display: block;
+  width: max-content;
+  margin: clamp(32px, 5vw, 48px) auto 0;
+  font-size: 15px;
+  color: var(--accent);
+}
+
+.install__back:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .install__steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dmg__icon,
+  .dmg__folder {
+    width: 88px;
+    height: 88px;
+  }
+
+  .dmg__folder > svg {
+    width: 76px;
+    height: 63px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dmg__app,
+  .dmg__app .dmg__label,
+  .dmg__pointer,
+  .dmg__arrow,
+  .dmg__folder,
+  .dmg__check {
+    animation: none;
+  }
+
+  .dmg__app {
+    transition: none;
+  }
+
+  .dmg__pointer {
+    opacity: 0;
+  }
+}
