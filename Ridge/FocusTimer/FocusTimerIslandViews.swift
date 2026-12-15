@@ -234,8 +234,8 @@ struct FocusTimerStandbyView: View {
     }
 
     private var fullStandbyBody: some View {
-        // 收缩：左环 | 右时长（倒计时 / 加时 / 正计时一致）。
-        // 展开（指针在岛上）：左环 + 时长（+ 正计时暂停钮）| 右 `+Nm` + 结束 / 结束钮。
+        // 收缩：左翼进度环居中 | 右翼时长居中（左右翼等宽，翼宽以时长宽为准）。
+        // 展开（指针在岛上）：左翼只放加时 / 暂停钮 | 右翼只放结束钮；翼宽沿用收缩态，岛不缩不扩。
         // 两侧内容贴刘海 2pt、整行贴内容；壳宽由 `NotchGeometry.focusTimer*StandbyWidth` 同口径给出。
         IslandNotchWingTipRow(
             centerClearWidth: IslandChrome.wingTipCenterClearWidth(
@@ -256,57 +256,54 @@ struct FocusTimerStandbyView: View {
             AppLog.debug("FocusTimer", "满岛待命边距", [
                 "notchGap": Int(IslandChrome.wingTipNotchSideGap),
                 "countUp": isCountUp,
-                "clock": clockText
+                "clock": clockText,
+                "slotW": Int(slotWidth)
             ])
         }
+    }
+
+    /// 单翼宽：与 `NotchGeometry.focusTimer*StandbyWidth` 同源（壳宽公式与排布同口径）。
+    private var slotWidth: CGFloat {
+        isCountUp
+            ? NotchGeometry.focusTimerCountUpSlotWidth()
+            : NotchGeometry.focusTimerStandbySlotWidth(
+                remainingSeconds: snapshot.remainingSeconds,
+                extendStepMinutes: extendStepMinutes
+            )
     }
 
     @ViewBuilder
     private var standbyLeftCluster: some View {
         if showsStandbyActions {
             if isCountUp {
-                HStack(spacing: NotchGeometry.focusTimerStandbyClusterSpacing) {
-                    progressRing
-                    clockLabel
-                    FocusTimerStandbyPauseButton(
-                        isPaused: snapshot.isPaused,
-                        action: onTogglePause,
-                        onPressingChanged: pinStandbyPressing
-                    )
-                    .padding(.leading, NotchGeometry.focusTimerCountUpActionSpacing - NotchGeometry.focusTimerStandbyClusterSpacing)
-                }
+                FocusTimerStandbyPauseButton(
+                    isPaused: snapshot.isPaused,
+                    action: onTogglePause,
+                    onPressingChanged: pinStandbyPressing
+                )
+                .frame(width: slotWidth, alignment: .center)
             } else {
-                HStack(spacing: NotchGeometry.focusTimerStandbyClusterSpacing) {
-                    progressRing
-                    clockLabel
-                }
+                FocusTimerStandbyExtendButton(
+                    minutes: extendStepMinutes,
+                    action: onExtend,
+                    onPressingChanged: pinStandbyPressing
+                )
+                .frame(width: slotWidth, alignment: .center)
             }
         } else {
             progressRing
+                .frame(width: slotWidth, alignment: .center)
         }
     }
 
     @ViewBuilder
     private var standbyRightCluster: some View {
         if showsStandbyActions {
-            if isCountUp {
-                FocusTimerStandbyStopButton(
-                    action: onFinishEarly,
-                    onPressingChanged: pinStandbyPressing
-                )
-            } else {
-                HStack(spacing: NotchGeometry.focusTimerStandbyClusterSpacing) {
-                    FocusTimerStandbyExtendButton(
-                        minutes: extendStepMinutes,
-                        action: onExtend,
-                        onPressingChanged: pinStandbyPressing
-                    )
-                    FocusTimerStandbyStopButton(
-                        action: onFinishEarly,
-                        onPressingChanged: pinStandbyPressing
-                    )
-                }
-            }
+            FocusTimerStandbyStopButton(
+                action: onFinishEarly,
+                onPressingChanged: pinStandbyPressing
+            )
+            .frame(width: slotWidth, alignment: .center)
         } else {
             clockLabel
         }
@@ -322,14 +319,31 @@ struct FocusTimerStandbyView: View {
         )
     }
 
+    @ViewBuilder
     private var clockLabel: some View {
-        Text(clockText)
-            .font(.system(size: 15, weight: .semibold, design: .monospaced))
-            .foregroundStyle(Color.white)
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(1)
-            .fixedSize(horizontal: true, vertical: false)
+        if isCountUp {
+            // 正计时：翼宽恒按「分:秒」档；出小时后时长在翼宽内横向滚动，岛宽不变。
+            IslandCompactTitleMarquee(
+                text: clockText,
+                animated: true,
+                visibleWidth: slotWidth,
+                fontSize: 15,
+                fontWeight: .semibold,
+                fontDesign: .monospaced,
+                foreground: Color.white,
+                alignment: .center,
+                logTag: "FocusTimer"
+            )
+        } else {
+            Text(clockText)
+                .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Color.white)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(width: slotWidth, alignment: .center)
+        }
     }
 
     private func pinStandbyPressing(_ pressing: Bool) {

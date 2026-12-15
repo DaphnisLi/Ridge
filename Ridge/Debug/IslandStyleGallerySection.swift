@@ -4,7 +4,7 @@ import SwiftUI
 /// 岛测试台各组件卡内嵌的样式样张（与调试按钮同卡）。
 /// 点击样张经 `IslandTestHarness` 投真岛。仅 DEBUG。
 enum IslandTestLabGalleryComponent: String, CaseIterable {
-    case meeting, ai, move, ram, peripheral, macBattery
+    case meeting, ai, move, ram, peripheral, macBattery, networkLink
     case systemFocus, download, capture, media, focus, worldStocks, deck
 }
 
@@ -30,6 +30,7 @@ struct IslandTestLabGallerySamples: View {
         case .ram: tipRAMRows
         case .peripheral: tipPeripheralRows
         case .macBattery: tipMacBatteryRows
+        case .networkLink: tipNetworkLinkRows
         case .systemFocus: tipSystemFocusRows
         case .download: tipDownloadCompleteRows
         case .capture: tipCaptureRows
@@ -54,6 +55,16 @@ struct IslandTestLabGallerySamples: View {
                         .padding(.horizontal, IslandChrome.contentHorizontal)
                         .padding(.bottom, IslandChrome.compactTipBottom)
                 }
+                tipCell(
+                    label: L10n.TestLab.galleryLabelExpanded(urgency.stageTitle),
+                    onTap: { harness.presentMeetingTip(urgency: urgency) }
+                ) {
+                    // 展开态（指针在岛上）：左会议名 · 右入会钮。
+                    MeetingIslandCardView.previewSample(urgency: urgency, compact: false)
+                        .environment(\.islandPointerInside, true)
+                        .padding(.horizontal, IslandChrome.contentHorizontal)
+                        .padding(.bottom, IslandChrome.compactTipBottom)
+                }
                 flushCell(
                     label: pairedLabel(urgency.stageTitle, half: true),
                     onTap: { harness.presentPeninsulaMeetingWithMedia(urgency: urgency) }
@@ -70,21 +81,29 @@ struct IslandTestLabGallerySamples: View {
 
     private var tipPeripheralRows: some View {
         // 外设非半岛五员：仅整岛，不画假半岛半翼。
+        // 接入 = 展开态大面板；低电 / 满电 = 收缩态翼 tip（接入的收缩态只在双槽出现）。
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
             tipCell(
-                label: L10n.PeripheralTip.connectBadge,
+                label: L10n.TestLab.galleryLabelExpanded(L10n.PeripheralTip.connectBadge),
+                stageMinHeight: 110,
+                onTap: { harness.presentPeripheralTip(style: .connect) }
+            ) {
+                PeripheralBatteryNoticeCard.previewSample(style: .connect, compact: false)
+            }
+            tipCell(
+                label: L10n.TestLab.galleryLabelCompact(L10n.PeripheralTip.connectBadge),
                 onTap: { harness.presentPeripheralTip(style: .connect) }
             ) {
                 PeripheralBatteryNoticeCard.previewSample(style: .connect, compact: true)
             }
             tipCell(
-                label: L10n.TestLab.galleryPeripheralFull,
+                label: L10n.TestLab.galleryLabelCompact(L10n.TestLab.galleryPeripheralFull),
                 onTap: { harness.presentPeripheralTip(style: .full) }
             ) {
                 PeripheralBatteryNoticeCard.previewSample(style: .full, compact: true)
             }
             tipCell(
-                label: L10n.TestLab.galleryPeripheralLow,
+                label: L10n.TestLab.galleryLabelCompact(L10n.TestLab.galleryPeripheralLow),
                 onTap: { harness.presentPeripheralTip(style: .low) }
             ) {
                 PeripheralBatteryNoticeCard.previewSample(style: .low, compact: true)
@@ -92,32 +111,57 @@ struct IslandTestLabGallerySamples: View {
         }
     }
 
+    private var macBatteryKinds: [(MacBatteryNotice.Kind, String)] {
+        [
+            (.charging, L10n.TestLab.galleryMacBatteryCharging),
+            (.full, L10n.TestLab.galleryMacBatteryFull),
+            (.low, L10n.TestLab.galleryMacBatteryLow),
+            (.unplugged, L10n.TestLab.galleryMacBatteryUnplug)
+        ]
+    }
+
     private var tipMacBatteryRows: some View {
+        // 单独上岛 = 展开态大面板；双槽 / 库卡 = 收缩态（左白字 · 右状态图标）。
         galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
-            tipCell(
-                label: L10n.TestLab.galleryMacBatteryCharging,
-                onTap: { harness.presentMacBatteryTip(kind: .charging) }
-            ) {
-                MacBatteryNoticeCard.previewSample(kind: .charging, compact: true)
+            ForEach(macBatteryKinds, id: \.0) { kind, title in
+                tipCell(
+                    label: L10n.TestLab.galleryLabelExpanded(title),
+                    stageMinHeight: 110,
+                    onTap: { harness.presentMacBatteryTip(kind: kind) }
+                ) {
+                    MacBatteryNoticeCard.previewSample(kind: kind, compact: false)
+                }
+                tipCell(
+                    label: L10n.TestLab.galleryLabelCompact(title),
+                    onTap: { harness.presentMacBatteryTip(kind: kind) }
+                ) {
+                    MacBatteryNoticeCard.previewSample(kind: kind, compact: true)
+                }
             }
-            tipCell(
-                label: L10n.TestLab.galleryMacBatteryFull,
-                onTap: { harness.presentMacBatteryTip(kind: .full) }
-            ) {
-                MacBatteryNoticeCard.previewSample(kind: .full, compact: true)
+        }
+    }
+
+    private var tipNetworkLinkRows: some View {
+        // 网络 / VPN：满岛翼 tip（左右等宽，名称展不开则轮播）。
+        galleryRow(title: L10n.TestLab.sectionStates, columns: 2) {
+            ForEach(NetworkLinkTipKind.allCases, id: \.rawValue) { kind in
+                tipCell(
+                    label: networkKindTitle(kind),
+                    onTap: { harness.presentNetworkLinkTip(kind: kind) }
+                ) {
+                    NetworkLinkNoticeCard.previewSample(kind: kind, compact: true)
+                }
             }
-            tipCell(
-                label: L10n.TestLab.galleryMacBatteryLow,
-                onTap: { harness.presentMacBatteryTip(kind: .low) }
-            ) {
-                MacBatteryNoticeCard.previewSample(kind: .low, compact: true)
-            }
-            tipCell(
-                label: L10n.TestLab.galleryMacBatteryUnplug,
-                onTap: { harness.presentMacBatteryTip(kind: .unplugged) }
-            ) {
-                MacBatteryNoticeCard.previewSample(kind: .unplugged, compact: true)
-            }
+        }
+    }
+
+    private func networkKindTitle(_ kind: NetworkLinkTipKind) -> String {
+        switch kind {
+        case .wifiConnected: return L10n.TestLab.networkLinkTipWifiOn
+        case .wiredConnected: return L10n.TestLab.networkLinkTipWiredOn
+        case .vpnConnected: return L10n.TestLab.networkLinkTipVPNOn
+        case .wifiDisconnected: return L10n.TestLab.networkLinkTipWifiOff
+        case .vpnDisconnected: return L10n.TestLab.networkLinkTipVPNOff
         }
     }
 
@@ -165,13 +209,16 @@ struct IslandTestLabGallerySamples: View {
                 )
             }
             tipCell(
-                label: pairedLabel(L10n.TestLab.galleryDownloadComplete, half: false),
+                label: L10n.TestLab.galleryLabelExpanded(L10n.TestLab.galleryDownloadComplete),
+                stageMinHeight: 110,
                 onTap: { harness.presentDownloadCompleteSample() }
             ) {
-                DownloadCompactStandbyView.previewSample(
-                    fileName: "Docker.raw",
-                    phase: .completed
-                )
+                // 完成 = 展开态大面板（程序展开，不依赖悬停）；整岛只此一态。
+                let insets = IslandChrome.insets(for: .notice, notchHeight: 32)
+                DownloadCompletedExpandedView.previewSample()
+                    .padding(.top, insets.top)
+                    .padding(.horizontal, insets.horizontal)
+                    .padding(.bottom, insets.bottom)
             }
             flushCell(
                 label: pairedLabel(L10n.TestLab.galleryDownloadComplete, half: true),
@@ -326,6 +373,18 @@ struct IslandTestLabGallerySamples: View {
                 ForEach(countdownPreviewTabs) { tab in
                     focusPreviewCell(tab)
                 }
+                panelCell(
+                    label: L10n.TestLab.galleryLabelExpanded(L10n.FocusTimer.phaseStandby),
+                    maxWidth: SettingsIslandPreviewWidth.standby,
+                    hugs: false,
+                    onTap: { harness.focusApplyPreviewTab(.standby) }
+                ) {
+                    // 展开态（指针在岛上）：左 `+Nm` · 右结束钮，岛宽不变。
+                    FocusTimerStandbyView(snapshot: .runningStandbyPreview, extendStepMinutes: 5)
+                        .environment(\.islandPointerInside, true)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                }
                 flushCell(
                     label: L10n.TestLab.galleryFocusPeninsula,
                     onTap: { harness.comboMediaPlusFocus() }
@@ -340,6 +399,18 @@ struct IslandTestLabGallerySamples: View {
             galleryRow(title: L10n.TestLab.focusCountUpSection, columns: 2) {
                 ForEach(countUpPreviewTabs) { tab in
                     focusPreviewCell(tab)
+                }
+                panelCell(
+                    label: L10n.TestLab.galleryLabelExpanded(L10n.FocusTimer.phaseCountUp),
+                    maxWidth: SettingsIslandPreviewWidth.standby,
+                    hugs: false,
+                    onTap: { harness.focusApplyPreviewTab(.countUp) }
+                ) {
+                    // 展开态（指针在岛上）：左暂停 · 右结束钮，岛宽不变。
+                    FocusTimerStandbyView(snapshot: .countUpPreview, extendStepMinutes: 5)
+                        .environment(\.islandPointerInside, true)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
                 }
             }
         }

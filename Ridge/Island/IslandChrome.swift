@@ -89,6 +89,25 @@ enum IslandChrome {
         return CGSize(width: width, height: height)
     }
 
+    /// 展开态通知大面板（外设接入 / 本机电量 / 下载完成）内容区高度：
+    /// 大图标或缩略图 + 两行文案（标题 + 副标题）一排。
+    static let expandedNoticeContentHeight: CGFloat = 52
+    /// 展开态通知大面板的最小内容宽（图标 + 文案 + 右侧环 / 图标）。
+    static let expandedNoticeMinContentWidth: CGFloat = 300
+
+    /// 展开态通知大面板上岛前预备尺寸：内容自撑后由 `reportIslandPanelSize` 覆盖；
+    /// 此处只防 Preference 未到时壳卡在刘海宽 / 刘海高。
+    static func preparedExpandedNoticePanelSize(
+        notchWidth: CGFloat,
+        notchHeight: CGFloat
+    ) -> CGSize {
+        let height = noticeTopInset(notchHeight: notchHeight)
+            + expandedNoticeContentHeight
+            + contentBottom
+        let width = max(notchWidth, expandedNoticeMinContentWidth) + horizontalInsetTotal
+        return CGSize(width: width, height: height)
+    }
+
     /// 「已复制」圆岛上岛前强制尺寸（Ø32）；须先于换皮写入。
     static func preparedNotchRightOrbPanelSize() -> CGSize {
         CGSize(width: notchRightOrbDiameter, height: notchRightOrbDiameter)
@@ -107,8 +126,9 @@ enum IslandChrome {
     /// 翼 tip / 半岛内容相对刘海左右缘的空隙（PRODUCT：翼内 padding，勿贴死硬件圆角）。
     static let wingTipNotchSideGap: CGFloat = 2
 
-    /// 胶囊态翼 tip 左右内容之间的中缝（无刘海，两簇并成一颗时用；比双翼半岛中缝宽，避免同壳内两簇贴死）。
-    static let capsuleWingTipCenterGap: CGFloat = 16
+    /// 胶囊态翼 tip 左右内容之间的中缝（无刘海，两簇并成一颗时用）。
+    /// 原 8 → 16 → 现按用户要求扩大二倍至 32。
+    static let capsuleWingTipCenterGap: CGFloat = 32
 
     /// 翼 tip / 终局满岛中空：内置=刘海宽；外接胶囊单 tip=0（左右翼并成一颗居中）。
     /// 内容与刘海的 1pt 缝由 `IslandNotchWingTipRow` / `IslandDualNotchWingRow` 翼内 padding 承担，勿再把中空抬宽。

@@ -120,6 +120,16 @@ struct IslandNoticeSlots: Equatable {
         }
     }
 
+    /// 当前满岛通知是否走展开态大面板（外设接入 / 本机电量）。
+    var anyUsesExpandedNoticePanel: Bool {
+        switch resolvedLayout {
+        case .fullNotice(let p):
+            return p.usesExpandedNoticePanel
+        default:
+            return false
+        }
+    }
+
     /// 当前满岛翼 tip 是否网络略收翼。
     var anyUsesNetworkLinkWing: Bool {
         switch resolvedLayout {

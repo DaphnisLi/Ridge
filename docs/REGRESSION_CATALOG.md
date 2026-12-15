@@ -913,12 +913,51 @@
 - **相关代码:** `ControlCenterPanelController.presentBottomSheet`、`ControlCenterChrome.bottomSheetCollectionBehavior`  
 - **自动化:** `test_controlCenter_bottomSheetClearsDock` 钉死 collectionBehavior 不含 transient
 
+### hover-poll-retention-log-spam — 空闲时悬停轮询每秒刷 warn
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-15 实机读日志发现：岛空闲时每 0.5–1s 刷一条 `Island`「保展开改用稳定面板尺寸」，一天约 8.8 万行）  
+- **症状:** 岛未展开时日志仍持续刷 warn（`deltaH=128 deltaW=148 panelH=32 panelW=171 stableH=160 stableW=320`），真实 warn / error 被淹没，读日志排查失效  
+- **根因倾向:** `startHoverPolling` 每 tick 用 `pointerIslandHit(expanded: true, …)` 探测「若展开」的保展开区，`retentionSize`（稳定展开尺寸）与当前面板不等即记 warn，与岛是否真的展开无关  
+- **防护:** 该 warn 只在 `anyOverlayExpanded` 为真时记录；岛未展开时的尺寸差属正常，不记日志  
+- **自动化:** 无（纯日志降噪；occurrences=1 不强制写测）  
+- **日志锚点:** `Island`「保展开改用稳定面板尺寸」
+
+### network-tip-unequal-wings — 网络 / VPN tip 左右翼不等宽
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-15 实机量测：Wi‑Fi 已连 tip 左翼 73pt、右翼 57.5pt）  
+- **症状:** 延迟文案短（如「18ms」）时，左翼明显比右翼宽，岛不对称；名称在左翼里不滚动  
+- **根因倾向:** 最小宽兜底 `leftClusterMinWidth` 只加在左簇上，右簇仍贴内容宽，右簇窄于最小宽时两翼不等  
+- **防护:** 左右簇共用 `sharedClusterWidth = max(右簇实测宽, 簇最小宽)`，右簇内容在簇内居中；最小宽两侧同抬，不得只抬一侧（`PRODUCT.md` §5.14 已写口径）  
+- **自动化:** 无（occurrences=1 不强制写测）；实机量测左右翼像素宽  
+- **日志锚点:** `NetworkLink`「网络 tip 左右簇按右簇实测宽等宽」（rightW / leftW / titleBudget）
+
+### site-demo-icon-direction — 宣传站岛演示上一首 / 下一首图标方向反了
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-15 宣传站改造时发现）  
+- **症状:** `marketing/` 岛演示的播放控制里，上一首 / 下一首图标指向相反  
+- **根因倾向:** 用 `rotate(180deg)` 之类直接翻转图标，方向与语义相反  
+- **防护:** 改用语义明确的图标；改完用无头 Chrome 截图核对方向  
+- **自动化:** 无（宣传站无单测；靠截图核对）
+
+### site-install-drag-hit — 宣传站安装引导页拖拽命中判定失败
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-15 宣传站改造时发现）  
+- **症状:** 安装引导页把 App 图标拖到「应用程序」上不触发放入  
+- **根因倾向:** 命中判定取的是拖拽起点元素而非指针落点（`elementFromPoint` / `pointer-events` 取错节点）  
+- **防护:** 以指针落点 + 目标区 `getBoundingClientRect` 判定；鼠标拖入与键盘 Enter / Space 走同一路径；无头 Chrome 发真实指针事件回归  
+- **自动化:** 无（宣传站无单测；靠真实事件回归）
+
 ---
 
 ## 变更日志
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-15 | 录入 `hover-poll-retention-log-spam`：空闲时悬停轮询每秒刷 warn（一天约 8.8 万行）；warn 只在 `anyOverlayExpanded` 时记录。录入 `network-tip-unequal-wings`：最小宽兜底只加在左簇导致两翼不等，改为左右簇共用宽、右簇内容居中。录入 `site-demo-icon-direction`、`site-install-drag-hit`（宣传站两处既有 bug） |
 | 2026-12-14 | 收缩态提示被画成展开态玻璃（occurrences 2，recurring）：根因是 `mediaExpandedLiquidGlassActive` 只看 `contentShowsExpanded`，任何展开（含程序弹出的 tip）都画玻璃。现展开态判据改为「指针驱动的展开 ∧ 面板高度明显高于刘海高」：`IslandOverlaySession.expandedByPointer` 由 `IslandController.syncPointerDrivenExpansion` 按指针命中结算，程序展开 / 指针离开常驻展开一律回落实心黑；`shouldHoldKeyForMediaGlass` 与钉 key 同步收紧。catalog `island-expanded-form-glass-leak` |
 | 2026-12-14 | 截屏时设置窗抢前台 / 自己关掉 / 点击不截屏（occurrences 3，recurring）：根因是选区层普通 `NSPanel` 必须 `NSApp.activate` 才能收事件，activate 把 Ridge 提为 frontmost、regular 级设置窗随之被系统顶到别的 App 之上；叠加撤层前 `orderOut` 让设置页永久消失、`makeKey` 早于 `activate` 让选区层拿不到 key 点击无响应。现选区层改 `nonactivatingPanel` + 禁 `NSApp.activate` + `acceptsFirstMouse`，设置窗全程不动（不 orderOut / 不 orderBack），resume 只归还前台。catalog `screenshot-settings-window-steals-front` |
 | 2026-12-12 | 库卡黑岛只收宽不收高：显示宽 `libraryPreviewWidth = 203`（290 收 30%）、高仍 34；`meetingMatchedCompactChrome` 注入 `islandLibraryRowWidth`（183 = 翼 90×2 + 中空 3），翼行只重算中空、字号与高不变（绕开 `wingTipCenterClearWidth` 的非胶囊 110 下限）；`test_libraryIslandStageStretch_tipLibraryChromeMatchesMeeting` 钉住 203/183/3/34 与缩放下限 1 |

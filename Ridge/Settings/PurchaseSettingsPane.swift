@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// 购买与许可：一次买断。支付接口暂不接入——按钮只提示未接入，不发任何网络请求。
+/// 购买与许可：3 天试用 + US$19.9 一次买断。支付接口暂不接入——按钮只提示未接入，不发任何网络请求。
 struct PurchaseSettingsPane: View {
     @ObservedObject private var store = PurchaseStore.shared
     @State private var hint: String?
+    @State private var showOffer = false
 
     var body: some View {
         ScrollView {
@@ -19,6 +20,9 @@ struct PurchaseSettingsPane: View {
             .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .sheet(isPresented: $showOffer) {
+            PaywallView(mode: .offer)
         }
         .onAppear {
             AppLog.warn("Settings", "购买页已显示", [
@@ -43,6 +47,11 @@ struct PurchaseSettingsPane: View {
                     Text(L10n.Purchase.oneTime)
                         .font(SettingsChrome.Font.body)
                         .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                    if let remaining = store.trialRemainingText {
+                        Text(L10n.Purchase.trialRemaining(remaining))
+                            .font(SettingsChrome.Font.caption)
+                            .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                    }
                 }
                 Spacer(minLength: 0)
                 statusChip
@@ -65,13 +74,24 @@ struct PurchaseSettingsPane: View {
                 .disabled(store.isPurchased)
 
                 Button {
-                    handle(store.restore())
+                    handle(store.restorePurchases())
                 } label: {
                     Text(L10n.Purchase.restoreButton)
                         .font(SettingsChrome.Font.rowTitle)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.regular)
+
+                if !store.isPurchased {
+                    Button {
+                        showOffer = true
+                    } label: {
+                        Text(L10n.Purchase.viewPlan)
+                            .font(SettingsChrome.Font.rowTitle)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.regular)
+                }
 
                 Spacer(minLength: 0)
             }
@@ -92,7 +112,7 @@ struct PurchaseSettingsPane: View {
             Circle()
                 .fill(store.isPurchased ? SettingsChrome.secondary : SettingsChrome.onSurfaceVariant)
                 .frame(width: 6, height: 6)
-            Text(store.isPurchased ? L10n.Purchase.statusPurchased : L10n.Purchase.statusNotPurchased)
+            Text(statusText)
                 .font(SettingsChrome.Font.caption)
                 .foregroundStyle(SettingsChrome.onSurfaceVariant)
         }
@@ -102,7 +122,15 @@ struct PurchaseSettingsPane: View {
             Capsule()
                 .fill(store.isPurchased ? SettingsChrome.secondaryContainer.opacity(0.55) : SettingsChrome.surfaceContainer)
         )
-        .accessibilityLabel("\(L10n.Purchase.statusTitle)：\(store.isPurchased ? L10n.Purchase.statusPurchased : L10n.Purchase.statusNotPurchased)")
+        .accessibilityLabel("\(L10n.Purchase.statusTitle)：\(statusText)")
+    }
+
+    private var statusText: String {
+        switch store.status {
+        case .trial: return L10n.Purchase.statusTrial
+        case .expired: return L10n.Purchase.statusExpired
+        case .purchased: return L10n.Purchase.statusPurchased
+        }
     }
 
     // MARK: - 权益

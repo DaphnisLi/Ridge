@@ -217,6 +217,7 @@ struct IslandTestLabPane: View {
             symbol: "wifi",
             subtitle: L10n.TestLab.networkLinkSubtitle
         ) {
+            IslandTestLabGallerySamples(component: .networkLink)
             sectionLabel(L10n.TestLab.sectionStates)
             buttonGrid([
                 (L10n.TestLab.networkLinkTipWifiOn, {

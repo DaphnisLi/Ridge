@@ -110,8 +110,8 @@ enum MeetingLeadUrgency: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-/// 会议岛 tip：满岛左图标+倒计时 / 右会议名，悬停 morph 入会；半岛半块仍倒计时悬停入会。
-/// 壳层 `usesNotchWingChrome`；根视图禁止外圈 padding。
+/// 会议岛 tip：满岛收缩左图标 / 右倒计时；指针在岛上 → 展开态左会议名 / 右入会（授权）钮；
+/// 半岛半块仍倒计时悬停入会。壳层 `usesNotchWingChrome`；根视图禁止外圈 padding。
 struct MeetingIslandCardView: View {
     let title: String
     let secondsToStart: TimeInterval
@@ -173,12 +173,12 @@ struct MeetingIslandCardView: View {
             && (showAuth || showJoin)
     }
 
-    /// 满岛：指针落在岛上 → 右翼会议名 + 入会 / 授权（壳随内容加宽）。
+    /// 满岛：指针落在岛上 → 右翼出入会 / 授权钮（壳随内容加宽）。
     private var showsFullJoinMorph: Bool {
         flushSide == nil && pointerInside && (showAuth || showJoin)
     }
 
-    /// 满岛是否处于展开态（指针在岛上）：左翼换视频图标 + 倒计时，右翼出会议名。
+    /// 满岛是否处于展开态（指针在岛上）：左翼换会议名，右翼出入会 / 授权钮。
     private var showsFullExpanded: Bool {
         flushSide == nil && pointerInside
     }
@@ -196,8 +196,8 @@ struct MeetingIslandCardView: View {
     }
 
     private var fullWingBody: some View {
-        // 收缩：日历图标（带日期）+ 时钟 | 倒计时（无任何按钮）。
-        // 展开（指针在岛上）：video.fill + 倒计时 | 会议名 + 入会 / 授权（壳随内容加宽）。
+        // 收缩：会议图标 | 倒计时（无任何按钮）。
+        // 展开（指针在岛上）：会议名（超上限转轮播）| 入会 / 授权钮（壳随内容加宽）。
         IslandNotchWingTipRow(
             centerClearWidth: IslandChrome.wingTipCenterClearWidth(
                 notchWidth: notchWidth,
@@ -216,6 +216,14 @@ struct MeetingIslandCardView: View {
         .contentShape(Rectangle())
         .animation(.easeOut(duration: 0.18), value: showsFullExpanded)
         .animation(.easeOut(duration: 0.18), value: showsFullJoinMorph)
+        .onChange(of: showsFullExpanded) { _, expanded in
+            AppLog.debug("Meeting", "满岛展开态布局切换", [
+                "expanded": expanded,
+                "rightWingW": Int(expandedRightWingWidth),
+                "titleCap": Int(Self.liveTitleCap),
+                "titleLen": title.count
+            ])
+        }
     }
 
     /// 双槽半块专用：外图标 | 倒计时；指针落在本翼 → 信息簇外缘追加「入会 / 授权」并加宽该翼。
@@ -338,45 +346,35 @@ struct MeetingIslandCardView: View {
             .monospacedDigit()
     }
 
-    // MARK: - Hover Left（悬停态：会议图标 + 倒计时）
+    // MARK: - Hover Left（展开态：仅会议名）
 
+    /// 展开态左翼：只放会议名（超上限转轮播，不撑宽岛）；不再出图标与倒计时。
+    @ViewBuilder
     private var hoverLeftCluster: some View {
-        HStack(spacing: 6) {
-            meetingAppIcon
-
-            Text(Self.countdownText(secondsToStart: secondsToStart))
-                .font(.system(size: compact ? 10.5 : 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(urgency.timerColor)
+        if compact {
+            Text(title)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.92))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
-                .monospacedDigit()
+        } else {
+            IslandCompactTitleMarquee(
+                text: title,
+                animated: true,
+                hugMaxWidth: Self.liveTitleCap,
+                fontSize: 11,
+                fontWeight: .medium,
+                foreground: Color.white.opacity(0.92),
+                logTag: "Meeting"
+            )
         }
     }
 
-    // MARK: - Right（满岛展开态：会议名 + 入会 / 授权）
+    // MARK: - Right（满岛展开态：入会 / 授权钮）
 
-    /// 展开态右翼：会议名（超长转轮播）+ 入会 / 授权钮并列（壳随内容加宽，信息不被按钮挤掉）。
+    /// 展开态右翼：整体宽 = 按钮固有宽 × 2，按钮在其中居中（不贴右缘）。
     private var rightCluster: some View {
-        // 右簇贴刘海侧（leading）；会议名按固有宽贴内容。
-        return HStack(spacing: IslandHoverExpandedMetrics.actionsSpacing) {
-            if compact {
-                Text(title)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.92))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            } else {
-                IslandCompactTitleMarquee(
-                    text: title,
-                    animated: true,
-                    hugMaxWidth: Self.liveTitleCap,
-                    fontSize: 11,
-                    fontWeight: .medium,
-                    foreground: Color.white.opacity(0.92),
-                    logTag: "Meeting"
-                )
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        Group {
             if showsFullJoinMorph {
                 if showAuth {
                     actionPill(
@@ -402,8 +400,14 @@ struct MeetingIslandCardView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
+        .frame(width: expandedRightWingWidth, alignment: .center)
+    }
+
+    /// 展开态右翼整体宽：按钮固有宽 × 2；无可用按钮时为 0，不留空翼。
+    private var expandedRightWingWidth: CGFloat {
+        guard showsFullJoinMorph else { return 0 }
+        let title = showAuth ? L10n.Common.authorize : urgency.joinTitle
+        return MeetingLeadAppKitPillButton.pillWidth(title: title, compact: compact) * 2
     }
 
     private func actionPill(
@@ -493,6 +497,14 @@ private struct MeetingLeadAppKitPillButton: NSViewRepresentable {
 
     static func fixedHeight(compact: Bool) -> CGFloat { compact ? 18 : 20 }
 
+    /// 胶囊固有宽：文案宽（ceil）+ 左右内边距；与 `MeetingLeadPillNSButton.intrinsicContentSize` 同源。
+    static func pillWidth(title: String, compact: Bool) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: compact ? 9.5 : 10, weight: .semibold)
+        let textSize = (title as NSString).size(withAttributes: [.font: font])
+        let hPad: CGFloat = compact ? 7 : 8
+        return ceil(textSize.width) + hPad * 2
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(action: action)
     }
@@ -561,11 +573,8 @@ private final class MeetingLeadPillNSButton: NSButton {
     }
 
     override var intrinsicContentSize: NSSize {
-        let font = NSFont.systemFont(ofSize: compact ? 9.5 : 10, weight: .semibold)
-        let textSize = (title as NSString).size(withAttributes: [.font: font])
-        let hPad: CGFloat = compact ? 7 : 8
-        return NSSize(
-            width: ceil(textSize.width) + hPad * 2,
+        NSSize(
+            width: MeetingLeadAppKitPillButton.pillWidth(title: title, compact: compact),
             height: fixedHeight
         )
     }

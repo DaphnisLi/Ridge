@@ -16,6 +16,9 @@ struct NetworkLinkNoticeCard: View {
     private let iconSide: CGFloat = 16
     private let leftClusterSpacing: CGFloat = IslandFlushWingStyle.iconLabelSpacing
 
+    /// 右簇实测宽（`rightCluster` 上报）；左簇按此等宽。
+    @State private var measuredRightClusterWidth: CGFloat = 0
+
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
@@ -40,9 +43,37 @@ struct NetworkLinkNoticeCard: View {
         )
     }
 
-    /// 左翼名称可用宽（图标 + 间距已扣）。
+    /// 左右簇共用宽 = 右簇实测宽（首帧未量到时用右簇估算宽，避免先宽后窄）。
+    /// 右簇窄到连「图标 + 最小名称窗」都放不下时**两侧一起**抬到最小宽，不得只抬左簇。
+    private var sharedClusterWidth: CGFloat {
+        let right = measuredRightClusterWidth > 0.5
+            ? measuredRightClusterWidth
+            : estimatedRightClusterWidth
+        return max(right, Self.clusterMinWidth)
+    }
+
+    /// 簇最小宽：图标 + 间距 + 名称最小可视宽；两侧同宽，保证名称始终看得见（放不下转轮播）。
+    private static let clusterMinWidth: CGFloat = 16 + 8 + 28
+
+    /// 左翼名称可用宽（图标 + 间距已扣）；按共用簇宽算，放不下转轮播、不撑宽岛。
     private var titleBudget: CGFloat {
-        max(0, wingWidth - iconSide - leftClusterSpacing)
+        max(0, sharedClusterWidth - iconSide - leftClusterSpacing)
+    }
+
+    /// 右簇固有宽估算（文案 + 间距 + 状态点）；仅首帧量测前兜底。
+    private var estimatedRightClusterWidth: CGFloat {
+        var width: CGFloat = 10
+        if let detail = notice.detail, !detail.isEmpty {
+            // `.monospaced` + `monospacedDigit` 只为走 `IslandTextMetrics` 的等宽数字字体口径，与右簇文案一致。
+            width += 6 + IslandTextMetrics.width(
+                of: detail,
+                fontSize: compact ? 11 : 12,
+                weight: isDisconnect ? .semibold : .medium,
+                design: .monospaced,
+                monospacedDigit: true
+            )
+        }
+        return width
     }
 
     /// Wi‑Fi / VPN 断开态。
@@ -189,6 +220,20 @@ struct NetworkLinkNoticeCard: View {
             }
         }
         .contentShape(Rectangle())
+        .onPreferenceChange(NetworkLinkRightClusterWidthKey.self) { width in
+            guard width > 0.5, abs(width - measuredRightClusterWidth) > 0.5 else { return }
+            measuredRightClusterWidth = width
+            AppLog.warn("NetworkLink", "网络 tip 左右簇按右簇实测宽等宽", [
+                "rightW": Int(width.rounded()),
+                "leftW": Int(sharedClusterWidth.rounded()),
+                "titleBudget": Int(titleBudget.rounded()),
+                "titleLen": notice.title.count
+            ])
+        }
+        .onChange(of: notice.id) { _, _ in
+            // 换 tip 时右簇文案变宽窄，先回估算宽，等新一轮实测。
+            measuredRightClusterWidth = 0
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
     }
@@ -207,7 +252,9 @@ struct NetworkLinkNoticeCard: View {
         ) {
             leftCluster
         } right: {
+            // 右簇与左簇同宽（内容居中），实测宽仍取簇内内容，不受外框影响。
             rightCluster
+                .frame(width: sharedClusterWidth, alignment: .center)
         }
     }
 
@@ -240,20 +287,24 @@ struct NetworkLinkNoticeCard: View {
     }
 
     private var leftCluster: some View {
-        HStack(spacing: leftClusterSpacing) {
+        let budget = titleBudget
+        return HStack(spacing: leftClusterSpacing) {
             leadIcon(color: fullWingIconColor)
                 .frame(width: iconSide, alignment: .center)
                 .layoutPriority(1)
             IslandCompactTitleMarquee(
                 text: notice.title,
                 animated: true,
-                hugMaxWidth: Self.liveTitleCap,
+                visibleWidth: budget,
+                // budget <= 0 时禁止回落贴内容模式把岛撑宽。
+                hugMaxWidth: budget,
                 fontSize: compact ? 12 : 13,
                 fontWeight: .semibold,
                 foreground: titleColor,
                 logTag: "NetworkLink"
             )
         }
+        .frame(width: sharedClusterWidth, alignment: .leading)
     }
 
     @ViewBuilder
@@ -284,12 +335,25 @@ struct NetworkLinkNoticeCard: View {
             }
             NetworkLinkStatusDot(color: dotColor)
         }
+        .background(
+            GeometryReader { geo in
+                Color.clear.preference(
+                    key: NetworkLinkRightClusterWidthKey.self,
+                    value: geo.size.width
+                )
+            }
+        )
     }
 }
 
-/// 满岛翼 tip 名称轮播上限：超长 SSID / VPN 名转轮播，不把岛撑得过宽。
-private extension NetworkLinkNoticeCard {
-    static let liveTitleCap: CGFloat = 96
+/// 右簇实测宽：左簇据此等宽（`leftCluster`）。
+private struct NetworkLinkRightClusterWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0.5 { value = next }
+    }
 }
 
 /// 稿面有线图标：`< ··· >`（SF Symbol 无对应字形，自绘）。

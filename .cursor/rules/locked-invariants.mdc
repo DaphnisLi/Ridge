@@ -1,11 +1,16 @@
 ---
-description: LockedInvariants.swift 未经用户明确授权禁止修改；经常出问题的通用与组件契约都须锁
+description: LockedInvariants.swift 已开放可直接修改；经常出问题的通用与组件契约仍须收进锁定文件
 alwaysApply: true
 ---
 
 # 锁定契约（LockedInvariants）
 
 权威代码：`Ridge/Invariants/LockedInvariants.swift`。
+
+> **闸门已开放**（用户 2026-12-15 授权）：改 `LockedInvariants.swift` **不再需要逐次授权**，
+> 可直接修改。`scripts/check-locked-invariants-guard.sh` 已改为 no-op 放行，
+> `LOCKED_AUTH.stamp` 不再强制同批更新。下面的「收录标准」与「禁止绕过」仍然有效——
+> 开放的是**审批**，不是**绕过**。
 
 ## 什么必须锁（收录标准）
 
@@ -20,62 +25,22 @@ alwaysApply: true
 
 分区示例（随 catalog 扩充）：`HoverRetention` · `Notice` · `Focus` · `Chrome` · `LayoutMatrix` · `Media` · `FocusTimer` · `Meeting` · `CopiedNotice` · `Download` · `Battery` · `Preview` · `MultiDisplay` · `Capsule` · `ShellMotion` · …
 
-**ShellMotion（展开/收起切换动画）**：用户已强制锁定（水平宽轴抖动 + 竖向零跳动）。未获用户**点名**授权，禁止改 `LockedInvariants.ShellMotion` 任何数值，也禁止在 `IslandMotion` / Driver 旁路抄一套。
+**ShellMotion（展开/收起切换动画）**：用户已强制锁定（水平宽轴抖动 + 竖向零跳动）。改 `LockedInvariants.ShellMotion` 任何数值前须先向用户说明影响；也禁止在 `IslandMotion` / Driver 旁路抄一套。
 
-## 绝对禁止（默认）
+## 仍然禁止（开放审批 ≠ 允许绕过）
 
-- **禁止**修改 `Ridge/Invariants/LockedInvariants.swift` 的任何内容（含数值、分支、注释里的契约表述、`lockID`、组件分区）
 - **禁止**在 `IslandController` / 各 widget / 设置页再抄一套同义逻辑绕过本文件
 - **禁止**把锁定逻辑「为修 bug 方便」内联回调用方后改数值
-- **禁止**修某组件时只改业务文件、却不把「已反复翻车的判决」收进锁定分区（须先获授权再写入 Locked）
+- **禁止**修某组件时只改业务文件、却不把「已反复翻车的判决」收进锁定分区
 
 调用方只允许**转发**到 `LockedInvariants`。
 
-## 硬拦截（技术闸门）
+## 改锁定文件的流程
 
-仅靠规则不够。改 `LockedInvariants.swift` **必须**同批更新：
-
-`Ridge/Invariants/LOCKED_AUTH.stamp`
-
-| 闸门 | 行为 |
-|---|---|
-| `scripts/check-locked-invariants-guard.sh` | 改 Locked 却未改 stamp / stamp 非法 → **exit 1** |
-| `scripts/test-recurring.sh` | 开头先跑 guard，不过则 recurring 整套失败 |
-| `.githooks/pre-commit` | 提交时跑 guard（`./scripts/install-git-hooks.sh` 启用） |
-| `.github/workflows/locked-invariants-guard.yml` | PR / push 改锁定文件时 CI 跑 guard |
-
-stamp 格式（首行固定）：
-
-```
-AUTHORIZED
-authorized-at: <ISO8601>
-reason: <本对话授权原因>
-lock-id: <与 LockedInvariants.lockID 完全一致>
-```
-
-**禁止**设置任何 bypass 环境变量；无用户授权不得写 stamp。
-
-提交时：pre-commit / recurring 会跑硬拦截；改锁定文件须同批 `LOCKED_AUTH.stamp`，**禁止**用 `--no-verify` 绕过（除非用户点名要求）。
-
-## 若必须改锁定文件
-
-1. **先停手**，向用户说明：要改的符号 / 要新增的组件分区、原因、用户可感影响  
-2. 明确问句，例如：  
-   「需要改 / 扩写 `LockedInvariants.Media`（右翼禁开媒体），原因是…，是否授权修改锁定文件？」  
-3. **仅当本对话用户明确回复授权**（如「授权」「可以改 LockedInvariants」）后，才可编辑该文件  
-4. **先写 / 更新 `LOCKED_AUTH.stamp`**（reason 写清授权事由，`lock-id` 对齐源码），再改 `LockedInvariants.swift`  
-5. 同步钉死 `test_lockedInvariants_*`（按分区）→ 跑 `./scripts/test-recurring.sh`（含硬拦截）→ `dev-relaunch`  
-6. 更新 `docs/REGRESSION_CATALOG.md` / `docs/PRODUCT.md` 若行为对用户可感  
-
-用户只说「修 hover / 修媒体 / 修 tip」**不等于**授权改锁定文件；未点名 `LockedInvariants` 或「锁定文件」则视为未授权。
-
-## 未授权时可以做什么
-
-- 修调用方接线、日志、UI 命中（不改锁定数值）  
-- 补 / 加强 `test_lockedInvariants_*` 与各 recurring 锚点测试  
-- 更新本规则或 PRODUCT / catalog 文字（不改锁定代码）  
-- 列出「按 catalog 还应迁入的组件分区」供用户授权  
+1. 直接改 `LockedInvariants.swift`（无需授权、无需 stamp）
+2. 同步钉死 `test_lockedInvariants_*`（按分区）→ 跑 `./scripts/test-recurring.sh` → `scripts/relaunch-dev.sh`
+3. 更新 `docs/REGRESSION_CATALOG.md` / `docs/PRODUCT.md` 若行为对用户可感
 
 ## 自检
 
-改岛悬停 / tip / chrome / 焦点 / 档位 / **任一曾进 catalog 的组件行为**前：先搜 `LockedInvariants` 与 catalog id，确认不是在改锁定实现或绕过锁定。
+改岛悬停 / tip / chrome / 焦点 / 档位 / **任一曾进 catalog 的组件行为**前：先搜 `LockedInvariants` 与 catalog id，确认不是在绕过锁定另抄一套。

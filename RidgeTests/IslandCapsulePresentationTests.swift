@@ -33,7 +33,7 @@ final class IslandCapsulePresentationTests: XCTestCase {
 
     func test_geometryConstants_locked() {
         XCTAssertEqual(IslandCapsulePresentation.topGap, 4, accuracy: 0.01)
-        XCTAssertEqual(IslandCapsulePresentation.dualWingCenterGap, 2, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.dualWingCenterGap, 4, accuracy: 0.01)
         XCTAssertTrue(IslandCapsulePresentation.soloTipUsesCenteredCapsule(isCapsulePresentation: true))
         XCTAssertFalse(IslandCapsulePresentation.soloTipUsesCenteredCapsule(isCapsulePresentation: false))
         // 定义：有刘海=非胶囊；无刘海=胶囊（与是否外接无关）。

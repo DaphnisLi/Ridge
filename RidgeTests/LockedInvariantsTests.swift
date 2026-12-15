@@ -290,7 +290,8 @@ final class LockedInvariantsTests: XCTestCase {
 
     func test_lockedInvariants_capsuleIdleContracts() {
         XCTAssertEqual(LockedInvariants.Capsule.topGap, 4, accuracy: 0.01)
-        XCTAssertEqual(LockedInvariants.Capsule.dualWingCenterGap, 2, accuracy: 0.01)
+        // 中缝按用户要求扩大二倍（2 → 4）。
+        XCTAssertEqual(LockedInvariants.Capsule.dualWingCenterGap, 4, accuracy: 0.01)
         XCTAssertEqual(LockedInvariants.Capsule.syntheticNotchWidth, 200, accuracy: 0.01)
         XCTAssertEqual(LockedInvariants.Capsule.syntheticNotchHeight, 36, accuracy: 0.01)
         XCTAssertEqual(
@@ -299,7 +300,7 @@ final class LockedInvariantsTests: XCTestCase {
                 hardwareOrSyntheticNotchWidth: 200,
                 rightIsOrb: false
             ),
-            2,
+            4,
             accuracy: 0.01
         )
         // 外接 + 右圆岛：禁止再走假刘海 200。
@@ -309,7 +310,7 @@ final class LockedInvariantsTests: XCTestCase {
                 hardwareOrSyntheticNotchWidth: 200,
                 rightIsOrb: true
             ),
-            2,
+            4,
             accuracy: 0.01
         )
         XCTAssertEqual(

@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// 本机电池 tip：满岛 = 方案 01（左笔记本+色点 / 右百分比+电量条）；
-/// 半岛 = 原生精雕微舱（笔记本 + 百分比 + 电量条 + 充电黄闪电）。
-/// 壳层 `usesNotchWingChrome`；根视图禁止外圈 padding；翼宽对齐 `preparedWingWidth`。
+/// 本机电池 tip（PRODUCT §5.12）：
+/// - **展开态大面板**（单独满岛）：左粗体白标题 + 灰副标题 · 右大电池图标带状态色光晕。
+/// - **收缩态**（双槽半岛 / 库卡样张）：左白色文字 · 右状态图标（图标颜色随状态）。
+/// 根视图禁止外圈 padding；翼宽对齐 `preparedWingWidth`。
 struct MacBatteryNoticeCard: View {
     let notice: MacBatteryNotice
     var compact: Bool = false
@@ -83,7 +84,7 @@ struct MacBatteryNoticeCard: View {
                 threshold: threshold,
                 detail: detail
             ),
-            compact: true,
+            compact: compact,
             flushSide: flushSide,
             bareWingContent: flushSide != nil
         )
@@ -95,6 +96,16 @@ struct MacBatteryNoticeCard: View {
             )
         }
         guard includeChrome else { return AnyView(card) }
+        // 单独上岛 = 展开态大面板：按通知面板边距包壳，不走贴刘海 tip 底距。
+        if !compact {
+            let insets = IslandChrome.insets(for: .notice, notchHeight: 32)
+            return AnyView(
+                card
+                    .padding(.top, insets.top)
+                    .padding(.horizontal, insets.horizontal)
+                    .padding(.bottom, insets.bottom)
+            )
+        }
         return AnyView(
             card
                 .padding(.horizontal, IslandChrome.contentHorizontal)
@@ -107,8 +118,10 @@ struct MacBatteryNoticeCard: View {
         Group {
             if isPeninsula {
                 peninsulaBody
+            } else if showsExpandedPanel {
+                expandedPanelBody
             } else {
-                fullWingBody
+                compactWingBody
             }
         }
         .contentShape(Rectangle())
@@ -116,11 +129,56 @@ struct MacBatteryNoticeCard: View {
         .accessibilityLabel("\(title)，\(L10n.Battery.tipPercentBadge(notice.percent))")
     }
 
-    // MARK: - 满岛（方案 01）
+    /// 单独满岛走展开态大面板；库卡 / 图鉴样张（`compact`）与双槽走收缩态。
+    private var showsExpandedPanel: Bool { !isPeninsula && !compact }
 
-    private var fullWingBody: some View {
+    // MARK: - 展开态大面板（PRODUCT §5.12）
+
+    private var expandedPanelBody: some View {
         let accent = MacBatteryTipPalette.fullIslandAccent(for: notice.kind)
-        // 内容贴刘海排布（刘海侧 2pt），整行宽跟内容；禁止左翼吃进刘海宽。
+        return HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(expandedTitle)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                Text(expandedSubtitle)
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.62))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 16)
+
+            MacBatteryExpandedGlyph(
+                percent: notice.percent,
+                accent: accent,
+                isCharging: notice.kind == .charging
+            )
+        }
+        .frame(minWidth: IslandChrome.expandedNoticeMinContentWidth)
+        .frame(height: IslandChrome.expandedNoticeContentHeight)
+    }
+
+    /// 低电用「电量 N%」；其余用状态标题。
+    private var expandedTitle: String {
+        notice.kind == .low ? L10n.MacBattery.expandedLowTitle(notice.percent) : title
+    }
+
+    private var expandedSubtitle: String {
+        switch notice.kind {
+        case .low: return L10n.MacBattery.expandedLowSubtitle
+        case .charging: return L10n.MacBattery.chargingDetail
+        case .full: return L10n.MacBattery.fullDetail
+        case .unplugged: return L10n.MacBattery.unplugDetail
+        }
+    }
+
+    // MARK: - 收缩态（翼 tip / 库卡样张）
+
+    /// 左翼白色文字、右翼状态图标（图标颜色随状态），各自在翼内居中。
+    private var compactWingBody: some View {
+        let accent = MacBatteryTipPalette.fullIslandAccent(for: notice.kind)
         return IslandNotchWingTipRow(
             centerClearWidth: IslandChrome.wingTipCenterClearWidth(
                 notchWidth: notchWidth,
@@ -128,69 +186,35 @@ struct MacBatteryNoticeCard: View {
             ),
             height: barHeight
         ) {
-            fullLeftCluster(accent: accent)
+            compactTitleText
+                .frame(width: wingWidth, alignment: .center)
         } right: {
-            fullRightCluster(accent: accent)
-        }
-    }
-
-    private func fullLeftCluster(accent: Color) -> some View {
-        let laptopOpacity: Double = {
-            switch notice.kind {
-            case .unplugged: return 0.50
-            case .low: return 1.0
-            default: return 0.80
-            }
-        }()
-        return HStack(spacing: 6) {
-            Image(systemName: "laptopcomputer")
-                .font(.system(size: compact ? 14 : 15, weight: .medium))
-                .foregroundStyle(
-                    notice.kind == .low ? accent : Color.white.opacity(laptopOpacity)
-                )
-                .layoutPriority(1)
-            if notice.kind != .unplugged {
-                MacBatteryStatusDot(kind: notice.kind, accent: accent)
-            }
-        }
-    }
-
-    private func fullRightCluster(accent: Color) -> some View {
-        HStack(spacing: 6) {
-            Text(L10n.Battery.tipPercentBadge(notice.percent))
-                .font(.system(
-                    size: 12,
-                    weight: notice.kind == .unplugged ? .medium : .semibold,
-                    design: .monospaced
-                ))
-                .foregroundStyle(accent)
-                .monospacedDigit()
-                .lineLimit(1)
             MacBatteryClassicGlyph(
                 percent: notice.percent,
                 style: .fullIsland(kind: notice.kind, accent: accent)
             )
+            .frame(width: wingWidth, alignment: .center)
         }
     }
+
+    /// 收缩态文字恒白（色只留给右侧图标）。
+    private var compactTitleText: some View {
+        Text(expandedTitle)
+            .font(.system(size: compact ? 12 : 13, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+    }
+
 
     // MARK: - 半岛（原生精雕微舱）
 
     private var peninsulaBody: some View {
         let colors = MacBatteryTipPalette.peninsulaColors(for: notice.kind)
-        // 与外设半岛同口径：左「图标+电量%」/ 右电量条；C 翼约 96 宽，禁再塞条外闪电以免挤掉数字。
+        // 与满岛收缩态同口径：左白色文字 · 右状态图标（图标颜色随状态）。
         let row = HStack(spacing: 0) {
-            HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
-                Image(systemName: "laptopcomputer")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(colors.laptop)
-                Text(L10n.Battery.tipPercentBadge(notice.percent))
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(colors.percent)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(1)
-            }
+            compactTitleText
+                .layoutPriority(1)
             Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
             MacBatteryClassicGlyph(
                 percent: notice.percent,
@@ -203,6 +227,60 @@ struct MacBatteryNoticeCard: View {
             return AnyView(row.islandBareFlushWingContent(side: flushSide ?? .trailing))
         }
         return AnyView(IslandFlushWingCapsule(side: flushSide ?? .trailing) { row })
+    }
+}
+
+/// 展开态大电池图标：状态色光晕底 + 经典电量条（插电条内闪电）。
+private struct MacBatteryExpandedGlyph: View {
+    let percent: Int
+    let accent: Color
+    let isCharging: Bool
+
+    private let bodyWidth: CGFloat = 40
+    private let bodyHeight: CGFloat = 19
+    private let inset: CGFloat = 2.5
+
+    private var fillRatio: CGFloat {
+        min(max(CGFloat(percent) / 100, 0), 1)
+    }
+
+    private var fillWidth: CGFloat {
+        let inner = bodyWidth - inset * 2
+        guard fillRatio > 0 else { return 0 }
+        return max(inner * fillRatio, 4)
+    }
+
+    var body: some View {
+        HStack(spacing: 2.5) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.black.opacity(0.35))
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(accent.opacity(0.75), lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .fill(accent)
+                    .frame(width: fillWidth, height: bodyHeight - inset * 2)
+                    .padding(.leading, inset)
+                if isCharging {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color.black)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(width: bodyWidth, height: bodyHeight)
+
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(accent.opacity(0.75))
+                .frame(width: 2.5, height: 7)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(accent.opacity(0.22))
+        )
+        .accessibilityHidden(true)
     }
 }
 
@@ -285,45 +363,7 @@ enum MacBatteryTipPalette {
     }
 }
 
-// MARK: - Dot / Glyph
-
-private struct MacBatteryStatusDot: View {
-    let kind: MacBatteryNotice.Kind
-    let accent: Color
-
-    var body: some View {
-        Circle()
-            .fill(accent)
-            .frame(width: 6, height: 6)
-            .shadow(color: accent.opacity(kind == .low ? 0 : 0.85), radius: kind == .low ? 0 : 3)
-            .modifier(MacBatteryDotPulse(kind: kind))
-            .accessibilityHidden(true)
-    }
-}
-
-private struct MacBatteryDotPulse: ViewModifier {
-    let kind: MacBatteryNotice.Kind
-
-    func body(content: Content) -> some View {
-        switch kind {
-        case .charging:
-            TimelineView(.animation(minimumInterval: 0.7, paused: false)) { timeline in
-                let phase = Int(timeline.date.timeIntervalSinceReferenceDate / 0.7) % 2
-                content.opacity(phase == 0 ? 1 : 0.35)
-            }
-        case .low:
-            TimelineView(.animation(minimumInterval: 0.55, paused: false)) { timeline in
-                let t = timeline.date.timeIntervalSinceReferenceDate
-                let pulse = 0.55 + 0.45 * abs(sin(t * .pi / 0.55))
-                content
-                    .scaleEffect(0.85 + 0.25 * pulse)
-                    .opacity(pulse)
-            }
-        case .full, .unplugged:
-            content
-        }
-    }
-}
+// MARK: - Glyph
 
 private enum MacBatteryGlyphStyle {
     case fullIsland(kind: MacBatteryNotice.Kind, accent: Color)

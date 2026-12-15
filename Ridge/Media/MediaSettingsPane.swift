@@ -113,7 +113,8 @@ struct MediaWidgetConfigSection: View {
     }
 }
 
-/// 设置页「支持的播放源」四卡样张（说明性，非实时探测）。
+/// 设置页「支持的播放源」样张（说明性，非实时探测）。
+/// **不含浏览器**：浏览器播放一律不认（PRODUCT §5.2）。
 private struct MediaSupportedPlayer: Identifiable {
     let id: String
     let title: String
@@ -140,14 +141,6 @@ private struct MediaSupportedPlayer: Identifiable {
             bundleIDs: ["com.spotify.client"],
             fallbackSymbol: "waveform",
             fallbackTint: Color(red: 0.11, green: 0.73, blue: 0.33)
-        ),
-        make(
-            id: "web",
-            title: L10n.Media.playerBrowser,
-            subtitle: L10n.Media.playerBrowserSubtitle,
-            bundleIDs: ["com.apple.Safari"],
-            fallbackSymbol: "safari",
-            fallbackTint: Color(red: 0.20, green: 0.48, blue: 0.96)
         ),
         make(
             id: "podcasts",

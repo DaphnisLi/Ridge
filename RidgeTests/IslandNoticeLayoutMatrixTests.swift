@@ -270,6 +270,8 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             let keepsExpanded: Bool
             let expandsInSettings: Bool
             let notchWing: Bool
+            /// 单独上岛走展开态大面板（外设接入 / 本机电量），不走贴刘海双翼壳。
+            let expandedPanel: Bool
             let dualFlushSolo: Bool
             let rightOrb: Bool
             let holdHover: Bool
@@ -285,6 +287,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                     keepsExpanded: true,
                     expandsInSettings: false,
                     notchWing: true,
+                    expandedPanel: false,
                     dualFlushSolo: false,
                     rightOrb: false,
                     holdHover: false
@@ -296,6 +299,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                     keepsExpanded: true,
                     expandsInSettings: false,
                     notchWing: true,
+                    expandedPanel: false,
                     dualFlushSolo: false,
                     rightOrb: false,
                     holdHover: true
@@ -307,6 +311,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                     keepsExpanded: true,
                     expandsInSettings: true,
                     notchWing: true,
+                    expandedPanel: false,
                     dualFlushSolo: false,
                     rightOrb: false,
                     holdHover: true
@@ -319,14 +324,27 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                     keepsExpanded: isCopy,
                     expandsInSettings: true,
                     notchWing: false,
+                    expandedPanel: false,
                     dualFlushSolo: false,
                     rightOrb: isCopy,
                     // 「已复制」动效结束即收，不悬停续命；其它剪贴板 hint 仍保活。
                     holdHover: !isCopy
                 )
+            case .peripheralConnected,
+                 .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged:
+                return Expect(
+                    lane: .secondary,
+                    autoDismiss: true,
+                    keepsExpanded: true,
+                    expandsInSettings: true,
+                    notchWing: false,
+                    expandedPanel: true,
+                    dualFlushSolo: false,
+                    rightOrb: false,
+                    holdHover: true
+                )
             case .moveReminder, .aiUsageAlert,
-                 .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected,
-                 .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged,
+                 .peripheralLowBattery, .peripheralFullCharge,
                  .networkWifiConnected, .networkWiredConnected, .networkVPNConnected,
                  .networkWifiDisconnected, .networkVPNDisconnected,
                  .systemFocusOn, .systemFocusOff:
@@ -336,6 +354,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                     keepsExpanded: true,
                     expandsInSettings: true,
                     notchWing: true,
+                    expandedPanel: false,
                     dualFlushSolo: false,
                     rightOrb: false,
                     holdHover: true
@@ -426,6 +445,7 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
             XCTAssertEqual(payload.keepsExpandedWithoutHover, e.keepsExpanded, payload.sourceTag)
             XCTAssertEqual(payload.expandsDuringSettingsSession, e.expandsInSettings, payload.sourceTag)
             XCTAssertEqual(payload.usesNotchWingChrome, e.notchWing, payload.sourceTag)
+            XCTAssertEqual(payload.usesExpandedNoticePanel, e.expandedPanel, payload.sourceTag)
             XCTAssertEqual(payload.usesDualFlushSoloChrome, e.dualFlushSolo, payload.sourceTag)
             XCTAssertEqual(payload.usesNotchRightOrbChrome, e.rightOrb, payload.sourceTag)
             XCTAssertEqual(payload.holdsWhileHovering, e.holdHover, payload.sourceTag)

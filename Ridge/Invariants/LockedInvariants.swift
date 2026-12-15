@@ -397,7 +397,7 @@ enum LockedInvariants {
         /// 内容相对面板左右 / 底（禁止内容根再叠一层）。
         static let contentHorizontal: CGFloat = 7
         static let preparedWingWidth: CGFloat = 98
-        static let preparedPeripheralWingWidth: CGFloat = 78
+        static let preparedPeripheralWingWidth: CGFloat = 44
         static let preparedNetworkLinkWingWidth: CGFloat = 84
         static let preparedFocusCompletedWingWidth: CGFloat = 120
         static let notchRightOrbDiameter: CGFloat = 32
@@ -667,8 +667,9 @@ enum LockedInvariants {
         static let topGap: CGFloat = 4
         static let syntheticNotchWidth: CGFloat = 200
         static let syntheticNotchHeight: CGFloat = 36
-        /// 无刘海屏双 tip / 翼+圆岛之间的中缝；两颗尽量挨着。禁止用 syntheticNotchWidth 当中空。
-        static let dualWingCenterGap: CGFloat = 2
+        /// 无刘海屏双 tip / 翼+圆岛之间的中缝；原 2，现按用户要求扩大二倍。
+        /// 禁止用 syntheticNotchWidth 当中空。
+        static let dualWingCenterGap: CGFloat = 4
 
         /// 无硬件刘海 → 胶囊；有硬件刘海 → 非胶囊（永远不启用胶囊）。
         static func isActive(hasHardwareNotch: Bool) -> Bool {

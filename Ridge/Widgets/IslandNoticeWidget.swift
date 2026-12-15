@@ -546,31 +546,35 @@ private struct ClipboardCaptureHintNoticeCard: View {
     }
 }
 
-/// 接入态耳机图标持续旋转（参考 iPhone 灵动岛接入设备提示）。
-/// 匀速一圈 2.4s，线性不反向；`active` 为假时保持静止。
-private struct PeripheralConnectSpin: ViewModifier {
+/// 外设图标**来回摆动**（往复摇晃，非 360° 旋转）：展开态 / 收缩态、全部设备种类统一。
+/// 以底边为轴左右摆 ±`amplitude` 度，0.75s 一个来回。
+private struct PeripheralDeviceSwing: ViewModifier {
     let active: Bool
-    @State private var spinning = false
+    var amplitude: Double = 12
+    @State private var phase = false
 
     func body(content: Content) -> some View {
         content
-            .rotationEffect(.degrees(spinning ? 360 : 0))
+            .rotationEffect(.degrees(phase ? amplitude : -amplitude), anchor: .bottom)
             .animation(
-                active ? .linear(duration: 2.4).repeatForever(autoreverses: false) : nil,
-                value: spinning
+                active ? .easeInOut(duration: 0.75).repeatForever(autoreverses: true) : nil,
+                value: phase
             )
             .onAppear {
                 guard active else { return }
-                spinning = true
+                phase = true
             }
             .onChange(of: active) { _, nowActive in
-                spinning = nowActive
+                phase = nowActive
             }
     }
 }
 
-/// 外设低电 / 满电 / 接入：左右翼贴刘海（同会议）；约 3s 自动收，可点进电量实况。
-/// 壳层 `usesNotchWingChrome`；根视图禁止外圈 padding；名称旁不展示 detail / 0x 代码。
+/// 外设低电 / 满电 / 接入（PRODUCT §5.8）：
+/// - **接入 = 展开态大面板**：左大图标 · 中粗体白设备名 + 灰状态 · 右大电量环（环内数字）。
+/// - **低电 / 满电 = 收缩态翼 tip**：左翼仅小图标、右翼仅小状态环（无名称、无数字）。
+/// - 双槽（与常驻并排）一律走收缩半翼。
+/// 约 3s 自动收，可点进电量实况；根视图禁止外圈 padding；名称旁不展示 detail / 0x 代码。
 struct PeripheralBatteryNoticeCard: View {
     enum Style {
         case low
@@ -603,9 +607,6 @@ struct PeripheralBatteryNoticeCard: View {
     /// 真岛满岛翼宽；须与 `IslandChrome.preparedPeripheralWingWidth` 同值（自动化锁）。
     static let liveWingWidth: CGFloat = IslandChrome.preparedPeripheralWingWidth
 
-    /// 满岛设备名轮播上限：设备名不宜过长，超长转轮播，不把岛撑得过宽。
-    static let liveDeviceNameCap: CGFloat = 72
-
     /// 库卡 compact 翼宽 90：中空由 `IslandNotchWingTipRow` 按库卡翼行宽（183）重算。
     private var wingWidth: CGFloat {
         compact ? 90 : Self.liveWingWidth
@@ -617,17 +618,6 @@ struct PeripheralBatteryNoticeCard: View {
             isCapsulePresentation: usesCapsulePresentation
         )
     }
-
-    private var totalWidth: CGFloat {
-        IslandChrome.wingTipContentWidth(
-            wingWidth: wingWidth,
-            notchWidth: notchWidth,
-            isCapsulePresentation: usesCapsulePresentation
-        )
-    }
-
-    private let deviceIconSide: CGFloat = 15
-    private let leftClusterSpacing: CGFloat = IslandFlushWingStyle.iconLabelSpacing
 
     private var displayName: String {
         Self.cleanedDeviceName(notice.deviceName)
@@ -644,17 +634,6 @@ struct PeripheralBatteryNoticeCard: View {
                 return "\(L10n.PeripheralTip.connectBadge)，\(L10n.Battery.tipPercentBadge(pct))"
             }
             return L10n.PeripheralTip.connectBadge
-        }
-    }
-
-    /// 仅双槽半块色。
-    private var flushTint: Color {
-        switch style {
-        case .low:
-            let pct = notice.percent ?? 0
-            return (pct <= 5 ? IslandFlushWingStyle.Severity.danger : .warning).accent
-        case .full: return IslandFlushWingStyle.accentSuccess
-        case .connect: return IslandFlushWingStyle.accentInfoSolid
         }
     }
 
@@ -702,13 +681,23 @@ struct PeripheralBatteryNoticeCard: View {
         let card = PeripheralBatteryNoticeCard(
             notice: notice,
             style: style,
-            compact: true,
+            compact: compact,
             flushSide: flushSide
         )
         if flushSide != nil {
             return AnyView(card)
         }
         guard includeChrome else { return AnyView(card) }
+        // 接入单独上岛 = 展开态大面板：按通知面板边距包壳，不走贴刘海 tip 底距。
+        if style == .connect, !compact {
+            let insets = IslandChrome.insets(for: .notice, notchHeight: 32)
+            return AnyView(
+                card
+                    .padding(.top, insets.top)
+                    .padding(.horizontal, insets.horizontal)
+                    .padding(.bottom, insets.bottom)
+            )
+        }
         return AnyView(
             card
                 .padding(.horizontal, IslandChrome.contentHorizontal)
@@ -721,6 +710,8 @@ struct PeripheralBatteryNoticeCard: View {
         Group {
             if let flushSide {
                 flushCapsule(side: flushSide)
+            } else if showsExpandedPanel {
+                expandedPanelBody
             } else {
                 fullWingBody
             }
@@ -731,34 +722,64 @@ struct PeripheralBatteryNoticeCard: View {
         .accessibilityLabel("\(displayName)，\(accessibilityStatus)")
     }
 
+    /// 接入单独满岛才走展开态大面板；库卡 / 图鉴样张（`compact`）与双槽仍走收缩翼。
+    private var showsExpandedPanel: Bool {
+        style == .connect && flushSide == nil && !compact
+    }
+
+    /// 展开态大面板：左大图标 · 中设备名 + 状态 · 右大电量环（环内数字）。
+    private var expandedPanelBody: some View {
+        HStack(spacing: 14) {
+            deviceIcon(size: 30, side: 44)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(displayName)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                Text(L10n.PeripheralTip.connectBadge)
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.62))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 16)
+
+            PeripheralBatteryStatusGlyph(
+                style: style,
+                percent: notice.percent,
+                size: 46,
+                showsPercentLabel: true
+            )
+        }
+        .frame(minWidth: IslandChrome.expandedNoticeMinContentWidth)
+        .frame(height: IslandChrome.expandedNoticeContentHeight)
+    }
+
+    /// 收缩态翼 tip：左翼仅小图标、右翼仅小状态环，各自在翼内居中。
     private var fullWingBody: some View {
-        // 内容贴刘海侧（2pt）排布；整行宽跟内容。
         IslandNotchWingTipRow(
             centerClearWidth: centerClearWidth,
             height: barHeight
         ) {
-            leftCluster
+            deviceIcon(size: compact ? 14 : 16, side: compact ? 18 : 20)
+                .frame(width: wingWidth, alignment: .center)
         } right: {
-            rightCluster
+            PeripheralBatteryStatusGlyph(
+                style: style,
+                percent: rightWingPercent,
+                size: 18
+            )
+            .frame(width: wingWidth, alignment: .center)
         }
     }
 
-    /// 半岛：左簇设备图标+电量%/「已连接」；右侧状态环与满岛同款（接入蓝弧 / 满电绿闪 / 低电红弧）。
+    /// 半岛：左簇设备图标 · 右侧状态环（与满岛收缩态同款，不显示数字）。
     private func flushCapsule(side: IslandFlushWingStyle.Side) -> some View {
         let pct = notice.percent ?? (style == .full ? 100 : nil)
-        let tint = flushTint
-        let primaryLabel = pct.map(L10n.Battery.tipPercentBadge) ?? L10n.PeripheralTip.connectBadge
         let row = HStack(spacing: 0) {
-            HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
-                // 半岛左侧设备图标一律白；色只留给右侧电量环。
-                deviceIcon
-                    .font(.system(size: 15, weight: .semibold))
-                Text(primaryLabel)
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color.white.opacity(0.92))
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
+            // 半岛左侧设备图标一律白；色只留给右侧电量环。
+            deviceIcon(size: 15, side: 18)
             Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
             PeripheralBatteryStatusGlyph(
                 style: style,
@@ -773,49 +794,44 @@ struct PeripheralBatteryNoticeCard: View {
         return AnyView(IslandFlushWingCapsule(side: side) { row })
     }
 
-    /// 左翼：设备图标 + 名称；名称按固有宽贴内容，超长转轮播。
-    private var leftCluster: some View {
-        HStack(spacing: leftClusterSpacing) {
-            deviceIcon
-                .frame(width: deviceIconSide, alignment: .center)
-                .layoutPriority(1)
-
-            IslandCompactTitleMarquee(
-                text: displayName,
-                animated: true,
-                hugMaxWidth: Self.liveDeviceNameCap,
-                fontSize: compact ? 12 : 13,
-                fontWeight: .medium,
-                logTag: "IslandNotice"
-            )
-        }
-    }
-
-    /// 设备图标：接入态耳机持续旋转（参考 iPhone 灵动岛接入设备提示）。
-    private var deviceIcon: some View {
-        Image(systemName: notice.kind.systemSymbol)
-            .font(.system(size: compact ? 14 : 15, weight: .medium))
+    /// 设备图标：按种类 + 名称选苹果设备符号；入场后来回摆动。
+    private func deviceIcon(size: CGFloat, side: CGFloat) -> some View {
+        Image(systemName: Self.deviceSymbol(kind: notice.kind, name: notice.deviceName))
+            .font(.system(size: size, weight: .medium))
             .foregroundStyle(Color.white.opacity(0.95))
-            .modifier(PeripheralConnectSpin(active: style == .connect && notice.kind == .headphones))
+            .frame(width: side, height: side, alignment: .center)
+            .modifier(PeripheralDeviceSwing(active: true))
     }
 
-    /// 右翼：电量% + 状态环（接入蓝弧 / 满电绿闪 / 低电红弧；按实际电量画弧）。
-    @ViewBuilder
-    private var rightCluster: some View {
-        HStack(spacing: 6) {
-            if let pct = rightWingPercent {
-                Text(L10n.Battery.tipPercentBadge(pct))
-                    .font(.system(size: 12, weight: .medium, design: .default))
-                    .foregroundStyle(Color.white.opacity(0.90))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            PeripheralBatteryStatusGlyph(
-                style: style,
-                percent: rightWingPercent,
-                size: 18
-            )
+    /// 苹果设备符号（按种类 + 名称细分；无对应符号时退回通用图标）。
+    static func deviceSymbol(kind: BatteryDeviceKind, name: String) -> String {
+        let lower = name.lowercased()
+        switch kind {
+        case .headphones, .headset:
+            if lower.contains("max") { return "airpodsmax" }
+            if lower.contains("powerbeats") { return "beats.powerbeatspro" }
+            if lower.contains("beats") { return "beats.headphones" }
+            if lower.contains("pro") { return "airpodspro" }
+            if lower.contains("airpods") { return "airpods.gen3" }
+            return "headphones"
+        case .mouse:
+            if lower.contains("magic") || name.contains("妙控") { return "magicmouse" }
+            return "computermouse"
+        case .keyboard:
+            if lower.contains("magic") || name.contains("妙控") { return "keyboard.fill" }
+            return "keyboard"
+        case .trackpad:
+            return "touchpad.and.arrow.down"
+        case .gamepad:
+            return "gamecontroller"
+        case .phone:
+            return "iphone"
+        case .tablet:
+            return "ipad"
+        case .watch:
+            return "applewatch"
+        case .other:
+            return "battery.100"
         }
     }
 
@@ -853,25 +869,30 @@ struct PeripheralBatteryNoticeCard: View {
     }
 }
 
-/// 外设 / 本机电池 tip 状态环（满岛右翼 / 半岛右侧共用）。
-/// 满电：整环绿 + 闪电（固定）；接入/充电蓝弧 / 低电红弧：按实际电量画进度。
+/// 外设 / 本机电池 tip 状态环（展开态大环含数字 / 收缩态小环共用）。
+/// 满电：整环绿 + 闪电（固定）；低电：红弧；接入：按实际电量画弧（低电红、其余绿；无读数只画轨）。
 struct PeripheralBatteryStatusGlyph: View {
     let style: PeripheralBatteryNoticeCard.Style
     /// 接入 / 低电按此画弧；满电忽略。
     var percent: Int? = nil
     var size: CGFloat = 20
+    /// 展开态大环：环内显示粗体数字（与弧同色）。
+    var showsPercentLabel: Bool = false
+
+    /// 接入态环低于此百分比转红（与低电提示同族）。
+    static let connectLowRingPercent = 20
 
     /// 满电绿（HTML secondary-fixed-dim ≈ #53e16f）。
     private var fullAccent: Color {
         Color(.sRGB, red: 0.325, green: 0.882, blue: 0.435, opacity: 1)
     }
-    /// 接入蓝（primary-container ≈ #0070eb）。
-    private var connectAccent: Color {
-        IslandFlushWingStyle.accentInfoSolid
-    }
     /// 低电红（error ≈ #FF3B30 族）。
     private var lowAccent: Color {
         IslandFlushWingStyle.accentDanger
+    }
+    /// 接入：读不到电量时中性灰。
+    private var connectNeutral: Color {
+        Color.white.opacity(0.35)
     }
 
     private var ringDiameter: CGFloat { size * 0.9 }
@@ -880,8 +901,10 @@ struct PeripheralBatteryStatusGlyph: View {
     private var accent: Color {
         switch style {
         case .full: return fullAccent
-        case .connect: return connectAccent
         case .low: return lowAccent
+        case .connect:
+            guard let percent else { return connectNeutral }
+            return percent <= Self.connectLowRingPercent ? lowAccent : fullAccent
         }
     }
 
@@ -929,6 +952,14 @@ struct PeripheralBatteryStatusGlyph: View {
                     )
                     .frame(width: ringDiameter, height: ringDiameter)
                     .rotationEffect(.degrees(-90))
+            }
+
+            if showsPercentLabel, style != .full, let percent {
+                Text("\(percent)")
+                    .font(.system(size: max(9, size * 0.4), weight: .bold))
+                    .foregroundStyle(accent)
+                    .monospacedDigit()
+                    .lineLimit(1)
             }
         }
         .frame(width: size, height: size)
@@ -1067,16 +1098,21 @@ struct RAMPressureNoticeCard: View {
         return AnyView(IslandFlushWingCapsule(side: side) { row })
     }
 
-    /// 近岛高（资产含黑边，框用 26/28）。
+    /// 近岛高（图标框 26/28）。
     private var memoryIconSide: CGFloat { compact ? 26 : Self.liveIconSide }
 
+    /// Apple 原生风格：黑底圆角方块 + 白色 memorychip.fill，与会议图标同一套图标语言。
     private var memoryIcon: some View {
-        Image("RAMPressureIcon")
-            .resizable()
-            .interpolation(.high)
-            .aspectRatio(contentMode: .fit)
-            .frame(width: memoryIconSide, height: memoryIconSide)
-            .accessibilityHidden(true)
+        let symbolSize: CGFloat = compact ? 14.5 : 15.75
+        return ZStack {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Color.black)
+            Image(systemName: "memorychip.fill")
+                .font(.system(size: symbolSize, weight: .semibold))
+                .foregroundStyle(Color.white)
+        }
+        .frame(width: memoryIconSide, height: memoryIconSide)
+        .accessibilityHidden(true)
     }
 
     /// 左翼：芯片告警图标；展开态在外缘（外侧）追加免打扰钮。

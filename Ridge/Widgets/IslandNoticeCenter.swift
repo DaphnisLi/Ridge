@@ -142,8 +142,7 @@ enum IslandNoticePayload: Identifiable, Hashable {
         switch self {
         case .meetingLead, .aiUsageAlert, .moveReminder, .ramPressure, .colorPickTip, .ocrSelectTip,
              .screenCaptureTip, .screenRecordTip,
-             .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected,
-             .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged,
+             .peripheralLowBattery, .peripheralFullCharge,
              .networkWifiConnected, .networkWiredConnected, .networkVPNConnected,
              .networkWifiDisconnected, .networkVPNDisconnected,
              .systemFocusOn, .systemFocusOff:
@@ -153,10 +152,22 @@ enum IslandNoticePayload: Identifiable, Hashable {
         }
     }
 
-    /// 外设满岛：翼宽比会议收窄，设备名滚动。
+    /// 单独上岛走**展开态大面板**（不走贴刘海双翼壳）：外设接入、本机电量。
+    /// 双槽（与常驻并排）时仍由 `IslandNoticeCardView.sideView` 走收缩半翼。
+    var usesExpandedNoticePanel: Bool {
+        switch self {
+        case .peripheralConnected,
+             .macBatteryCharging, .macBatteryLow, .macBatteryFull, .macBatteryUnplugged:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// 外设满岛：翼宽比会议收窄。
     var usesCompactPeripheralWing: Bool {
         switch self {
-        case .peripheralLowBattery, .peripheralFullCharge, .peripheralConnected:
+        case .peripheralLowBattery, .peripheralFullCharge:
             return true
         default:
             return false
@@ -459,6 +470,8 @@ final class IslandNoticeCenter: ObservableObject {
                 IslandController.shared?.prepareNotchRightOrbLayout(reason: "present:\(p.id)")
             } else if p.usesShortBelowNotchChrome {
                 IslandController.shared?.prepareShortNoticeLayout(reason: "present:\(p.id)")
+            } else if p.usesExpandedNoticePanel {
+                IslandController.shared?.prepareExpandedNoticeLayout(reason: "present:\(p.id)")
             } else if p.usesCompactPeripheralWing {
                 IslandController.shared?.preparePeripheralWingNoticeLayout(reason: "present:\(p.id)")
             } else if p.usesNetworkLinkWing {

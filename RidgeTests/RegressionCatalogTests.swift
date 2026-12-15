@@ -716,11 +716,11 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertLessThan(orb.width, wing.width)
         XCTAssertEqual(IslandChrome.notchRightOrbGap, 2)
         XCTAssertEqual(IslandChrome.preparedWingWidth, 98)
-        XCTAssertEqual(IslandChrome.preparedPeripheralWingWidth, 78)
+        XCTAssertEqual(IslandChrome.preparedPeripheralWingWidth, 44)
         XCTAssertLessThan(
             IslandChrome.preparedPeripheralWingWidth,
             IslandChrome.preparedWingWidth,
-            "外设满岛翼宽须窄于会议翼，长设备名靠滚动"
+            "外设收缩态只放小图标 + 小环，翼宽须窄于会议翼"
         )
         let meetingWing = IslandChrome.preparedWingTipPanelSize(notchWidth: 160, notchHeight: 32)
         let peripheralWing = IslandChrome.preparedWingTipPanelSize(
@@ -1193,7 +1193,11 @@ final class RegressionCatalogTests: XCTestCase {
             NotchGeometry.mediaCompactWidth,
             accuracy: 0.5
         )
-        XCTAssertLessThan(NotchGeometry.mediaCompactWidth, 80, "胶囊态收起应贴内容，不得沿用旧 88 地板")
+        XCTAssertLessThan(
+            NotchGeometry.mediaCompactWidth,
+            88,
+            "胶囊态收起应贴内容，不得回到旧 88 地板（中缝已按用户要求扩大二倍）"
+        )
         // 律动：7 柱中间高；暂停齐平；音量调幅度。
         XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedBarCount, 7)
         XCTAssertEqual(MediaRhythmEqualizerMetrics.compactBarCount, 5)
@@ -1359,9 +1363,73 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertEqual(
             IslandChrome.capsuleWingTipCenterGap,
-            16,
+            32,
             accuracy: 0.01,
-            "胶囊态同壳两簇中缝 16pt（左右两簇之间要有看得见的黑距）"
+            "胶囊态同壳两簇中缝 32pt（左右两簇之间要有看得见的黑距）"
+        )
+    }
+
+    /// 浏览器播放源一律不认（PRODUCT §5.2）。
+    func test_mediaPlaybackSourcePolicy_browsersAreRejected() {
+        // 主流浏览器正式版 + 变体
+        let browserIDs = [
+            "com.apple.Safari",
+            "com.apple.SafariTechnologyPreview",
+            "com.apple.WebKit.WebContent",
+            "com.google.Chrome",
+            "com.google.Chrome.beta",
+            "com.google.Chrome.canary",
+            "com.microsoft.edgemac",
+            "com.microsoft.edgemac.Beta",
+            "org.mozilla.firefox",
+            "org.mozilla.nightly",
+            "com.brave.Browser",
+            "company.thebrowser.Arc",
+            "com.operasoftware.Opera",
+            "com.vivaldi.Vivaldi",
+            "org.chromium.Chromium",
+            "com.tencent.qqbrowserappmac",
+            "com.tencent.QQBrowser",
+            "com.qihoo.360browser"
+        ]
+        for id in browserIDs {
+            XCTAssertTrue(
+                MediaPlaybackSourcePolicy.isBrowser(bundleIdentifier: id),
+                "浏览器来源必须被拒：\(id)"
+            )
+        }
+
+        // 应用名兜底：id 认不出时靠名称
+        XCTAssertTrue(
+            MediaPlaybackSourcePolicy.isBrowser(bundleIdentifier: nil, applicationName: "Google Chrome"),
+            "应用名含 chrome 须判浏览器"
+        )
+        XCTAssertTrue(
+            MediaPlaybackSourcePolicy.isBrowser(bundleIdentifier: nil, applicationName: "QQ浏览器"),
+            "应用名含「浏览器」须判浏览器"
+        )
+
+        // 音乐 App 不得误伤
+        let musicIDs = [
+            "com.apple.Music",
+            "com.spotify.client",
+            "com.apple.podcasts",
+            "com.tencent.QQMusicMac",
+            "com.netease.163music"
+        ]
+        for id in musicIDs {
+            XCTAssertFalse(
+                MediaPlaybackSourcePolicy.isBrowser(bundleIdentifier: id),
+                "音乐 App 不得被判成浏览器：\(id)"
+            )
+        }
+        XCTAssertFalse(
+            MediaPlaybackSourcePolicy.isBrowser(bundleIdentifier: nil, applicationName: "Music"),
+            "应用名 Music 不得误判"
+        )
+        XCTAssertFalse(
+            MediaPlaybackSourcePolicy.isBrowser(bundleIdentifier: nil, applicationName: nil),
+            "空来源不得判浏览器"
         )
     }
 
@@ -1449,7 +1517,7 @@ final class RegressionCatalogTests: XCTestCase {
 
     func test_uiStyleLock_capsulePresentation() {
         XCTAssertEqual(IslandCapsulePresentation.topGap, 4, accuracy: 0.01)
-        XCTAssertEqual(IslandCapsulePresentation.dualWingCenterGap, 2, accuracy: 0.01)
+        XCTAssertEqual(IslandCapsulePresentation.dualWingCenterGap, 4, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.expandedContentInset, 16, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.cornerRadiusFloor, 28, accuracy: 0.01)
         XCTAssertEqual(IslandCapsulePresentation.syntheticNotchHeight, 36, accuracy: 0.01)
@@ -1653,8 +1721,9 @@ final class RegressionCatalogTests: XCTestCase {
                 detail: "c"
             )
         )
-        XCTAssertTrue(peripheral.usesNotchWingChrome)
-        XCTAssertTrue(peripheral.usesCompactPeripheralWing)
+        XCTAssertFalse(peripheral.usesNotchWingChrome, "接入走展开态大面板，不走贴刘海双翼")
+        XCTAssertFalse(peripheral.usesCompactPeripheralWing)
+        XCTAssertTrue(peripheral.usesExpandedNoticePanel)
     }
 
     func test_islandChrome_meetingUsesNotchWing_copiedUsesRightOrb() {
@@ -2150,7 +2219,11 @@ final class RegressionCatalogTests: XCTestCase {
             left + right + IslandChrome.capsuleWingTipCenterGap + IslandChrome.contentHorizontal * 2,
             accuracy: 0.5
         )
-        // 收缩态无任何按钮：壳宽只跟时长走，与顺延步长无关。
+        // 收缩态：左右翼等宽，翼宽以时长文案宽为准（并容下展开态 `+Nm` 芯片与结束钮）。
+        let slot = NotchGeometry.focusTimerStandbySlotWidth(
+            remainingSeconds: 1_500,
+            extendStepMinutes: 5
+        )
         let collapsed = NotchGeometry.focusTimerStandbyWidth(
             remainingSeconds: 1_500,
             extendStepMinutes: 5,
@@ -2158,39 +2231,30 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertEqual(
             collapsed,
-            NotchGeometry.focusTimerStandbyWidth(
-                remainingSeconds: 1_500,
-                extendStepMinutes: 15,
-                notchWidth: notchW
+            NotchGeometry.standbyPanelWidth(left: slot, right: slot, notchWidth: notchW),
+            accuracy: 0.5
+        )
+        XCTAssertEqual(
+            slot,
+            IslandTextMetrics.width(
+                of: FocusTimerFormatting.clock(1_500),
+                fontSize: 15,
+                weight: .semibold,
+                design: .monospaced
             ),
             accuracy: 0.5,
-            "收缩态不出 +Nm 芯片，步长不得影响壳宽"
+            "默认步长下翼宽以时长宽为准"
         )
-        // 展开态（指针在岛上）才出 +Nm 芯片：待命宽跟内容变，+10m 比 +5m 宽，+10m 与 +15m 同宽。
-        let step5 = NotchGeometry.focusTimerStandbyWidth(
-            remainingSeconds: 1_500,
-            extendStepMinutes: 5,
-            notchWidth: notchW,
-            showsActions: true
-        )
-        let step10 = NotchGeometry.focusTimerStandbyWidth(
-            remainingSeconds: 1_500,
-            extendStepMinutes: 10,
-            notchWidth: notchW,
-            showsActions: true
-        )
-        let step15 = NotchGeometry.focusTimerStandbyWidth(
-            remainingSeconds: 1_500,
-            extendStepMinutes: 15,
-            notchWidth: notchW,
-            showsActions: true
-        )
-        XCTAssertGreaterThan(step10, step5)
-        XCTAssertEqual(step10, step15, accuracy: 0.5)
-        XCTAssertGreaterThan(
-            step5,
+        // 展开态只换内容（左 `+Nm` 芯片 | 右结束钮），岛宽不变。
+        XCTAssertEqual(
+            NotchGeometry.focusTimerStandbyWidth(
+                remainingSeconds: 1_500,
+                extendStepMinutes: 5,
+                notchWidth: notchW
+            ),
             collapsed,
-            "展开态必须比收缩态宽（按钮只能靠加宽出现，禁止原地 morph）"
+            accuracy: 0.5,
+            "悬停展开不得缩放岛宽"
         )
     }
 
@@ -3905,7 +3969,8 @@ final class RegressionCatalogTests: XCTestCase {
         let payload = IslandNoticePayload.peripheralConnected(notice)
         XCTAssertEqual(payload.autoDismissNanoseconds, UInt64(IslandTipDuration.defaultSeconds) * 1_000_000_000)
         XCTAssertEqual(payload.sourceTag, "battery.connect")
-        XCTAssertTrue(payload.usesNotchWingChrome)
+        XCTAssertFalse(payload.usesNotchWingChrome, "接入走展开态大面板")
+        XCTAssertTrue(payload.usesExpandedNoticePanel)
         XCTAssertEqual(
             PeripheralBatteryNoticeCard.cleanedDeviceName("妙控鼠标 2 0x3C44"),
             "妙控鼠标 2"
@@ -4074,72 +4139,44 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertGreaterThan(downloading, clear + IslandChrome.contentHorizontal * 2)
         XCTAssertGreaterThan(completed, clear + IslandChrome.contentHorizontal * 2)
-        // 正计时：收缩 = 左环 | 右时长；同档（不足 1h）内岛宽恒定，跨小时才加宽；不足 1 分仍按分秒占位。
-        let countUpClock45 = IslandTextMetrics.width(
-            of: FocusTimerFormatting.countUpClock(45),
-            fontSize: 15,
-            weight: .semibold,
-            design: .monospaced
-        )
-        let countUp45 = NotchGeometry.focusTimerCountUpStandbyWidth(
-            elapsedSeconds: 45,
-            notchWidth: notchW
-        )
+        // 正计时：左右翼等宽，翼宽恒按「分:秒」档文案宽；出小时只滚动不改宽。
+        let countUpSlot = NotchGeometry.focusTimerCountUpSlotWidth()
+        let countUp45 = NotchGeometry.focusTimerCountUpStandbyWidth(notchWidth: notchW)
         XCTAssertEqual(
             countUp45,
-            NotchGeometry.standbyPanelWidth(
-                left: FocusTimerCompactMetrics.progressRingDiameter,
-                right: countUpClock45,
-                notchWidth: notchW
-            ),
+            NotchGeometry.standbyPanelWidth(left: countUpSlot, right: countUpSlot, notchWidth: notchW),
             accuracy: 0.5
         )
-        // 收缩态正计时与倒计时同为「环 | 时长」，同档时长同宽；真正要防的是展开态复用倒计时公式（+Nm 芯片）。
-        let countUp45Actions = NotchGeometry.focusTimerCountUpStandbyWidth(
-            elapsedSeconds: 45,
-            notchWidth: notchW,
-            showsActions: true
+        XCTAssertEqual(
+            countUpSlot,
+            IslandTextMetrics.width(
+                of: FocusTimerFormatting.countUpClock(45),
+                fontSize: 15,
+                weight: .semibold,
+                design: .monospaced
+            ),
+            accuracy: 0.5,
+            "翼宽以「分:秒」档文案宽为准"
         )
         XCTAssertGreaterThan(
-            countUp45Actions,
-            countUp45,
-            "展开态追加暂停 / 结束钮，壳必须加宽"
+            IslandTextMetrics.width(
+                of: FocusTimerFormatting.countUpClock(3_600),
+                fontSize: 15,
+                weight: .semibold,
+                design: .monospaced
+            ),
+            countUpSlot,
+            "出小时文案更宽，须在翼宽内滚动而非加宽"
         )
-        XCTAssertNotEqual(
-            countUp45Actions,
+        // 两套公式互不复用：倒计时按自身时长文案，剩余出「三位数分钟」档时岛更宽；正计时恒按「分:秒」档。
+        XCTAssertGreaterThan(
             NotchGeometry.focusTimerStandbyWidth(
-                remainingSeconds: 1_500,
+                remainingSeconds: 36_000,
                 extendStepMinutes: 5,
-                notchWidth: notchW,
-                showsActions: true
-            ),
-            accuracy: 0.5,
-            "正计时岛不得复用倒计时待命宽"
-        )
-        XCTAssertEqual(
-            countUp45,
-            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3_599, notchWidth: notchW),
-            accuracy: 0.5,
-            "不足 1h 岛宽须恒定，勿每秒变"
-        )
-        XCTAssertGreaterThan(
-            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3_600, notchWidth: notchW),
-            countUp45,
-            "出小时才加宽"
-        )
-        // 悬停出钮（暂停钮 | 结束钮）岛宽跟内容变，不为按钮预留空黑；时长信息在展开态保留。
-        XCTAssertEqual(
-            countUp45Actions,
-            NotchGeometry.standbyPanelWidth(
-                left: FocusTimerCompactMetrics.progressRingDiameter
-                    + NotchGeometry.focusTimerStandbyClusterSpacing
-                    + countUpClock45
-                    + NotchGeometry.focusTimerCountUpActionSpacing
-                    + IslandStandbyControlChrome.visualDiameter,
-                right: IslandStandbyControlChrome.visualDiameter,
                 notchWidth: notchW
             ),
-            accuracy: 0.5
+            countUp45 + 1,
+            "正计时岛不得复用倒计时待命宽"
         )
         XCTAssertEqual(
             FocusTimerFormatting.countUpClock(45),
@@ -4224,7 +4261,6 @@ final class RegressionCatalogTests: XCTestCase {
             XCTAssertEqual(
                 countUp,
                 NotchGeometry.focusTimerCountUpStandbyWidth(
-                    elapsedSeconds: FocusTimerSnapshot.countUpPreview.elapsedSeconds,
                     notchWidth: notchW,
                     isCapsulePresentation: capsule
                 ) - inset,

@@ -418,13 +418,6 @@ final class ScreenCaptureSession: ObservableObject {
         let granted = CGRequestScreenCaptureAccess()
         if granted || CGPreflightScreenCaptureAccess() { return true }
         SystemPrivacyOpener.open(anchor: "Privacy_ScreenCapture")
-        IslandNoticeCenter.shared.present(
-            .clipboardCaptureHint(
-                id: "screenshot.permission.screen",
-                text: L10n.ControlCenter.screenshotNeedScreenCapture,
-                symbol: "camera.viewfinder"
-            )
-        )
         AppLog.warn("ScreenCapture", "屏幕录制未授权，已打开系统设置", ["reason": reason])
         return false
     }
@@ -437,13 +430,6 @@ final class ScreenCaptureSession: ObservableObject {
         )
         if prompted || AXIsProcessTrusted() { return true }
         SystemPrivacyOpener.open(anchor: "Privacy_Accessibility")
-        IslandNoticeCenter.shared.present(
-            .clipboardCaptureHint(
-                id: "screenshot.permission.ax",
-                text: L10n.ControlCenter.screenshotNeedAccessibility,
-                symbol: "hand.raised"
-            )
-        )
         AppLog.warn("ScreenCapture", "辅助功能未授权，已打开系统设置", ["reason": reason])
         return false
     }

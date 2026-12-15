@@ -205,8 +205,23 @@ struct SettingsRootView: View {
     @ObservedObject var settings: IslandSettings
     @ObservedObject private var widgetSettings = WidgetSettings.shared
     @ObservedObject private var navigator = SettingsNavigator.shared
+    @ObservedObject private var purchase = PurchaseStore.shared
+
+    private var isExpired: Bool { purchase.status == .expired }
 
     var body: some View {
+        ZStack {
+            mainContent
+                .blur(radius: isExpired ? 6 : 0)
+                .allowsHitTesting(!isExpired)
+
+            if isExpired {
+                expiredOverlay
+            }
+        }
+    }
+
+    private var mainContent: some View {
         NavigationSplitView {
             List(selection: $navigator.section) {
                 sidebarSection(.features)
@@ -266,6 +281,19 @@ struct SettingsRootView: View {
             MenuBarController.shared?.syncIslandPreviewForCurrentSection()
             AppLog.info("Settings", "侧栏切页，已同步岛会话", ["section": section.rawValue])
         }
+    }
+
+    /// 试用到期：主界面仍可见但不可操作，上面盖不可关闭的购买弹窗。
+    private var expiredOverlay: some View {
+        ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .opacity(0.55)
+                .ignoresSafeArea()
+
+            PaywallView(mode: .expired)
+        }
+        .preferredColorScheme(.light)
     }
 
     @ViewBuilder

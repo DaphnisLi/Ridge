@@ -817,6 +817,17 @@ final class DownloadCompleteSession: ObservableObject {
     private func beginCompletedPresentation() {
         refreshOpenShortcutMonitor()
         scheduleCompletedAutoDismiss()
+        // 完成 = 展开态大面板（PRODUCT §5.16）：程序展开，不依赖悬停；双槽半岛时仍走收缩翼。
+        guard keepsIslandExpandedWithoutHover else { return }
+        IslandController.shared?.expand(reason: "downloadCompleted")
+        AppLog.warn("Download", "完成态已展开为大面板", ["name": pending?.fileName ?? ""])
+    }
+
+    /// 完成态展开面板驻留（单独全岛）：指针离开也不收，由自动撤常驻时一并收岛。
+    var keepsIslandExpandedWithoutHover: Bool {
+        guard let item = pending, item.phase == .completed else { return false }
+        if case .fullDownload = IslandNoticeCenter.shared.slots.resolvedLayout { return true }
+        return false
     }
 
     private func rememberCompletedSize(fileName: String, bytes: Int64) {

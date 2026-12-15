@@ -232,6 +232,29 @@ enum L10n {
         static var buyButton: String { tr("purchase.buy_button", "立即购买") }
         static var restoreButton: String { tr("purchase.restore_button", "恢复购买") }
         static var notConnected: String { tr("purchase.not_connected", "支付接口尚未接入") }
+        static var statusTrial: String { tr("purchase.status_trial", "试用中") }
+        static var statusExpired: String { tr("purchase.status_expired", "试用已结束") }
+        static func trialRemaining(_ remaining: String) -> String {
+            String(format: tr("purchase.trial_remaining_format", "试用剩余 %@"), remaining)
+        }
+        static var viewPlan: String { tr("purchase.view_plan", "查看购买方案") }
+        static var paywallLater: String { tr("purchase.paywall_later", "稍后再说") }
+        static func paywallBuy(_ price: String) -> String {
+            String(format: tr("purchase.paywall_buy_format", "立即购买 %@"), price)
+        }
+        static var paywallExpiredSubtitle: String {
+            tr("purchase.paywall_expired_subtitle", "购买后即可继续使用 Ridge 的全部功能。")
+        }
+        static func paywallTrialSubtitle(_ remaining: String) -> String {
+            String(format: tr("purchase.paywall_trial_subtitle_format", "试用还剩 %@，结束后需购买方可继续使用。"), remaining)
+        }
+        static var paywallPurchasedSubtitle: String {
+            tr("purchase.paywall_purchased_subtitle", "已购买，可永久使用全部功能。")
+        }
+        static var paywallLegalPrefix: String { tr("purchase.paywall_legal_prefix", "购买前请阅读") }
+        static var paywallLegalTerms: String { tr("purchase.paywall_legal_terms", "《用户服务协议》") }
+        static var paywallLegalAnd: String { tr("purchase.paywall_legal_and", "与") }
+        static var paywallLegalPrivacy: String { tr("purchase.paywall_legal_privacy", "《隐私政策》") }
     }
 
     enum About {
@@ -1303,10 +1326,6 @@ enum L10n {
         static var playerSpotifySubtitle: String {
             tr("media.player.spotify.subtitle", "Connect")
         }
-        static var playerBrowser: String { tr("media.player.browser", "网页媒体") }
-        static var playerBrowserSubtitle: String {
-            tr("media.player.browser.subtitle", "浏览器媒体流")
-        }
         static var playerPodcasts: String { tr("media.player.podcasts", "播客") }
         static var playerPodcastsSubtitle: String {
             tr("media.player.podcasts.subtitle", "Podcasts")
@@ -1618,12 +1637,6 @@ enum L10n {
         /// OCR 框选岛引导无障碍。
         static var ocrSelectTipA11y: String {
             tr("shelf.clipboard.ocr_select_tip_a11y", "左键框选文字，按 Esc 取消")
-        }
-        static var ocrNeedScreenCapture: String {
-            tr(
-                "shelf.clipboard.ocr_need_screen_capture",
-                "屏幕取词需要「屏幕录制」权限，请在系统设置中允许 Ridge"
-            )
         }
         static var ocrEmpty: String {
             tr("shelf.clipboard.ocr_empty", "选区内未识别到文字")
@@ -2262,6 +2275,18 @@ enum L10n {
         }
         static var unplugDetail: String {
             tr("mac_battery.tip.unplug_detail", "已改由电池供电")
+        }
+
+        /// 展开态大面板低电标题（PRODUCT §5.12）：「5% Battery」。
+        static func expandedLowTitle(_ percent: Int) -> String {
+            String(
+                format: tr("mac_battery.tip.expanded_low_title_format", "电量 %d%%"),
+                percent
+            )
+        }
+        /// 展开态大面板低电副标题。
+        static var expandedLowSubtitle: String {
+            tr("mac_battery.tip.expanded_low_subtitle", "接入电源或开启低电量模式")
         }
 
         static var previewCharging: String { tr("mac_battery.preview.charging", "插电") }
@@ -3672,6 +3697,12 @@ enum L10n {
         static func galleryLabelHalf(_ name: String) -> String {
             String(format: tr("test_lab.gallery.label_half_format", "%@ · 半岛"), name)
         }
+        static func galleryLabelExpanded(_ name: String) -> String {
+            String(format: tr("test_lab.gallery.label_expanded_format", "%@ · 展开态"), name)
+        }
+        static func galleryLabelCompact(_ name: String) -> String {
+            String(format: tr("test_lab.gallery.label_compact_format", "%@ · 收缩态"), name)
+        }
 
         static var galleryMeeting: String { tr("test_lab.gallery.meeting", "会议") }
         static var galleryPeripheral: String { tr("test_lab.gallery.peripheral", "外设电量") }
@@ -3789,18 +3820,6 @@ enum L10n {
         }
         static var screenshotLongStopHint: String {
             tr("control_center.screenshot_long_stop_hint", "按回车结束长截屏，滚到底部会自动结束")
-        }
-        static var screenshotNeedScreenCapture: String {
-            tr(
-                "control_center.screenshot_need_screen_capture",
-                "截屏需要「屏幕录制」权限，请在系统设置中允许 Ridge"
-            )
-        }
-        static var screenshotNeedAccessibility: String {
-            tr(
-                "control_center.screenshot_need_accessibility",
-                "长截屏需要「辅助功能」权限，请在系统设置中允许 Ridge"
-            )
         }
         static var screenRecordTipLeft: String { tr("control_center.screen_record_tip_left", "录屏") }
         static var screenRecordTipStop: String { tr("control_center.screen_record_tip_stop", "结束") }

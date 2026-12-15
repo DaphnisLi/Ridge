@@ -47,38 +47,43 @@ struct NotchGeometry: Equatable {
         return pixelAlign(left + right + centerTotal + IslandChrome.contentHorizontal * 2)
     }
 
-    /// 倒计时 / 加时待命宽：收缩 = 左环 | 右时长；展开（指针在岛上）= 左环 + 时长 | 右 `+Nm` 芯片 + 结束钮。
-    /// 两侧内容贴刘海 2pt；按钮只在展开态出现，壳随内容加宽。
+    /// 倒计时 / 加时待命宽：左右翼等宽，翼宽以时长文案宽为准（并容下展开态 `+Nm` 芯片与结束钮）。
+    /// 收缩 = 左翼进度环居中 | 右翼时长居中；展开（指针在岛上）= 左翼 `+Nm` 芯片 | 右翼结束钮，岛宽不变。
     static func focusTimerStandbyWidth(
         remainingSeconds: Int,
         extendStepMinutes: Int,
         notchWidth: CGFloat,
-        showsActions: Bool = false,
         isCapsulePresentation: Bool = false
     ) -> CGFloat {
-        let clock = IslandTextMetrics.width(
-            of: FocusTimerFormatting.clock(remainingSeconds),
-            fontSize: 15,
-            weight: .semibold,
-            design: .monospaced
+        let slot = focusTimerStandbySlotWidth(
+            remainingSeconds: remainingSeconds,
+            extendStepMinutes: extendStepMinutes
         )
-        let ring = FocusTimerCompactMetrics.progressRingDiameter
-        let left = showsActions ? ring + focusTimerStandbyClusterSpacing + clock : ring
-        let right: CGFloat = {
-            guard showsActions else { return clock }
-            let chip = focusTimerExtendChipWidth(minutes: extendStepMinutes)
-            return chip + focusTimerStandbyClusterSpacing + IslandStandbyControlChrome.visualDiameter
-        }()
         return standbyPanelWidth(
-            left: left,
-            right: right,
+            left: slot,
+            right: slot,
             notchWidth: notchWidth,
             isCapsulePresentation: isCapsulePresentation
         )
     }
 
-    /// 待命簇内间距（环↔时长、芯片↔结束钮）。
-    static let focusTimerStandbyClusterSpacing: CGFloat = 8
+    /// 倒计时 / 加时单翼宽：时长文案宽（以时间宽度为准），并容下展开态的 `+Nm` 芯片与结束钮。
+    static func focusTimerStandbySlotWidth(
+        remainingSeconds: Int,
+        extendStepMinutes: Int
+    ) -> CGFloat {
+        max(
+            IslandTextMetrics.width(
+                of: FocusTimerFormatting.clock(remainingSeconds),
+                fontSize: 15,
+                weight: .semibold,
+                design: .monospaced
+            ),
+            focusTimerExtendChipWidth(minutes: extendStepMinutes),
+            IslandStandbyControlChrome.visualDiameter
+        )
+    }
+
     /// 顺延芯片左右内边距（`FocusTimerStandbyExtendButton`）。
     static let focusTimerStandbyChipHorizontalPadding: CGFloat = 10
 
@@ -92,36 +97,34 @@ struct NotchGeometry: Equatable {
         ) + focusTimerStandbyChipHorizontalPadding * 2
     }
 
-    /// 正计时待命宽：收缩 = 左环 | 右时长；展开（指针在岛上）= 左环 + 时长 + 暂停 | 右结束钮。
-    /// 展开态保留时长信息，按钮追加在信息簇外侧，岛宽跟内容变。
+    /// 正计时待命宽：左右翼等宽，翼宽恒按「分:秒」档文案宽（`focusTimerCountUpSlotWidth`）。
+    /// 收缩 = 左翼图标居中 | 右翼时长居中（出小时后时长在翼宽内滚动，岛宽不变）；
+    /// 展开（指针在岛上）= 左翼暂停钮 | 右翼结束钮，岛宽不变。
     static func focusTimerCountUpStandbyWidth(
-        elapsedSeconds: Int,
         notchWidth: CGFloat,
-        showsActions: Bool = false,
         isCapsulePresentation: Bool = false
     ) -> CGFloat {
-        let ring = FocusTimerCompactMetrics.progressRingDiameter
-        let control = IslandStandbyControlChrome.visualDiameter
-        let clock = IslandTextMetrics.width(
-            of: FocusTimerFormatting.countUpClock(elapsedSeconds),
-            fontSize: 15,
-            weight: .semibold,
-            design: .monospaced
-        )
-        let left: CGFloat = showsActions
-            ? ring + focusTimerStandbyClusterSpacing + clock + focusTimerCountUpActionSpacing + control
-            : ring
-        let right: CGFloat = showsActions ? control : clock
+        let slot = focusTimerCountUpSlotWidth()
         return standbyPanelWidth(
-            left: left,
-            right: right,
+            left: slot,
+            right: slot,
             notchWidth: notchWidth,
             isCapsulePresentation: isCapsulePresentation
         )
     }
 
-    /// 正计时悬停：环 ↔ 暂停钮间距。
-    static let focusTimerCountUpActionSpacing: CGFloat = 10
+    /// 正计时单翼宽：以「分:秒」档文案宽为准（`00:00`），并容下暂停 / 结束钮。
+    static func focusTimerCountUpSlotWidth() -> CGFloat {
+        max(
+            IslandTextMetrics.width(
+                of: FocusTimerFormatting.countUpClock(0),
+                fontSize: 15,
+                weight: .semibold,
+                design: .monospaced
+            ),
+            IslandStandbyControlChrome.visualDiameter
+        )
+    }
 
     /// 播放收起：左封面 | 右律动。
     static func mediaCompactPanelWidth(notchWidth: CGFloat, isCapsulePresentation: Bool = false) -> CGFloat {

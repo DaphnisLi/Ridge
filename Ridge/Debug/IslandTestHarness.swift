@@ -521,6 +521,7 @@ final class IslandTestHarness: ObservableObject {
             switch arg {
             case "downloading": presentDownloadDownloadingSample()
             case "complete": presentDownloadCompleteSample()
+            case "forceComplete": presentDownloadForceCompleteSample()
             case "clear": clearDownloadCompleteSample()
             default: return false
             }

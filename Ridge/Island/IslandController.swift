@@ -72,6 +72,7 @@ final class IslandController: NSObject {
     private var keepsExpandedWithoutHoverNow: Bool {
         IslandNoticeCenter.shared.slots.anyKeepsExpandedWithoutHover
             || FocusTimerSession.shared.keepsIslandExpandedWithoutHover
+            || DownloadCompleteSession.shared.keepsIslandExpandedWithoutHover
     }
     private var collapseWorkItem: DispatchWorkItem?
     /// 岛内按下拖拽中：保持接收事件，避免穿透把翻页掐断。
@@ -331,7 +332,26 @@ final class IslandController: NSObject {
 
         startHoverPolling()
         relayout(reason: "start")
+        scheduleStartupGeometryRetries()
         AppLog.info("Island", "控制器已启动")
+    }
+
+    /// 冷启动（登录项自启）时显示器可能尚未就绪：`safeAreaInsets.top` 返回 0 → `resolve()` 回退胶囊，
+    /// 屏幕参数通知又不会补发，岛会一直停在错位几何。启动后按递增间隔重解，拿到硬件刘海即停。
+    private func scheduleStartupGeometryRetries() {
+        let delays: [TimeInterval] = [0.6, 1.5, 3.0, 6.0]
+        for delay in delays {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self else { return }
+                if self.overlays.contains(where: { $0.geometry?.hasNotch == true }) { return }
+                AppLog.warn("Island", "启动几何重试", [
+                    "delay": delay,
+                    "overlays": self.overlays.count,
+                    "visible": self.viewModel.isVisibleOnDisplay
+                ])
+                self.relayout(reason: "startupRetry")
+            }
+        }
     }
 
     func stop() {
@@ -569,6 +589,8 @@ final class IslandController: NSObject {
     /// 下载常驻上岛：必须收起番茄/其它展开页，否则 IslandBody 只画 WidgetHost，绿色「打开」不在树上、整段点穿。
     func ensureDownloadCompactClickable(reason: String) {
         guard DownloadCompactPresence.isActive else { return }
+        // 完成态展开大面板驻留：禁止被压回收缩待命（自动撤常驻时一并收岛）。
+        if DownloadCompleteSession.shared.keepsIslandExpandedWithoutHover { return }
         // 会议 sticky / 取色·OCR 独占 tip 优先，不抢（会议左·下载右由通知页 dual 画）。
         let slots = IslandNoticeCenter.shared.slots
         let exclusiveTip = slots.primary?.displayLane == .exclusive
@@ -811,11 +833,12 @@ final class IslandController: NSObject {
         let settingsExpand = reason.hasPrefix("settings")
         let perDisplay = Self.isPerDisplayExpandReason(reason)
         let targets = expandTargetOverlays(for: reason)
-        // 下载常驻（打开钮）期间禁止番茄/悬停等把岛展开盖住；会议/通知 tip / 货架 / 设置预览除外。
+        // 下载常驻（打开钮）期间禁止番茄/悬停等把岛展开盖住；会议/通知 tip / 货架 / 设置预览 / 完成态大面板除外。
         if DownloadCompactPresence.isActive,
            !noticeExpand,
            !shelfDropExpand,
-           !settingsExpand
+           !settingsExpand,
+           !reason.hasPrefix("downloadCompleted")
         {
             AppLog.warn("Island", "下载常驻中跳过展开", [
                 "reason": reason,
@@ -844,6 +867,8 @@ final class IslandController: NSObject {
                 viewModel.allowPanelShrink(for: 0.8, reason: "expandAlready:\(reason)")
                 applyNoticeTipPanelSizeIfNeeded(reason: "expandAlready:\(reason)")
                 AppLog.warn("Island", "通知替换：已允许面板缩小", ["reason": reason])
+            } else if reason.hasPrefix("downloadCompleted") {
+                prepareExpandedNoticeLayout(reason: "expandAlready:\(reason)")
             } else if shelfDropExpand {
                 applyFocusTimerPanelSizeIfNeeded(reason: "expandAlready:\(reason)")
                 applyShelfDropPanelSizeIfNeeded(reason: "expandAlready:\(reason)")
@@ -888,6 +913,9 @@ final class IslandController: NSObject {
         // 通知 tip 必须先套圆岛/翼尺寸；勿走控制台/媒体画布把 Ø32 盖掉。
         if noticeExpand {
             applyNoticeTipPanelSizeIfNeeded(reason: "expand:\(reason)")
+        } else if reason.hasPrefix("downloadCompleted") {
+            // 下载完成展开态大面板：先抬到面板尺寸，避免 Preference 未到时卡在刘海宽。
+            prepareExpandedNoticeLayout(reason: "expand:\(reason)")
         } else if shelfDropExpand {
             applyFocusTimerPanelSizeIfNeeded(reason: "expand:\(reason)")
             applyShelfDropPanelSizeIfNeeded(reason: "expand:\(reason)")
@@ -934,6 +962,10 @@ final class IslandController: NSObject {
             prepareNotchRightOrbLayout(reason: reason)
             return
         }
+        if slots.anyUsesExpandedNoticePanel {
+            prepareExpandedNoticeLayout(reason: reason)
+            return
+        }
         if slots.anyUsesNotchWingChrome {
             prepareMeetingWingNoticeLayout(reason: reason)
             return
@@ -947,6 +979,30 @@ final class IslandController: NSObject {
         {
             prepareShortNoticeLayout(reason: reason)
         }
+    }
+
+    /// 展开态通知大面板（外设接入 / 本机电量）：上岛前先抬到面板尺寸，避免 Preference 未到时卡在刘海宽。
+    func prepareExpandedNoticeLayout(reason: String) {
+        for overlay in overlays {
+            guard let geo = overlay.geometry else { continue }
+            overlay.panelSize = IslandChrome.preparedExpandedNoticePanelSize(
+                notchWidth: geo.notchWidth,
+                notchHeight: geo.notchHeight
+            )
+        }
+        let size = IslandChrome.preparedExpandedNoticePanelSize(
+            notchWidth: viewModel.notchWidth,
+            notchHeight: viewModel.notchHeight
+        )
+        viewModel.forcePanelSize(size, reason: reason)
+        updateInteractiveFrame(expanded: true)
+        AppLog.warn("Island", "展开态通知面板已预备", [
+            "reason": reason,
+            "w": Int(size.width),
+            "h": Int(size.height),
+            "notchW": Int(viewModel.notchWidth),
+            "notchH": Int(viewModel.notchHeight)
+        ])
     }
 
     /// 音乐/专注 + 短 C：贴刘海左右翼，高=刘海，禁止抬到会议双翼或掉到下方。
@@ -2767,7 +2823,8 @@ final class IslandController: NSObject {
         )
         var pageBody = geometry.panelFrameOnScreen(size: interactivePanel, horizontalOffset: panelOffsetX)
         var retentionBody = geometry.panelFrameOnScreen(size: retentionSize, horizontalOffset: retentionOffsetX)
-        if retentionSize != panel, expanded {
+        // 悬停轮询恒以「若展开」探保展开区；岛未真正展开时尺寸差属正常，不记日志（否则空闲也每秒刷 warn）。
+        if retentionSize != panel, expanded, anyOverlayExpanded {
             let now = Date()
             if now.timeIntervalSince(lastRetentionMismatchLogAt) > 0.8 {
                 lastRetentionMismatchLogAt = now
@@ -3556,9 +3613,7 @@ final class IslandController: NSObject {
             let width: CGFloat = {
                 if FocusTimerSession.shared.snapshot.isCountUp {
                     return NotchGeometry.focusTimerCountUpStandbyWidth(
-                        elapsedSeconds: FocusTimerSession.shared.snapshot.elapsedSeconds,
                         notchWidth: geo.notchWidth,
-                        showsActions: pointerInside,
                         isCapsulePresentation: geo.isCapsulePresentation
                     )
                 }
@@ -3566,7 +3621,6 @@ final class IslandController: NSObject {
                     remainingSeconds: FocusTimerSession.shared.snapshot.remainingSeconds,
                     extendStepMinutes: FocusTimerSettings.shared.extendStepMinutes,
                     notchWidth: geo.notchWidth,
-                    showsActions: pointerInside,
                     isCapsulePresentation: geo.isCapsulePresentation
                 )
             }()

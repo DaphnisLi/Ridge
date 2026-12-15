@@ -293,7 +293,18 @@ struct IslandContentView: View {
         guard showsDownloadCompactStandby, downloadSession.pending != nil else { return false }
         if noticeCenter.slots.primary?.displayLane == .exclusive { return false }
         if noticeCenter.slots.anyKeepsExpandedWithoutHover { return false }
+        // 完成态展开大面板驻留：不再画贴刘海待命翼。
+        if bodyShowsDownloadCompletedPanel { return false }
         return true
+    }
+
+    /// 下载完成 = 展开态大面板（单独全岛且已展开）。
+    private var bodyShowsDownloadCompletedPanel: Bool {
+        showsDownloadCompactStandby
+            && downloadSession.pending?.phase == .completed
+            && contentShowsExpanded
+            && !noticeCenter.slots.hasNoticePayload
+            && noticeCenter.slots.primary?.displayLane != .exclusive
     }
 
     private var bodyPrefersFocusCompact: Bool {
@@ -444,9 +455,7 @@ struct IslandContentView: View {
             let focusW: CGFloat = {
                 if focusTimer.snapshot.isCountUp {
                     return NotchGeometry.focusTimerCountUpStandbyWidth(
-                        elapsedSeconds: focusTimer.snapshot.elapsedSeconds,
                         notchWidth: overlayNotchWidth,
-                        showsActions: overlayPointerInside,
                         isCapsulePresentation: overlayUsesCapsule
                     )
                 }
@@ -454,7 +463,6 @@ struct IslandContentView: View {
                     remainingSeconds: focusTimer.snapshot.remainingSeconds,
                     extendStepMinutes: focusTimerSettings.extendStepMinutes,
                     notchWidth: overlayNotchWidth,
-                    showsActions: overlayPointerInside,
                     isCapsulePresentation: overlayUsesCapsule
                 )
             }()
@@ -765,9 +773,6 @@ struct IslandContentView: View {
         .onChange(of: focusTimerSettings.extendStepMinutes) { _, minutes in
             handleExtendStepMinutesChange(minutes)
         }
-        .onChange(of: focusTimer.snapshot.elapsedSeconds) { oldElapsed, elapsed in
-            handleCountUpElapsedChange(oldElapsed: oldElapsed, elapsed: elapsed)
-        }
         .onChange(of: showsMediaCompactStandby) { _, active in
             syncCompactPanelSizeIfNeeded()
             logMediaCompactStandbyChange(active)
@@ -1010,21 +1015,6 @@ struct IslandContentView: View {
             "wingSide": side.map { $0 == .leading ? "leading" : "trailing" } ?? "none",
             "panelW": Int(compactSize.width),
             "shellW": Int(shellWidth)
-        ])
-    }
-
-    private func handleCountUpElapsedChange(oldElapsed: Int, elapsed: Int) {
-        guard focusTimer.snapshot.isCountUp else { return }
-        // 仅跨过「出小时」档才改岛宽；禁止每秒 allowPanelShrink（会穿透抖动 + 待命钮点空）。
-        let wasHours = FocusTimerFormatting.countUpShowsHours(oldElapsed)
-        let nowHours = FocusTimerFormatting.countUpShowsHours(elapsed)
-        guard wasHours != nowHours else { return }
-        viewModel.allowPanelShrink(for: 0.6, reason: "focusCountUpHours")
-        syncCompactPanelSizeIfNeeded()
-        AppLog.info("FocusTimer", "正计时岛宽随小时档切换", [
-            "elapsed": elapsed,
-            "hours": nowHours,
-            "width": Int(compactSize.width)
         ])
     }
 
@@ -1368,7 +1358,17 @@ private struct IslandBody: View {
         // 独占 tip / 会议 sticky 仍走展开通知页（会议左 · 下载右由通知页 dual 画）。
         if noticeCenter.slots.primary?.displayLane == .exclusive { return false }
         if noticeCenter.slots.anyKeepsExpandedWithoutHover { return false }
+        // 完成态展开大面板（单独全岛）：直接画面板，不画待命翼。
+        if showsDownloadCompletedPanel, isExpanded { return false }
         return true
+    }
+
+    /// 下载完成 = 展开态大面板：单独全岛、已展开、无其它 tip 覆盖。
+    private var showsDownloadCompletedPanel: Bool {
+        showsDownloadCompactStandby
+            && downloadSession.pending?.phase == .completed
+            && !noticeCenter.slots.hasNoticePayload
+            && noticeCenter.slots.primary?.displayLane != .exclusive
     }
 
     /// 计时 / 加时 / 正计时：即便 isExpanded 未收完，也优先画贴刘海待命，禁止 WidgetHost+大顶距把内容顶到刘海下。
@@ -1388,6 +1388,7 @@ private struct IslandBody: View {
 
     /// 内容分支签名：切换时禁透明度交叉淡入（壳尺寸仍可走外层弹簧）。
     private var contentBranchSignature: String {
+        if showsDownloadCompletedPanel, isExpanded { return "downloadCompletedPanel" }
         if prefersDownloadCompactOverExpanded { return "downloadCompact" }
         if prefersFocusCompactOverExpanded { return "focusCompact" }
         if isExpanded { return "expanded:\(runtime.activeID ?? "nil")" }
@@ -1398,7 +1399,9 @@ private struct IslandBody: View {
 
     var body: some View {
         Group {
-            if prefersDownloadCompactOverExpanded, let item = downloadSession.pending {
+            if showsDownloadCompletedPanel, isExpanded, let item = downloadSession.pending {
+                downloadCompletedPanelBody(item: item)
+            } else if prefersDownloadCompactOverExpanded, let item = downloadSession.pending {
                 downloadCompactBody(item: item)
             } else if prefersFocusCompactOverExpanded {
                 focusCompactStandbyBody()
@@ -1459,6 +1462,16 @@ private struct IslandBody: View {
                 transaction.animation = nil
             }
         }
+    }
+
+    /// 下载完成展开态大面板：走通知面板 chrome（顶距 / 底距 / 左右边距同瞬时通知）。
+    @ViewBuilder
+    private func downloadCompletedPanelBody(item: DownloadCompleteItem) -> some View {
+        let insets = IslandChrome.insets(for: .notice, notchHeight: notchHeight)
+        DownloadCompletedExpandedView(item: item)
+            .padding(.top, insets.top)
+            .padding(.horizontal, insets.horizontal)
+            .padding(.bottom, insets.bottom)
     }
 
     /// 贴刘海计时待命（含双翼）；供 `prefersFocusCompactOverExpanded` 使用，不依赖 isExpanded。

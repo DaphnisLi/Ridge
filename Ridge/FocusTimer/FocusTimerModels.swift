@@ -298,11 +298,6 @@ enum FocusTimerFormatting {
         return String(format: "%02d:%02d", m, r)
     }
 
-    /// 正计时是否已进入「时分秒」档（驱动岛宽）。
-    static func countUpShowsHours(_ totalSeconds: Int) -> Bool {
-        totalSeconds >= 3600
-    }
-
     static func compactDuration(_ minutes: Int) -> String {
         if minutes >= 60 {
             let h = minutes / 60

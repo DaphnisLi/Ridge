@@ -1,15 +1,26 @@
 import AppKit
+import Combine
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let island = IslandController()
     private let menuBar = MenuBarController()
+    private var purchaseObserver: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         AppLog.warn("Overlay", "Ridge 启动", [
             "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         ])
+        let purchase = PurchaseStore.shared
+        purchase.startObserving()
+        guard purchase.isFeatureUnlocked else {
+            // 试用已到期：岛与全部内容会话不启动；菜单栏只留购买窗与退出入口。
+            menuBar.start(island: island)
+            SettingsNavigator.shared.open(.purchase)
+            return
+        }
+        observePurchaseExpiry()
         // 冷启动先开静默：外设/网络/本机电首轮扫描会连发 tip，约 12s 内不投递（取色/复制仍放行）。
         IslandNoticeCenter.shared.beginLaunchQuietPeriod()
         // 清掉额度 / 久坐调试常驻，避免挡住正常瞬时通知。
@@ -156,5 +167,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    /// 运行中试用到期：立即停掉全部功能并弹出购买窗。
+    private func observePurchaseExpiry() {
+        purchaseObserver = PurchaseStore.shared.$status
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] status in
+                guard case .expired = status else { return }
+                self?.lockFeaturesForExpiredTrial()
+            }
+    }
+
+    /// 试用到期：岛、全局热键与全部内容会话一律停掉，Ridge 不再可用；随后弹出购买窗。
+    private func lockFeaturesForExpiredTrial() {
+        AppLog.warn("Purchase", "试用已到期，停止全部功能")
+        ControlCenterPanelController.shared.dismiss(reason: "trialExpired")
+        ControlCenterPanelController.shared.dismissBottomSheet(reason: "trialExpired")
+        GlobalHotKeyCenter.shared.unregisterAll()
+        if WidgetSettings.shared.isEnabled("builtin.moveReminder") {
+            MoveReminderSession.shared.stop()
+        }
+        MacBatterySession.shared.stop()
+        NetworkLinkSession.shared.stop()
+        SystemFocusSession.shared.stop()
+        DownloadCompleteSession.shared.stop()
+        FocusTimerSession.shared.persistNow()
+        ResourceMonitorSession.shared.stop()
+        ResourceActivityStore.shared.flushAndPersistNow()
+        SoundSession.shared.stop()
+        NowPlayingService.shared.stop()
+        MeetingCalendarService.shared.stop()
+        island.stop()
+        SettingsNavigator.shared.open(.purchase)
     }
 }

@@ -254,13 +254,9 @@ final class ShelfCaptureTools {
             let granted = CGRequestScreenCaptureAccess()
             AppLog.warn("ShelfCapture", "OCR 需要屏幕录制权限", ["granted": granted])
             if !granted {
-                IslandNoticeCenter.shared.present(
-                    .clipboardCaptureHint(
-                        id: "ocr.permission",
-                        text: L10n.Shelf.ocrNeedScreenCapture,
-                        symbol: "text.viewfinder"
-                    )
-                )
+                // 授权流程只开系统设置，不上岛提示。
+                SystemPrivacyOpener.open(anchor: "Privacy_ScreenCapture")
+                AppLog.warn("ShelfCapture", "屏幕录制未授权，已打开系统设置")
                 return
             }
         }

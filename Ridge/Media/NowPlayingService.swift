@@ -357,6 +357,20 @@ final class NowPlayingService: ObservableObject {
             return
         }
 
+        // 浏览器播放一律不认（PRODUCT §5.2）：不上岛、不更新快照；已在岛的浏览器来源立刻撤回。
+        if MediaPlaybackSourcePolicy.isBrowser(
+            bundleIdentifier: payload.bundleIdentifier,
+            applicationName: payload.applicationName
+        ) {
+            AppLog.warn("Media", "浏览器播放源已忽略", [
+                "bundle": payload.bundleIdentifier ?? "?",
+                "app": payload.applicationName ?? "?",
+                "title": String((payload.title ?? "").prefix(24))
+            ])
+            clearSnapshotNow(reason: "browserSource")
+            return
+        }
+
         let title = (payload.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else {
             scheduleClearSnapshot(reason: "emptyTitle")
@@ -414,6 +428,21 @@ final class NowPlayingService: ObservableObject {
     }
 
     /// 延迟清空：打开播放器未点播放时，系统常会先推曲目再推空帧。
+    /// 立即撤出快照（不走宽限期）：浏览器播放源不得在岛上停留。
+    private func clearSnapshotNow(reason: String) {
+        clearSnapshotWork?.cancel()
+        clearSnapshotWork = nil
+        guard snapshot != nil else { return }
+        AppLog.warn("Media", "Now Playing 已立即清空", [
+            "reason": reason,
+            "keepTitle": String((snapshot?.title ?? "").prefix(24)),
+            "bundle": snapshot?.bundleIdentifier ?? "?"
+        ])
+        snapshot = nil
+        playbackRate = 0
+        nudgeWidget()
+    }
+
     private func scheduleClearSnapshot(reason: String) {
         guard !isOnboardingDemoActive else { return }
         guard snapshot != nil else { return }

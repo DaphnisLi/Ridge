@@ -355,26 +355,32 @@ final class IslandExpandedPanelPolicyTests: XCTestCase {
         )
     }
 
-    /// media-compact-not-resident / island-focus-steal：正计时岛宽只在跨小时档变，禁止每秒缩扩抖 hover/点空。
-    func test_mediaCompactNotResident_countUpStandbyWidthStableUntilHours() {
+    /// media-compact-not-resident / island-focus-steal：正计时岛宽恒按「分:秒」档，出小时只滚动不改宽。
+    func test_mediaCompactNotResident_countUpStandbyWidthStable() {
         let notch: CGFloat = 178
-        let underHourA = NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 45, notchWidth: notch)
-        let underHourB = NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3599, notchWidth: notch)
-        XCTAssertEqual(underHourA, underHourB, "不足 1h 岛宽须恒定，勿每秒变")
-        XCTAssertFalse(FocusTimerFormatting.countUpShowsHours(45))
-        XCTAssertFalse(FocusTimerFormatting.countUpShowsHours(3599))
-        XCTAssertTrue(FocusTimerFormatting.countUpShowsHours(3600))
-        let withHours = NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3600, notchWidth: notch)
-        XCTAssertGreaterThan(withHours, underHourB, "出小时才加宽")
-        // 跨档才应触发 panel sync（与 IslandContentView.onChange 同条件）。
-        XCTAssertNotEqual(
-            FocusTimerFormatting.countUpShowsHours(3599),
-            FocusTimerFormatting.countUpShowsHours(3600)
-        )
+        let width = NotchGeometry.focusTimerCountUpStandbyWidth(notchWidth: notch)
         XCTAssertEqual(
-            FocusTimerFormatting.countUpShowsHours(100),
-            FocusTimerFormatting.countUpShowsHours(200),
-            "同档内秒级跳动不得触发缩扩"
+            width,
+            NotchGeometry.standbyPanelWidth(
+                left: NotchGeometry.focusTimerCountUpSlotWidth(),
+                right: NotchGeometry.focusTimerCountUpSlotWidth(),
+                notchWidth: notch
+            ),
+            accuracy: 0.5,
+            "左右翼等宽，壳宽公式与排布同源"
+        )
+        XCTAssertEqual(FocusTimerFormatting.countUpClock(45), "00:45")
+        XCTAssertEqual(FocusTimerFormatting.countUpClock(3_599), "59:59")
+        XCTAssertEqual(FocusTimerFormatting.countUpClock(3_600), "01:00:00")
+        XCTAssertGreaterThan(
+            IslandTextMetrics.width(
+                of: FocusTimerFormatting.countUpClock(3_600),
+                fontSize: 15,
+                weight: .semibold,
+                design: .monospaced
+            ),
+            NotchGeometry.focusTimerCountUpSlotWidth(),
+            "出小时文案更宽，须在翼宽内滚动而非加宽"
         )
     }
 

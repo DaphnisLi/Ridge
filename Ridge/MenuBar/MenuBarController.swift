@@ -213,6 +213,11 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     }
 
     @objc private func statusItemActivated(_ sender: Any?) {
+        // 试用到期：不再提供控制中心，只把购买窗叫出来。
+        guard PurchaseStore.shared.isFeatureUnlocked else {
+            presentSettings(activateApp: true)
+            return
+        }
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp {
             presentStatusContextMenu()

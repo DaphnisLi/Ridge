@@ -29,8 +29,6 @@ final class ScreenshotCaptureTests: XCTestCase {
         XCTAssertTrue(LockedInvariants.CopiedNotice.isCopiedTipID("copy.screenshot.uuid"))
         XCTAssertFalse(LockedInvariants.CopiedNotice.isCopiedTipID("screenshot.copied"))
         XCTAssertEqual(IslandNoticePayload.screenCaptureTipID, "capture.screenshotTip")
-        XCTAssertFalse(L10n.ControlCenter.screenshotNeedAccessibility.isEmpty)
-        XCTAssertFalse(L10n.ControlCenter.screenshotNeedScreenCapture.isEmpty)
         // 双 pill + Tab 键帽令牌（PRODUCT §5.5.1）。
         XCTAssertEqual(ScreenCaptureTipMetrics.pillActiveFill, 0.18, accuracy: 0.001)
         XCTAssertEqual(ScreenCaptureTipMetrics.tabKeycapForeground, 0.45, accuracy: 0.001)
