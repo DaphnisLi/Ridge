@@ -35,8 +35,22 @@ final class ScreenRegionOCRController {
                 self?.finish(.failure(.cancelled))
             }
             windows.append(window)
+            // 只 orderFrontRegardless：多屏时最后上屏的窗口会抢 key，副屏首击只激活不响应。
             window.start()
         }
+
+        // 把 key 交给鼠标所在屏的窗口；其它屏保持非 key。**禁止** `NSApp.activate`：
+        // 会把 Ridge 提为 frontmost，其它 App 的弹窗 / 下拉框 / 菜单随失活被系统关闭。
+        let mousePoint = NSEvent.mouseLocation
+        let mouseScreen = NSScreen.screens.first { $0.frame.contains(mousePoint) } ?? NSScreen.main
+        if let target = windows.first(where: { $0.screen === mouseScreen }) {
+            target.makeKeyAndOrderFront(nil)
+        } else if let first = windows.first {
+            first.makeKeyAndOrderFront(nil)
+        }
+
+        // 框选期间控制中心保持可见（用户要框选弹窗上的文字）；点外关闭由 retain 挡掉。
+        ControlCenterPanelController.shared.beginRetainVisibleForCapture(reason: "ocrBegin")
 
         // nonactivating / 其它 App 前台时 local 收不到 Esc，必须再挂 global。
         escapeLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -128,6 +142,7 @@ final class ScreenRegionOCRController {
     }
 
     private func teardownUI() {
+        ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "ocr")
         if let escapeLocalMonitor {
             NSEvent.removeMonitor(escapeLocalMonitor)
             self.escapeLocalMonitor = nil
@@ -254,10 +269,12 @@ private final class OCRSelectionWindow: NSPanel {
         self.onComplete = onComplete
         self.onCancel = onCancel
         let frame = screen.frame
-        // 不用 nonactivatingPanel：否则经常拿不到 key，Esc / 键盘取消会失效。
+        // nonactivatingPanel：拿 key、收鼠标都不需要 App active。
+        // 禁止普通 panel + `NSApp.activate` —— activate 会让 Ridge 变 frontmost，
+        // 其它 App 的弹窗 / 下拉框 / 菜单随失活被系统关掉（框选文字一开就全关）。
         super.init(
             contentRect: frame,
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -283,10 +300,9 @@ private final class OCRSelectionWindow: NSPanel {
         contentView = view
     }
 
+    /// 只上屏；key 由控制器交给鼠标所在屏的窗口。全程不 activate（见 init 注释）。
     func start() {
         orderFrontRegardless()
-        makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func screenRect(fromLocal local: CGRect) -> CGRect {
@@ -306,6 +322,8 @@ private final class OCRSelectionView: NSView {
 
     override var isFlipped: Bool { false }
     override var acceptsFirstResponder: Bool { true }
+    /// App 非 active 时首击也必须直达（否则第一次点击只激活 App，表现为「点了不框选」）。
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()

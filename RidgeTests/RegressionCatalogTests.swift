@@ -460,6 +460,63 @@ final class RegressionCatalogTests: XCTestCase {
         )
     }
 
+    /// 待命 / tip 展开态判据须贴着可见壳：保展开稳定面板会把 32pt 高的 tip 热区往下虚出 100pt+，
+    /// 指针在岛下方也会被判成「落在岛上」而凭空出按钮。
+    func test_islandHoverRetention_visibleShellHoverFrameStaysTight() {
+        let geometry = NotchGeometry(
+            screenID: 1,
+            screenFrame: CGRect(x: 0, y: 0, width: 1470, height: 956),
+            notchFrame: CGRect(x: 645.5, y: 924, width: 179, height: 32),
+            hasNotch: true,
+            topGap: 0
+        )
+        let shell = CGSize(width: 327, height: 32)
+        let frame = IslandExpandedPanelPolicy.visibleShellHoverFrame(
+            shellSize: shell,
+            horizontalOffset: 0,
+            geometry: geometry
+        )
+        // 壳内算落在岛上；岛下方 60pt 不算（保展开稳定面板 320×160 在此会判 true）。
+        XCTAssertTrue(frame.contains(CGPoint(x: 735, y: 940)))
+        XCTAssertFalse(frame.contains(CGPoint(x: 735, y: 880)))
+        // 上下左右各只外扩 2pt 边缘抖动，不得吃掉保展开区的大外扩。
+        XCTAssertEqual(frame.height, shell.height + 4, accuracy: 0.01)
+        XCTAssertEqual(frame.width, shell.width + 4, accuracy: 0.01)
+        XCTAssertTrue(frame.contains(CGPoint(x: frame.maxX - 3, y: 940)))
+        XCTAssertFalse(frame.contains(CGPoint(x: frame.maxX + 3, y: 940)))
+        // 水平偏移与可点区同源：壳整体右移后判据跟着走。
+        let shifted = IslandExpandedPanelPolicy.visibleShellHoverFrame(
+            shellSize: shell,
+            horizontalOffset: 36,
+            geometry: geometry
+        )
+        XCTAssertEqual(shifted.minX, frame.minX + 36, accuracy: 0.01)
+    }
+
+    /// 根视图原地重投后旧根仍会上报它自己那份过期 bodySize：壳目标被写回旧值 →
+    /// 展开态判据读到旧壳宽，指针落在新露出的按钮上被判成离岛、按钮被收走。
+    @MainActor
+    func test_islandRootRehost_staleGenerationShellReportIsDropped() {
+        let session = IslandOverlaySession(displayID: 1)
+        let generation = session.shellGeneration
+        session.noteShellState(
+            target: CGSize(width: 327, height: 32),
+            current: CGSize(width: 327, height: 32),
+            vmSeen: CGSize(width: 327, height: 32),
+            animating: false,
+            generation: generation
+        )
+        XCTAssertEqual(session.reportedShellTarget.width, 327)
+        session.noteShellState(
+            target: CGSize(width: 172, height: 32),
+            current: CGSize(width: 172, height: 32),
+            vmSeen: CGSize(width: 172, height: 32),
+            animating: false,
+            generation: generation - 1
+        )
+        XCTAssertEqual(session.reportedShellTarget.width, 327, "旧根视图的过期上报必须丢弃")
+    }
+
     func test_islandHoverRetention_shortTipDoesNotPoisonStablePreference() {
         let notch = CGSize(width: 179, height: 32)
         let tip = CGSize(width: 275, height: 68)
@@ -1112,20 +1169,31 @@ final class RegressionCatalogTests: XCTestCase {
             FocusTimerCompactMetrics.progressRingDiameter,
             "封面与专注环须同档，禁只改一边"
         )
-        // 收起仅封面+律动：窄地板；刘海屏再加两侧翼；下载仍 380。
-        XCTAssertEqual(NotchGeometry.mediaCompactWidth, 88)
-        XCTAssertEqual(NotchGeometry.mediaCompactSideExtra, 34)
-        XCTAssertEqual(NotchGeometry.downloadCompactWidth, 380)
+        // 收起仅封面+律动：壳宽 = 外边距×2 + 封面 + 间距×2 + 刘海 + 律动（两侧内容贴刘海 2pt）。
         XCTAssertEqual(
             NotchGeometry.mediaCompactPanelWidth(notchWidth: 172),
-            172 + 34 * 2,
+            NotchGeometry.standbyPanelWidth(
+                left: MediaCompactStandbyMetrics.artworkSide,
+                right: MediaRhythmEqualizerMetrics.compactFrameWidth,
+                notchWidth: 172
+            ),
             accuracy: 0.5
         )
         XCTAssertEqual(
-            NotchGeometry.mediaCompactPanelWidth(notchWidth: 0),
+            NotchGeometry.mediaCompactPanelWidth(notchWidth: 172),
+            172 + MediaCompactStandbyMetrics.artworkSide
+                + MediaRhythmEqualizerMetrics.compactFrameWidth
+                + IslandChrome.wingTipNotchSideGap * 2
+                + IslandChrome.contentHorizontal * 2,
+            accuracy: 0.5
+        )
+        // 胶囊态（无刘海）：封面 + 中缝 + 律动 + 外边距。
+        XCTAssertEqual(
+            NotchGeometry.mediaCompactPanelWidth(notchWidth: 0, isCapsulePresentation: true),
             NotchGeometry.mediaCompactWidth,
             accuracy: 0.5
         )
+        XCTAssertLessThan(NotchGeometry.mediaCompactWidth, 80, "胶囊态收起应贴内容，不得沿用旧 88 地板")
         // 律动：7 柱中间高；暂停齐平；音量调幅度。
         XCTAssertEqual(MediaRhythmEqualizerMetrics.expandedBarCount, 7)
         XCTAssertEqual(MediaRhythmEqualizerMetrics.compactBarCount, 5)
@@ -1241,8 +1309,11 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(IslandFlushWingStyle.width, 100)
         XCTAssertEqual(IslandFlushWingStyle.height, 34)
         XCTAssertEqual(IslandFlushWingStyle.horizontalPadding, 10)
-        XCTAssertEqual(IslandFlushWingStyle.bareContentLeading, 10)
-        XCTAssertEqual(IslandFlushWingStyle.bareContentTrailing, 8)
+        // bare 内容：外缘 = 壳层统一外边距，贴刘海侧 = 2pt。
+        XCTAssertEqual(IslandFlushWingStyle.bareContentPadding(side: .leading).leading, IslandChrome.contentHorizontal)
+        XCTAssertEqual(IslandFlushWingStyle.bareContentPadding(side: .leading).trailing, IslandChrome.wingTipNotchSideGap)
+        XCTAssertEqual(IslandFlushWingStyle.bareContentPadding(side: .trailing).leading, IslandChrome.wingTipNotchSideGap)
+        XCTAssertEqual(IslandFlushWingStyle.bareContentPadding(side: .trailing).trailing, IslandChrome.contentHorizontal)
         XCTAssertEqual(IslandFlushWingStyle.iconLabelSpacing, 8)
         XCTAssertEqual(IslandFlushWingStyle.bareContentSpacerMin, 6)
         XCTAssertEqual(IslandFlushWingStyle.outerBottomRadius, 14)
@@ -1274,7 +1345,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(IslandChrome.preparedWingWidth, 98)
         XCTAssertEqual(IslandChrome.dualFlushLeftWingWidth, 100)
         XCTAssertEqual(IslandChrome.dualFlushCompactWingWidth, 96)
-        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 1)
+        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 2, "两翼内容与刘海间距 = 2pt（贴而不死）")
         // 中空 = 刘海宽；1pt 缝在翼内定宽+clipped，勿再抬中空（会议 fixedSize 不得吃缝）。
         XCTAssertEqual(
             IslandChrome.wingTipCenterClearWidth(notchWidth: 172, isCapsulePresentation: false),
@@ -1286,12 +1357,11 @@ final class RegressionCatalogTests: XCTestCase {
             0,
             accuracy: 0.5
         )
-        let meetingWing = IslandChrome.preparedMeetingWingWidth
         XCTAssertEqual(
-            max(0, meetingWing - IslandChrome.wingTipNotchSideGap),
-            meetingWing - 1,
+            IslandChrome.capsuleWingTipCenterGap,
+            16,
             accuracy: 0.01,
-            "IslandNotchWingTipRow 内容定宽 = 翼宽 − 1"
+            "胶囊态同壳两簇中缝 16pt（左右两簇之间要有看得见的黑距）"
         )
     }
 
@@ -1514,7 +1584,7 @@ final class RegressionCatalogTests: XCTestCase {
             isCapsulePresentation: false
         )
         XCTAssertEqual(centerClear, max(notchW, 110), accuracy: 0.5)
-        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 1)
+        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 2, "两翼内容与刘海间距 = 2pt（贴而不死）")
         let contentW = networkWing * 2 + centerClear
         let prepared = IslandChrome.preparedWingTipPanelSize(
             notchWidth: notchW,
@@ -1537,7 +1607,7 @@ final class RegressionCatalogTests: XCTestCase {
     }
 
     /// 外设满岛翼 tip：外缘只计壳层 horizontal 一次；预备宽 = 内容宽 + horizontalInsetTotal。
-    /// 卡根再叠 bareContentLeading / trailing = 左右空档过大；
+    /// 卡根再叠一层外缘 padding = 左右空档过大；
     /// 右翼不占满 wingWidth 时 HStack+.frame 居中，左右外缘再空一截（2026-11-23）。
     func test_islandChromeDoublePadding_peripheralWingTipOuterInsetIsChromeOnly() {
         let notchW: CGFloat = 160
@@ -1564,13 +1634,13 @@ final class RegressionCatalogTests: XCTestCase {
             accuracy: 0.5,
             "预备面板已含左右 chrome；卡内禁止再叠外缘 padding"
         )
-        // bareContentLeading 只给 dualFlush bare，不得当成满岛翼 tip 外缘。
-        XCTAssertEqual(IslandFlushWingStyle.bareContentLeading, 10)
-        XCTAssertGreaterThan(
-            IslandChrome.contentHorizontal + IslandFlushWingStyle.bareContentLeading,
-            IslandChrome.contentHorizontal,
-            "叠两层会大于壳层令牌——测试锁定「禁止叠」契约"
-        )
+        // dualFlush bare 内边距按侧别：外缘 = 壳层统一外边距，贴刘海侧 = 翼 tip 刘海侧间距（2pt）。
+        let leadingBare = IslandFlushWingStyle.bareContentPadding(side: .leading)
+        let trailingBare = IslandFlushWingStyle.bareContentPadding(side: .trailing)
+        XCTAssertEqual(leadingBare.leading, IslandChrome.contentHorizontal)
+        XCTAssertEqual(leadingBare.trailing, IslandChrome.wingTipNotchSideGap)
+        XCTAssertEqual(trailingBare.leading, IslandChrome.wingTipNotchSideGap)
+        XCTAssertEqual(trailingBare.trailing, IslandChrome.contentHorizontal)
 
         let peripheral = IslandNoticePayload.peripheralConnected(
             BatteryPeripheralNotice(
@@ -1971,16 +2041,16 @@ final class RegressionCatalogTests: XCTestCase {
             accuracy: 0.5,
             "久坐翼 tip 预备高须跟音乐全岛"
         )
-        // 误缩成刘海宽/矮壳时，可点区仍须抬回双翼预备（否则右翼点穿）。
-        let floored = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
-            current: CGSize(width: notchW - 7, height: prepared.height - 5),
+        // 内容贴排后壳宽 = 内容宽（Preference 上报）：可点区不得再把实测宽抬回预备双翼宽。
+        let narrow = CGSize(width: notchW - 7, height: prepared.height - 5)
+        let kept = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
+            current: narrow,
             notchWidth: notchW,
             notchHeight: notchH,
             usesNotchWingChrome: true
         )
-        XCTAssertEqual(floored.width, prepared.width, accuracy: 0.5)
-        XCTAssertEqual(floored.height, prepared.height, accuracy: 0.5)
-        XCTAssertGreaterThan(floored.width, notchW + 100)
+        XCTAssertEqual(kept.width, narrow.width, accuracy: 0.5, "实测宽不得被抬回预备宽（否则两侧空黑）")
+        XCTAssertEqual(kept.height, narrow.height, accuracy: 0.5)
 
         let untouched = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
             current: CGSize(width: 200, height: 40),
@@ -2048,25 +2118,80 @@ final class RegressionCatalogTests: XCTestCase {
             "终局翼 tip 须明显矮于选时展开页，用户才能感到顶空消失"
         )
         XCTAssertEqual(FocusTimerContentSize.completedWingWidth, 120, accuracy: 0.5)
-        XCTAssertEqual(FocusTimerContentSize.completedCenterExtra, 8, accuracy: 0.5)
+        XCTAssertEqual(FocusTimerContentSize.completedCenterExtra, 0, accuracy: 0.01, "终局内容贴刘海侧 2pt，不再额外加宽中空")
     }
 
-    /// focus-timer-standby-side-margins：待命左右边距不对齐（左松右贴边）。
+    /// focus-timer-standby-side-margins：待命壳宽须与翼 tip 同一口径（外缘 contentHorizontal、贴刘海侧 2pt）。
     func test_focusTimerStandbySideMargins_trailingClearsCorner() {
-        XCTAssertEqual(NotchGeometry.focusTimerStandbyLeadingPadding, 10, accuracy: 0.5)
-        XCTAssertEqual(NotchGeometry.focusTimerStandbyTrailingPadding, 16, accuracy: 0.5)
-        XCTAssertGreaterThan(
-            NotchGeometry.focusTimerStandbyTrailingPadding,
-            NotchGeometry.focusTimerStandbyLeadingPadding,
-            "右缘须大于左缘，躲开下圆角 + 结束圆钮"
+        let notchW: CGFloat = 179
+        let left: CGFloat = 44
+        let right: CGFloat = 62
+        let clear = IslandChrome.wingTipCenterClearWidth(
+            notchWidth: notchW,
+            isCapsulePresentation: false
         )
         XCTAssertEqual(
-            NotchGeometry.focusTimerStandbyHorizontalPadding,
-            NotchGeometry.focusTimerStandbyTrailingPadding,
+            NotchGeometry.standbyPanelWidth(left: left, right: right, notchWidth: notchW),
+            left + right + clear
+                + IslandChrome.wingTipNotchSideGap * 2
+                + IslandChrome.contentHorizontal * 2,
+            accuracy: 0.5,
+            "外缘 = contentHorizontal，贴刘海侧 = 2pt；禁止左右各写一套 padding"
+        )
+        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 2, accuracy: 0.01)
+        // 胶囊态（无刘海）：左右内容并成一颗，只留一道中缝。
+        XCTAssertEqual(
+            NotchGeometry.standbyPanelWidth(
+                left: left,
+                right: right,
+                notchWidth: notchW,
+                isCapsulePresentation: true
+            ),
+            left + right + IslandChrome.capsuleWingTipCenterGap + IslandChrome.contentHorizontal * 2,
             accuracy: 0.5
         )
-        // 与媒体收起外缘 10 对齐，禁止再把左距抬到 14 显空。
-        XCTAssertEqual(NotchGeometry.focusTimerStandbyLeadingPadding, 10, accuracy: 0.5)
+        // 收缩态无任何按钮：壳宽只跟时长走，与顺延步长无关。
+        let collapsed = NotchGeometry.focusTimerStandbyWidth(
+            remainingSeconds: 1_500,
+            extendStepMinutes: 5,
+            notchWidth: notchW
+        )
+        XCTAssertEqual(
+            collapsed,
+            NotchGeometry.focusTimerStandbyWidth(
+                remainingSeconds: 1_500,
+                extendStepMinutes: 15,
+                notchWidth: notchW
+            ),
+            accuracy: 0.5,
+            "收缩态不出 +Nm 芯片，步长不得影响壳宽"
+        )
+        // 展开态（指针在岛上）才出 +Nm 芯片：待命宽跟内容变，+10m 比 +5m 宽，+10m 与 +15m 同宽。
+        let step5 = NotchGeometry.focusTimerStandbyWidth(
+            remainingSeconds: 1_500,
+            extendStepMinutes: 5,
+            notchWidth: notchW,
+            showsActions: true
+        )
+        let step10 = NotchGeometry.focusTimerStandbyWidth(
+            remainingSeconds: 1_500,
+            extendStepMinutes: 10,
+            notchWidth: notchW,
+            showsActions: true
+        )
+        let step15 = NotchGeometry.focusTimerStandbyWidth(
+            remainingSeconds: 1_500,
+            extendStepMinutes: 15,
+            notchWidth: notchW,
+            showsActions: true
+        )
+        XCTAssertGreaterThan(step10, step5)
+        XCTAssertEqual(step10, step15, accuracy: 0.5)
+        XCTAssertGreaterThan(
+            step5,
+            collapsed,
+            "展开态必须比收缩态宽（按钮只能靠加宽出现，禁止原地 morph）"
+        )
     }
 
     /// focus-completed-countup-duration-wrong：正计时终局跟进行中墙钟，禁进位 `1h 12m`。
@@ -2129,26 +2254,26 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertLessThan(peripheralPrepared.width, meetingPrepared.width)
 
-        // 已是外设预备宽时，地板不得再抬成会议宽。
-        let floored = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
+        // 内容贴排后可点区不再抬预备宽：实测宽原样保留（外设备备宽仍窄于会议预备宽）。
+        let kept = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
             current: peripheralPrepared,
             notchWidth: notchW,
             notchHeight: notchH,
             usesNotchWingChrome: true,
             wingWidth: slots.wingTipPreparedWingWidth
         )
-        XCTAssertEqual(floored.width, peripheralPrepared.width, accuracy: 0.5)
-        XCTAssertLessThan(floored.width, meetingPrepared.width)
+        XCTAssertEqual(kept.width, peripheralPrepared.width, accuracy: 0.5)
+        XCTAssertLessThan(kept.width, meetingPrepared.width)
 
-        // 误缩时只抬回外设预备宽，仍窄于会议。
+        let narrow = CGSize(width: notchW - 7, height: notchH)
         let rescued = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
-            current: CGSize(width: notchW - 7, height: notchH),
+            current: narrow,
             notchWidth: notchW,
             notchHeight: notchH,
             usesNotchWingChrome: true,
             wingWidth: IslandChrome.preparedPeripheralWingWidth
         )
-        XCTAssertEqual(rescued.width, peripheralPrepared.width, accuracy: 0.5)
+        XCTAssertEqual(rescued.width, narrow.width, accuracy: 0.5)
         XCTAssertLessThan(rescued.width, meetingPrepared.width)
     }
 
@@ -2219,7 +2344,7 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(MoveReminderNoticeCard.liveWingWidth, IslandChrome.preparedMoveReminderWingWidth)
         // 久坐：翼内居中 + 刘海侧 1pt 底缝；外缘只认壳层 contentHorizontal。
         XCTAssertEqual(IslandChrome.contentHorizontal, 7)
-        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 1)
+        XCTAssertEqual(IslandChrome.wingTipNotchSideGap, 2, "两翼内容与刘海间距 = 2pt（贴而不死）")
         XCTAssertEqual(IslandChrome.preparedMoveReminderWingWidth, 28)
 
         let solo = IslandNoticeSlotPolicy.applying(incoming: ram, to: IslandNoticeSlots())
@@ -3118,7 +3243,15 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertTrue(WidgetSamplePreview.scalesBlackIslandToLibraryWidth(for: "builtin.media"))
         XCTAssertTrue(WidgetSamplePreview.scalesBlackIslandToLibraryWidth(for: "system.controlDeck.battery"))
         XCTAssertFalse(WidgetSamplePreview.scalesBlackIslandToLibraryWidth(for: "builtin.copiedNotice"))
-        XCTAssertNotEqual(NotchGeometry.mediaCompactWidth, NotchGeometry.focusTimerCompactWidth)
+        XCTAssertNotEqual(
+            NotchGeometry.mediaCompactWidth,
+            NotchGeometry.focusTimerStandbyWidth(
+                remainingSeconds: 1_500,
+                extendStepMinutes: 5,
+                notchWidth: 0,
+                isCapsulePresentation: true
+            )
+        )
     }
 
     // MARK: - settings-preview-tip-forced-stretch（tip 预览禁强制拉宽 / 番茄禁 minStageHeight 撑高黑岛）
@@ -3817,7 +3950,10 @@ final class RegressionCatalogTests: XCTestCase {
     /// 媒体展开下限须高于小岛，否则底栏暂停/切歌落在 interactiveFrame 外。
     func test_mediaExpandedContentSize_tallerThanCompactIsland() {
         let panel = MediaExpandedContentSize.panelSize()
-        XCTAssertGreaterThan(panel.height, NotchGeometry.mediaCompactHeight + 40)
+        XCTAssertGreaterThan(
+            panel.height,
+            NotchGeometry.compactPanelHeight(notchHeight: NotchGeometry.compactIslandHeight) + 40
+        )
         XCTAssertEqual(
             panel.width,
             MediaExpandedContentSize.contentWidth + IslandChrome.horizontalInsetTotal,
@@ -3879,104 +4015,129 @@ final class RegressionCatalogTests: XCTestCase {
         )
     }
 
-    /// 收起态小岛：高度统一；播放收起（封面+律动）应明显窄于番茄待命。
+    /// 收起态小岛：高度统一；壳宽跟内容走（播放收起仅封面+律动，明显窄于番茄待命）。
     func test_compactIsland_sharedHeightAndMediaWidth() {
-        XCTAssertEqual(NotchGeometry.focusTimerCompactHeight, NotchGeometry.compactIslandHeight)
-        XCTAssertEqual(NotchGeometry.mediaCompactHeight, NotchGeometry.compactIslandHeight)
-        XCTAssertLessThan(
-            NotchGeometry.mediaCompactWidth,
-            NotchGeometry.focusTimerCompactWidth,
-            "收起仅封面+律动，地板宽应明显窄于番茄待命"
+        let notchW: CGFloat = 178
+        let clear = IslandChrome.wingTipCenterClearWidth(
+            notchWidth: notchW,
+            isCapsulePresentation: false
         )
-        XCTAssertEqual(NotchGeometry.downloadCompactWidth, 380)
-        // 顺延 +10m/+15m 比 +5m 加宽，避免待命右簇被裁。
+        // 高度：全岛 / 半岛收起与翼 tip 预备高同一口径。
         XCTAssertEqual(
-            NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: 5),
-            NotchGeometry.focusTimerCompactWidth,
+            IslandChrome.preparedWingTipPanelSize(notchWidth: notchW, notchHeight: 32).height,
+            NotchGeometry.compactPanelHeight(notchHeight: 32),
             accuracy: 0.5
+        )
+        XCTAssertEqual(
+            NotchGeometry.compactPeninsulaPanelHeight(notchHeight: 32),
+            NotchGeometry.compactPanelHeight(notchHeight: 32),
+            accuracy: 0.5
+        )
+        // 播放收起：封面 | 刘海 | 律动；不得沿用写死宽。
+        let media = NotchGeometry.mediaCompactPanelWidth(notchWidth: notchW)
+        XCTAssertEqual(
+            media,
+            NotchGeometry.standbyPanelWidth(
+                left: MediaCompactStandbyMetrics.artworkSide,
+                right: MediaRhythmEqualizerMetrics.compactFrameWidth,
+                notchWidth: notchW
+            ),
+            accuracy: 0.5
+        )
+        let countdown = NotchGeometry.focusTimerStandbyWidth(
+            remainingSeconds: 1_500,
+            extendStepMinutes: 5,
+            notchWidth: notchW
+        )
+        XCTAssertLessThan(media - clear, countdown - clear, "收起仅封面+律动，应明显窄于番茄待命")
+        // 胶囊态（无刘海）：左右内容并成一颗，只留一道中缝。
+        XCTAssertEqual(
+            NotchGeometry.mediaCompactPanelWidth(notchWidth: notchW, isCapsulePresentation: true),
+            MediaCompactStandbyMetrics.artworkSide
+                + MediaRhythmEqualizerMetrics.compactFrameWidth
+                + IslandChrome.capsuleWingTipCenterGap
+                + IslandChrome.contentHorizontal * 2,
+            accuracy: 0.5
+        )
+        // 下载待命：进行中 / 完成都按内容算宽，不写死 380。
+        let downloading = NotchGeometry.downloadStandbyWidth(
+            phase: .downloading,
+            showsOpenShortcutChip: false,
+            shortcutLabel: "",
+            notchWidth: notchW
+        )
+        let completed = NotchGeometry.downloadStandbyWidth(
+            phase: .completed,
+            showsOpenShortcutChip: false,
+            shortcutLabel: "",
+            notchWidth: notchW
+        )
+        XCTAssertGreaterThan(downloading, clear + IslandChrome.contentHorizontal * 2)
+        XCTAssertGreaterThan(completed, clear + IslandChrome.contentHorizontal * 2)
+        // 正计时：收缩 = 左环 | 右时长；同档（不足 1h）内岛宽恒定，跨小时才加宽；不足 1 分仍按分秒占位。
+        let countUpClock45 = IslandTextMetrics.width(
+            of: FocusTimerFormatting.countUpClock(45),
+            fontSize: 15,
+            weight: .semibold,
+            design: .monospaced
+        )
+        let countUp45 = NotchGeometry.focusTimerCountUpStandbyWidth(
+            elapsedSeconds: 45,
+            notchWidth: notchW
+        )
+        XCTAssertEqual(
+            countUp45,
+            NotchGeometry.standbyPanelWidth(
+                left: FocusTimerCompactMetrics.progressRingDiameter,
+                right: countUpClock45,
+                notchWidth: notchW
+            ),
+            accuracy: 0.5
+        )
+        // 收缩态正计时与倒计时同为「环 | 时长」，同档时长同宽；真正要防的是展开态复用倒计时公式（+Nm 芯片）。
+        let countUp45Actions = NotchGeometry.focusTimerCountUpStandbyWidth(
+            elapsedSeconds: 45,
+            notchWidth: notchW,
+            showsActions: true
         )
         XCTAssertGreaterThan(
-            NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: 10),
-            NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: 5)
+            countUp45Actions,
+            countUp45,
+            "展开态追加暂停 / 结束钮，壳必须加宽"
         )
-        XCTAssertEqual(
-            NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: 10),
-            NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: 15),
-            accuracy: 0.5
-        )
-        XCTAssertGreaterThanOrEqual(
-            NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: 10)
-                - NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: 5),
-            20
-        )
-        // 正计时：只贴刘海两翼（左环 / 右时长），宽度 = 刘海 + 2×单翼所需，比倒计时待命（360）窄；
-        // 跨小时档才加宽；不足 1 分仍按分秒占位。
-        let countUpNotch: CGFloat = 178
-        XCTAssertEqual(
-            NotchGeometry.focusTimerCountUpStandbyWidth(
-                elapsedSeconds: 45,
-                notchWidth: countUpNotch
+        XCTAssertNotEqual(
+            countUp45Actions,
+            NotchGeometry.focusTimerStandbyWidth(
+                remainingSeconds: 1_500,
+                extendStepMinutes: 5,
+                notchWidth: notchW,
+                showsActions: true
             ),
-            countUpNotch
-                + 2 * max(
-                    NotchGeometry.focusTimerStandbyTrailingPadding
-                        + NotchGeometry.focusTimerCountUpClockMinWidthMMSS,
-                    NotchGeometry.focusTimerStandbyLeadingPadding
-                        + FocusTimerCompactMetrics.progressRingDiameter + 10
-                        + IslandStandbyControlChrome.visualDiameter
-                ),
-            accuracy: 0.5
-        )
-        XCTAssertLessThan(
-            NotchGeometry.focusTimerCountUpStandbyWidth(
-                elapsedSeconds: 45,
-                notchWidth: countUpNotch
-            ),
-            NotchGeometry.focusTimerCompactWidth,
-            "正计时岛不得再复用倒计时待命的 360 宽"
+            accuracy: 0.5,
+            "正计时岛不得复用倒计时待命宽"
         )
         XCTAssertEqual(
-            NotchGeometry.focusTimerCountUpStandbyWidth(
-                elapsedSeconds: 90,
-                notchWidth: countUpNotch
-            ),
-            NotchGeometry.focusTimerCountUpStandbyWidth(
-                elapsedSeconds: 45,
-                notchWidth: countUpNotch
-            ),
-            accuracy: 0.5
-        )
-        XCTAssertEqual(
-            NotchGeometry.focusTimerCountUpClockMinWidth(elapsedSeconds: 45),
-            NotchGeometry.focusTimerCountUpClockMinWidthMMSS,
-            accuracy: 0.5
-        )
-        XCTAssertEqual(
-            NotchGeometry.focusTimerCountUpClockMinWidth(elapsedSeconds: 3600),
-            NotchGeometry.focusTimerCountUpClockMinWidthHHMMSS,
-            accuracy: 0.5
+            countUp45,
+            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3_599, notchWidth: notchW),
+            accuracy: 0.5,
+            "不足 1h 岛宽须恒定，勿每秒变"
         )
         XCTAssertGreaterThan(
-            NotchGeometry.focusTimerCountUpStandbyWidth(
-                elapsedSeconds: 3600,
-                notchWidth: countUpNotch
-            ),
-            NotchGeometry.focusTimerCountUpStandbyWidth(
-                elapsedSeconds: 3599,
-                notchWidth: countUpNotch
-            )
+            NotchGeometry.focusTimerCountUpStandbyWidth(elapsedSeconds: 3_600, notchWidth: notchW),
+            countUp45,
+            "出小时才加宽"
         )
+        // 悬停出钮（暂停钮 | 结束钮）岛宽跟内容变，不为按钮预留空黑；时长信息在展开态保留。
         XCTAssertEqual(
-            NotchGeometry.focusTimerCountUpStandbyWidth(
-                elapsedSeconds: 3600,
-                notchWidth: countUpNotch
-            ) - NotchGeometry.focusTimerCountUpStandbyWidth(
-                elapsedSeconds: 3599,
-                notchWidth: countUpNotch
-            ),
-            2 * (
-                NotchGeometry.focusTimerCountUpClockMinWidthHHMMSS
-                    - NotchGeometry.focusTimerCountUpClockMinWidthMMSS
+            countUp45Actions,
+            NotchGeometry.standbyPanelWidth(
+                left: FocusTimerCompactMetrics.progressRingDiameter
+                    + NotchGeometry.focusTimerStandbyClusterSpacing
+                    + countUpClock45
+                    + NotchGeometry.focusTimerCountUpActionSpacing
+                    + IslandStandbyControlChrome.visualDiameter,
+                right: IslandStandbyControlChrome.visualDiameter,
+                notchWidth: notchW
             ),
             accuracy: 0.5
         )
@@ -3998,6 +4159,175 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertEqual(SettingsIslandPreviewWidth.library, 290)
         XCTAssertEqual(SettingsIslandPreviewWidth.tipBarHeight, 30)
         XCTAssertEqual(SettingsIslandPreviewWidth.tip, 360)
+    }
+
+    /// 待命壳宽公式必须等于内容实际排布宽（公式与 `IslandNotchWingTipRow` 同源）。
+    /// 离屏 `NSHostingView.fittingSize` 量真实排布，防「公式改了、视图没改」。
+    @MainActor
+    func test_standbyShellWidth_matchesLaidOutContent() {
+        let notchW: CGFloat = 179
+        let notchH: CGFloat = 32
+        let inset = IslandChrome.horizontalInsetTotal
+
+        func fittingWidth<V: View>(_ view: V, capsule: Bool) -> CGFloat {
+            let hosting = NSHostingView(
+                rootView: view
+                    .environment(\.islandNotchWidth, notchW)
+                    .environment(\.islandNotchHeight, notchH)
+                    .environment(\.islandUsesCapsulePresentation, capsule)
+            )
+            hosting.layoutSubtreeIfNeeded()
+            return hosting.fittingSize.width
+        }
+
+        for capsule in [false, true] {
+            let media = fittingWidth(
+                MediaCompactStandbyView(
+                    title: "Sample",
+                    artwork: nil,
+                    elapsedText: "02:14",
+                    isPlaying: false,
+                    animatedEqualizer: false
+                ),
+                capsule: capsule
+            )
+            XCTAssertEqual(
+                media,
+                NotchGeometry.mediaCompactPanelWidth(
+                    notchWidth: notchW,
+                    isCapsulePresentation: capsule
+                ) - inset,
+                accuracy: 1,
+                "媒体收起：壳宽须等于内容排布宽（capsule=\(capsule)）"
+            )
+
+            let countdown = fittingWidth(
+                FocusTimerStandbyView(snapshot: .runningStandbyPreview, extendStepMinutes: 5),
+                capsule: capsule
+            )
+            XCTAssertEqual(
+                countdown,
+                NotchGeometry.focusTimerStandbyWidth(
+                    remainingSeconds: FocusTimerSnapshot.runningStandbyPreview.remainingSeconds,
+                    extendStepMinutes: 5,
+                    notchWidth: notchW,
+                    isCapsulePresentation: capsule
+                ) - inset,
+                accuracy: 1,
+                "倒计时待命：壳宽须等于内容排布宽（capsule=\(capsule)）"
+            )
+
+            let countUp = fittingWidth(
+                FocusTimerStandbyView(snapshot: .countUpPreview),
+                capsule: capsule
+            )
+            XCTAssertEqual(
+                countUp,
+                NotchGeometry.focusTimerCountUpStandbyWidth(
+                    elapsedSeconds: FocusTimerSnapshot.countUpPreview.elapsedSeconds,
+                    notchWidth: notchW,
+                    isCapsulePresentation: capsule
+                ) - inset,
+                accuracy: 1,
+                "正计时待命：壳宽须等于内容排布宽（capsule=\(capsule)）"
+            )
+
+            for fraction in [0.04, 0.4, 1.0] {
+                let downloading = fittingWidth(
+                    DownloadCompactStandbyView(
+                        fileName: "sample.zip",
+                        phase: .downloading,
+                        progressFraction: fraction
+                    ),
+                    capsule: capsule
+                )
+                XCTAssertEqual(
+                    downloading,
+                    NotchGeometry.downloadStandbyWidth(
+                        phase: .downloading,
+                        showsOpenShortcutChip: false,
+                        shortcutLabel: "",
+                        notchWidth: notchW,
+                        isCapsulePresentation: capsule
+                    ) - inset,
+                    accuracy: 1,
+                    "下载进行中：壳宽须等于内容排布宽（fraction=\(fraction) capsule=\(capsule)）"
+                )
+            }
+        }
+    }
+
+    /// 翼 tip 行须上报左右实测宽：壳据此偏移 `(右 − 左) / 2` 让中空对准硬件刘海，
+    /// 只把行居中在壳里会让宽侧伸进刘海被挡（2026-12-15 实测 17 个状态被遮挡）。
+    @MainActor
+    func test_islandWingTipRow_reportsSideWidthsForNotchAlignment() {
+        final class Box {
+            var left: CGFloat = -1
+            var right: CGFloat = -1
+        }
+        let box = Box()
+        let hosting = NSHostingView(
+            rootView: IslandNotchWingTipRow(centerClearWidth: 179, height: 32) {
+                Color.white.frame(width: 60, height: 10)
+            } right: {
+                Color.white.frame(width: 20, height: 10)
+            }
+            .onPreferenceChange(IslandWingLeftWidthKey.self) { box.left = $0 }
+            .onPreferenceChange(IslandWingRightWidthKey.self) { box.right = $0 }
+        )
+        hosting.frame = CGRect(x: 0, y: 0, width: 400, height: 32)
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(box.left, 60, accuracy: 0.5, "左内容实测宽须上报")
+        XCTAssertEqual(box.right, 20, accuracy: 0.5, "右内容实测宽须上报")
+    }
+
+    /// 翼排布偏移只应在变化时通知可点区重算。
+    @MainActor
+    func test_islandWingAlignment_updatesOnlyOnChange() {
+        let alignment = IslandWingAlignment()
+        var changes = 0
+        alignment.onChange = { changes += 1 }
+        alignment.update(-17.5, left: 86.5, right: 51.5)
+        alignment.update(-17.5, left: 86.5, right: 51.5)
+        XCTAssertEqual(alignment.horizontalOffset, -17.5, accuracy: 0.01)
+        XCTAssertEqual(changes, 1, "同值不得重复通知")
+        alignment.update(0, left: 0, right: 0)
+        XCTAssertEqual(alignment.horizontalOffset, 0, accuracy: 0.01)
+        XCTAssertEqual(changes, 2)
+    }
+
+    /// 根视图必须撑满浮层窗并顶对齐：壳是固定尺寸，宿主只会把根内容**居中**放进 1438×384 的窗，
+    /// 丢了外层撑满 frame 岛会掉到窗口竖向中心（2026-12-15 实测离屏顶 176pt）。
+    @MainActor
+    func test_islandRoot_fillsOverlayWindowTopAligned() {
+        func firstShellView(_ view: NSView) -> NSView? {
+            for sub in view.subviews {
+                if abs(sub.frame.height - 32) < 1, sub.frame.width < 400 { return sub }
+                if let hit = firstShellView(sub) { return hit }
+            }
+            return nil
+        }
+
+        let windowSize = CGSize(width: 1438, height: 384)
+        let hosting = NSHostingView(
+            rootView: IslandContentView(
+                viewModel: IslandViewModel(),
+                settings: IslandSettings.shared,
+                runtime: WidgetRuntime.shared,
+                overlayUsesCapsule: false,
+                overlayNotchHeight: 32,
+                overlayNotchWidth: 179,
+                overlayHidesIdleVisual: false
+            )
+        )
+        hosting.frame = CGRect(origin: .zero, size: windowSize)
+        hosting.layoutSubtreeIfNeeded()
+        guard let shell = firstShellView(hosting) else {
+            return XCTFail("宿主内未找到 32pt 高的壳视图")
+        }
+        XCTAssertEqual(shell.frame.minY, 0, accuracy: 0.5, "壳须贴浮层窗顶")
+        XCTAssertEqual(shell.frame.midX, windowSize.width / 2, accuracy: 0.5, "壳须水平居中")
     }
 
     /// 全岛 / 半岛收起均与刘海齐平；翼 tip 预备高跟音乐全岛；禁止再 −1 / +1。

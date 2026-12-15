@@ -6,11 +6,11 @@ enum SettingsChrome {
     /// 设置窗默认 / 最小内容尺寸（菜单栏与 App「设置…」共用，禁止另开一套）。
     static let windowDefaultSize = NSSize(width: 1200, height: 620)
     static let windowMinSize = NSSize(width: 1080, height: 520)
-    /// 侧栏贴底「设置」区高度（分区标题 + 通用 / 快捷键 / 关于；DEBUG 另含测试台一行）。
+    /// 侧栏贴底「设置」区高度（分区标题 + 通用 / 快捷键 / 购买与许可 / 关于；DEBUG 另含测试台一行）。
     #if DEBUG
-    static let sidebarPinnedFooterHeight: CGFloat = 184
+    static let sidebarPinnedFooterHeight: CGFloat = 220
     #else
-    static let sidebarPinnedFooterHeight: CGFloat = 148
+    static let sidebarPinnedFooterHeight: CGFloat = 184
     #endif
 
     // MARK: Color
@@ -130,6 +130,8 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     case general
     /// 紧挨通用：全局热键统一页。
     case hotkeys
+    /// 收费壳子：US$19.9 一次买断；支付接口暂不接入。
+    case purchase
     case about
     #if DEBUG
     /// 仅本地 DEBUG：岛测试台；Release 无此 case。
@@ -146,6 +148,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .resourceMonitor: return L10n.Settings.resourceMonitor
         case .focusInsights: return L10n.Settings.focusInsights
         case .general: return L10n.Settings.general
+        case .purchase: return L10n.Settings.purchase
         case .about: return L10n.Settings.about
         #if DEBUG
         case .islandTestLab: return L10n.TestLab.sidebarTitle
@@ -161,6 +164,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .resourceMonitor: return "chart.bar.fill"
         case .focusInsights: return "keyboard"
         case .general: return "gearshape"
+        case .purchase: return "creditcard"
         case .about: return "info.circle"
         #if DEBUG
         case .islandTestLab: return "wrench.and.screwdriver.fill"
@@ -188,9 +192,9 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
                 return [.island, .widgets, .focusInsights, .resourceMonitor]
             case .preferences:
                 #if DEBUG
-                return [.general, .hotkeys, .about, .islandTestLab]
+                return [.general, .hotkeys, .purchase, .about, .islandTestLab]
                 #else
-                return [.general, .hotkeys, .about]
+                return [.general, .hotkeys, .purchase, .about]
                 #endif
             }
         }
@@ -233,6 +237,8 @@ struct SettingsRootView: View {
                     ResourceFocusInsightsPane()
                 case .general:
                     GeneralSettingsPane()
+                case .purchase:
+                    PurchaseSettingsPane()
                 case .about:
                     AboutSettingsPane()
                 #if DEBUG

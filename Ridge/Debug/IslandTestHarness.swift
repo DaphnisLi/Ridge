@@ -27,6 +27,7 @@ final class IslandTestHarness: ObservableObject {
         LiveIslandGate.shared.close(LiveIslandGate.mediaID, reason: "testLabClearAll")
 
         BatterySession.shared.debugClearInjectedDevices()
+        DownloadCompleteSession.shared.clearPending(reason: "testLabClearAll")
 
         FocusTimerSession.shared.debugEnterPicking()
         FocusTimerSession.shared.dismissCompletion()
@@ -260,16 +261,19 @@ final class IslandTestHarness: ObservableObject {
     }
 
     func presentDownloadCompleteSample() {
+        WidgetSettings.shared.setEnabled(DownloadCompleteTipWidget.manifest.id, enabled: true)
         DownloadCompleteSession.shared.presentSample()
         note(L10n.TestLab.statusDownloadComplete)
     }
 
     func presentDownloadDownloadingSample() {
+        WidgetSettings.shared.setEnabled(DownloadCompleteTipWidget.manifest.id, enabled: true)
         DownloadCompleteSession.shared.presentDownloadingSample()
         note(L10n.TestLab.statusDownloadDownloading)
     }
 
     func presentDownloadForceCompleteSample() {
+        WidgetSettings.shared.setEnabled(DownloadCompleteTipWidget.manifest.id, enabled: true)
         DownloadCompleteSession.shared.presentForceCompleteFromDownloading()
         note(L10n.TestLab.statusDownloadComplete)
     }
@@ -471,6 +475,125 @@ final class IslandTestHarness: ObservableObject {
         WidgetRuntime.shared.focusForSettings(id)
         IslandController.shared?.expand(reason: "testLabPanel:\(id)")
         note(L10n.TestLab.statusPanelOpened(title))
+    }
+
+    // MARK: - 按名触发（调试脚本逐态上岛）
+
+    /// 动作名 → 测试台动作；未知动作返回 false。
+    @discardableResult
+    func run(named action: String) -> Bool {
+        let parts = action.split(separator: ":", maxSplits: 1).map(String.init)
+        let head = parts.first ?? ""
+        let arg = parts.count > 1 ? parts[1] : ""
+
+        func stage<T: RawRepresentable>(_ raw: String, _ type: T.Type) -> T? where T.RawValue == String {
+            T(rawValue: raw)
+        }
+
+        switch head {
+        case "clearAll":
+            clearAllTestData()
+        case "dismissManual":
+            dismissManualTips()
+        case "meeting":
+            guard let urgency = stage(arg, MeetingLeadUrgency.self) else { return false }
+            presentMeetingTip(urgency: urgency)
+        case "ai":
+            guard let value = stage(arg, AIUsageStage.self) else { return false }
+            presentAITip(stage: value)
+        case "move":
+            presentMoveReminderTip()
+        case "ram":
+            presentRAMTip()
+        case "peripheral":
+            guard let style = stage(arg, PeripheralTipStyle.self) else { return false }
+            presentPeripheralTip(style: style)
+        case "macBattery":
+            guard let kind = stage(arg, MacBatteryNotice.Kind.self) else { return false }
+            presentMacBatteryTip(kind: kind)
+        case "network":
+            guard let kind = stage(arg, NetworkLinkTipKind.self) else { return false }
+            presentNetworkLinkTip(kind: kind)
+        case "systemFocus":
+            guard let kind = stage(arg, SystemFocusTipKind.self) else { return false }
+            presentSystemFocusTip(kind: kind)
+        case "download":
+            switch arg {
+            case "downloading": presentDownloadDownloadingSample()
+            case "complete": presentDownloadCompleteSample()
+            case "clear": clearDownloadCompleteSample()
+            default: return false
+            }
+        case "copied":
+            presentCopiedTip()
+        case "colorPick":
+            presentColorPickTip()
+        case "ocr":
+            presentOCRTip()
+        case "screenCaptureTip":
+            presentCaptureGuideTip(.screenCaptureTip)
+        case "screenRecordTip":
+            presentCaptureGuideTip(.screenRecordTip)
+        case "media":
+            switch arg {
+            case "standby": presentMediaStandby()
+            case "expanded": presentMediaExpanded()
+            case "off": setFakeMediaPlaying(false)
+            default: return false
+            }
+        case "focus":
+            switch arg {
+            case "picking": focusApplyPreviewTab(.picking)
+            case "standby": focusApplyPreviewTab(.standby)
+            case "overtime": focusApplyPreviewTab(.overtime)
+            case "completed": focusApplyPreviewTab(.completed)
+            case "countUpMMSS": focusEnterCountUp(elapsedSeconds: 90)
+            case "countUpHHMMSS": focusEnterCountUp(elapsedSeconds: 1 * 3600 + 27 * 60 + 32)
+            case "countUpZero": focusEnterCountUp(elapsedSeconds: 0)
+            default: return false
+            }
+        case "peninsula":
+            switch arg {
+            case "meetingMedia": presentPeninsulaMeetingWithMedia()
+            case "mediaFocus": comboMediaPlusFocus()
+            case "downloadFocus": presentPeninsulaDownloadWithFocus()
+            case "mediaCopied": presentPeninsulaMediaWithCopied()
+            default: return false
+            }
+        case "deck":
+            guard let pane = stage(arg, ControlDeckSettings.Pane.self) else { return false }
+            openControlDeck(pane: pane)
+        case "console":
+            switch arg {
+            case "open": ControlCenterPanelController.shared.present(from: nil)
+            case "dismiss": ControlCenterPanelController.shared.dismiss(reason: "testLab")
+            default: return false
+            }
+        case "capture":
+            switch arg {
+            case "screenshot": ScreenCaptureSession.shared.beginScreenshot()
+            case "screenshotLong": ScreenCaptureSession.shared.beginScreenshot(initialMode: .long)
+            case "screenRecord": ScreenCaptureSession.shared.beginRecording()
+            case "ocr": ShelfCaptureTools.shared.beginOCR()
+            case "colorPick": ShelfCaptureTools.shared.beginColorPick()
+            default: return false
+            }
+        case "worldClock":
+            openPanelWidget(id: WorldClockWidget.manifest.id, title: L10n.TestLab.galleryWorldClock)
+        case "stocks":
+            openPanelWidget(id: StockWidget.manifest.id, title: L10n.TestLab.galleryStocks)
+        default:
+            AppLog.warn("TestLab", "未知调试动作", ["action": action])
+            return false
+        }
+        AppLog.warn("TestLab", "调试动作已执行", ["action": action])
+        return true
+    }
+
+    /// 截屏 / 录屏引导 tip（测试台无按钮；真流程由 `ScreenCaptureSession` 投递）。
+    private func presentCaptureGuideTip(_ payload: IslandNoticePayload) {
+        IslandNoticeCenter.shared.present(payload)
+        note(L10n.TestLab.statusCaptureGuideTip(payload.sourceTag))
     }
 }
 #endif

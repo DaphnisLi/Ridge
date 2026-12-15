@@ -472,6 +472,54 @@ final class ControlCenterPanelTests: XCTestCase {
         XCTAssertFalse(ControlCenterPanelController.shared.isPresented)
     }
 
+    /// catalog `capture-closes-popups`：四类采集（取色 / 框选 / 截屏 / 录屏）不得关弹窗。
+    /// 根因：① 控制中心采集动作显式 `dismiss` 面板；② OCR 选区层用普通 panel + `NSApp.activate`，
+    /// 宿主 App 失活 → 其它 App 的弹窗 / 下拉菜单随之关闭。
+    func test_captureClosesPopups_captureNeverDismissesOrActivates() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+
+        func code(_ relativePath: String) throws -> String {
+            try String(contentsOf: root.appendingPathComponent(relativePath), encoding: .utf8)
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .joined(separator: "\n")
+        }
+
+        let actions = try code("Ridge/MenuBar/ControlCenterActions.swift")
+        for name in ["beginColorPick", "beginOCR", "beginScreenshot", "beginScreenRecord"] {
+            let body = Self.functionBody(named: name, in: actions)
+            XCTAssertFalse(body.isEmpty, "找不到 \(name)")
+            XCTAssertFalse(body.contains("dismiss"), "\(name) 不得关控制中心面板")
+        }
+
+        let ocr = try code("Ridge/Shelf/ScreenRegionOCRController.swift")
+        XCTAssertFalse(
+            ocr.contains("NSApp.activate"),
+            "OCR 选区层禁止 NSApp.activate：会让其它 App 的弹窗随失活关闭"
+        )
+        XCTAssertTrue(ocr.contains(".nonactivatingPanel"), "OCR 选区层须 nonactivatingPanel")
+        XCTAssertTrue(ocr.contains("acceptsFirstMouse"), "OCR 选区层须首击直达")
+        XCTAssertTrue(ocr.contains("beginRetainVisibleForCapture"), "框选期间须钉住控制中心面板")
+
+        let tools = try code("Ridge/Shelf/ShelfCaptureTools.swift")
+        XCTAssertFalse(tools.contains("NSApp.activate"), "取色路径禁止 NSApp.activate")
+        XCTAssertTrue(tools.contains("beginRetainVisibleForCapture"), "取色期间须钉住控制中心面板")
+    }
+
+    private static func functionBody(named name: String, in source: String) -> String {
+        guard let start = source.range(of: "func \(name)(") else { return "" }
+        let rest = source[start.upperBound...]
+        if let end = rest.range(of: "\n    static func ") {
+            return String(rest[..<end.lowerBound])
+        }
+        if let end = rest.range(of: "\n    }") {
+            return String(rest[..<end.lowerBound])
+        }
+        return String(rest)
+    }
+
     func test_controlCenter_navigateTiles_showHoverChevron() {
         let navigate: [MenuControlCenterTileID] = [
             .countdown, .shelf, .stocks, .volume

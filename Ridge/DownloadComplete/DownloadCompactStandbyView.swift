@@ -1,6 +1,45 @@
 import AppKit
 import SwiftUI
 
+/// 全岛待命尺寸（与 `NotchGeometry.downloadStandbyWidth` 同源，供壳宽公式与内容布局共用）。
+enum DownloadCompactStandbyMetrics {
+    static let iconSide: CGFloat = 14
+    static let trailingClusterSpacing: CGFloat = 8
+    /// 进行中进度条槽定宽（条宽 = 槽宽 × 0.8，靠右）。
+    static let progressBarSlotWidth: CGFloat = 56
+    /// 「打开」徽标：标题左右内边距 / 快捷键芯片左右内边距 / 二者间距（`openBadgeChrome`）。
+    static let openBadgeHorizontalPadding: CGFloat = 10
+    static let openBadgeShortcutHorizontalPadding: CGFloat = 4
+    static let openBadgeSpacing: CGFloat = 4
+    /// 百分比标签定宽（按「100」占位，等宽数字）：进位时岛宽不跳，壳宽公式与排布同源。
+    static let percentLabelWidth: CGFloat = IslandTextMetrics.width(
+        of: "100",
+        fontSize: 13,
+        weight: .semibold,
+        monospacedDigit: true
+    )
+    /// 完成态收缩右簇：状态绿勾占位宽。
+    static let doneGlyphSide: CGFloat = 17
+
+    /// 「打开」钮宽（与 `DownloadOpenNSButton.intrinsicContentSize` 同口径）：
+    /// 标题 +（两空格 +「 快捷键 」芯片）+ 左右各 10。
+    static func openBadgeWidth(showsShortcutChip: Bool, shortcutLabel: String) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        let text = NSMutableAttributedString(
+            string: L10n.DownloadComplete.openBadge,
+            attributes: [.font: font]
+        )
+        if showsShortcutChip, !shortcutLabel.isEmpty {
+            text.append(NSAttributedString(string: "  ", attributes: [.font: font]))
+            text.append(NSAttributedString(
+                string: " \(shortcutLabel) ",
+                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .semibold)]
+            ))
+        }
+        return ceil(text.size().width) + openBadgeHorizontalPadding * 2
+    }
+}
+
 /// 下载常驻（产品 **C**，同档内高于计时；非瞬时 D tip）：
 /// - **进行中全岛**：有刘海 = 左图标+`Download` | 中空 | 右 80% 进度+百分比；胶囊连续排布
 /// - **进行中半岛**：上行图标 + `Download` + 百分比；底缘约 1.5pt 白边进度贴齐半岛边
@@ -22,10 +61,16 @@ struct DownloadCompactStandbyView: View {
 
     @ObservedObject private var downloadSettings = DownloadCompleteSettings.shared
     @Environment(\.islandNotchWidth) private var envNotchWidth
+    @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
     /// 库卡预览翼行宽（`nil` = 真岛）；仅用于收窄全岛中空与 minWidth。
     @Environment(\.islandLibraryRowWidth) private var libraryRowWidth
-    @State private var localHover = false
+    /// 指针是否落在本屏岛上（展开态唯一入口）。
+    @Environment(\.islandPointerInside) private var pointerInside
+    /// 双翼半岛：指针所在侧。
+    @Environment(\.islandHoverWingSide) private var hoverWingSide
+    /// 「打开」钮按下期间钉住展开，避免按下瞬间按钮被收走点空。
+    @State private var localPressing = false
 
     private let checkGreen = Color(red: 0.325, green: 0.882, blue: 0.435)
     private let speedGreen = IslandFlushWingStyle.accentSuccess
@@ -44,6 +89,11 @@ struct DownloadCompactStandbyView: View {
     private var notchWidth: CGFloat {
         if let previewNotchWidth { return previewNotchWidth }
         return envNotchWidth > 40 ? envNotchWidth : 110
+    }
+
+    /// 全岛行高：收起壳高（内容垂直居中）。
+    private var barHeight: CGFloat {
+        NotchGeometry.compactPanelHeight(notchHeight: envNotchHeight > 8 ? envNotchHeight : 32)
     }
 
     /// 有刘海时全岛中空宽度；胶囊态为 0（连续排布）。
@@ -73,26 +123,24 @@ struct DownloadCompactStandbyView: View {
         downloadSettings.hotKey.displayString
     }
 
-    private var showsPeninsulaOpenMorph: Bool {
-        flushSide != nil && localHover
+    /// 全岛完成态展开：指针在岛上 ∪ 按下钉住 → 右簇出「打开」钮（收缩态只留绿勾）。
+    private var showsOpenActions: Bool {
+        flushSide == nil && phase == .completed && (pointerInside || localPressing)
+    }
+
+    /// 半岛完成态展开：指针落在本翼 ∪ 按下钉住 → 信息簇外缘追加「打开」钮并加宽该翼。
+    private var showsPeninsulaOpenActions: Bool {
+        flushSide != nil && phase == .completed && (hoverWingSide == flushSide || localPressing)
     }
 
     var body: some View {
         Group {
             if flushSide != nil {
                 peninsulaBody
-                    .onHover { hovering in
-                        if localHover != hovering {
-                            localHover = hovering
-                            AppLog.debug("Download", "下载半岛悬停", [
-                                "hover": hovering,
-                                "phase": phase.rawValue
-                            ])
-                        }
-                    }
-                    .animation(.easeOut(duration: 0.18), value: showsPeninsulaOpenMorph)
+                    .animation(.easeOut(duration: 0.18), value: showsPeninsulaOpenActions)
             } else {
                 fullStandbyBody
+                    .animation(.easeOut(duration: 0.18), value: showsOpenActions)
             }
         }
         .accessibilityElement(children: .contain)
@@ -116,7 +164,7 @@ struct DownloadCompactStandbyView: View {
         if phase == .downloading {
             return "\(L10n.DownloadComplete.downloadingLabel)，\(progressPercentText)%"
         }
-        return "\(L10n.DownloadComplete.openBadge)，\(L10n.DownloadComplete.downloadingLabel)"
+        return "\(L10n.DownloadComplete.openBadge)，\(L10n.DownloadComplete.doneBadge)"
     }
 
     // MARK: - 半岛（半翼）
@@ -127,18 +175,10 @@ struct DownloadCompactStandbyView: View {
         // 内容 ZStack；底边缘线叠在整翼壳上（clip 前），才是半岛轮廓边而非内容区悬浮条。
         let stack = ZStack {
             peninsulaIdleLayer
-                .opacity(showsPeninsulaOpenMorph ? 0 : 1)
-                .scaleEffect(showsPeninsulaOpenMorph ? 0.95 : 1)
-                .allowsHitTesting(!showsPeninsulaOpenMorph)
-            peninsulaOpenMorphLayer
-                .opacity(showsPeninsulaOpenMorph ? 1 : 0)
-                .scaleEffect(showsPeninsulaOpenMorph ? 1 : 0.95)
-                .allowsHitTesting(showsPeninsulaOpenMorph)
         }
         .overlay(alignment: .bottom) {
             if phase == .downloading {
                 DownloadPeninsulaEdgeProgress(fraction: progressFraction)
-                    .opacity(showsPeninsulaOpenMorph ? 0 : 1)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -148,20 +188,13 @@ struct DownloadCompactStandbyView: View {
             return AnyView(
                 stack
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background {
-                        if showsPeninsulaOpenMorph {
-                            speedGreen.opacity(0.22)
-                        }
-                    }
                     .clipShape(shape)
             )
         }
         return AnyView(
             stack
                 .frame(width: IslandFlushWingStyle.width, height: IslandFlushWingStyle.height)
-                .background(
-                    shape.fill(showsPeninsulaOpenMorph ? speedGreen.opacity(0.22) : Color.black)
-                )
+                .background(shape.fill(Color.black))
                 .clipShape(shape)
         )
     }
@@ -201,54 +234,76 @@ struct DownloadCompactStandbyView: View {
                 .fixedSize(horizontal: true, vertical: false)
         }
         if bareWingContent {
-            return AnyView(row.islandBareFlushWingContent())
+            return AnyView(row.islandBareFlushWingContent(side: flushSide ?? .trailing))
         }
         return AnyView(row.padding(.horizontal, IslandFlushWingStyle.horizontalPadding))
     }
 
+    /// 完成态半岛：收缩 = 标签 + 绿勾；展开（指针在本翼）= 信息簇不动，外缘追加「打开」钮。
     private var peninsulaCompletedRow: some View {
+        let side = flushSide ?? .trailing
         let row = HStack(spacing: 0) {
-            Text(L10n.DownloadComplete.downloadingLabel)
+            if showsPeninsulaOpenActions, side == .leading {
+                peninsulaOpenButton
+            }
+            Text(L10n.DownloadComplete.doneBadge)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.white.opacity(0.95))
                 .lineLimit(1)
                 .layoutPriority(1)
-            Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
+            Spacer(
+                minLength: showsPeninsulaOpenActions
+                    ? IslandHoverExpandedMetrics.actionsSpacing
+                    : IslandFlushWingStyle.bareContentSpacerMin
+            )
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(checkGreen)
                 .accessibilityHidden(true)
+            if showsPeninsulaOpenActions, side == .trailing {
+                peninsulaOpenButton
+            }
         }
         if bareWingContent {
-            return AnyView(row.islandBareFlushWingContent())
+            return AnyView(row.islandBareFlushWingContent(side: side))
         }
         return AnyView(row.padding(.horizontal, IslandFlushWingStyle.horizontalPadding))
     }
 
-    /// 全岛进行中：有刘海 = 左翼 | 中空 | 右进度；左右翼均分剩余宽（跟父级宽，预览 290 / 真岛 380+ 皆可）。
-    private var fullIslandDownloadingRow: some View {
-        let clear = centerClearWidth
-        let notchGap = clear > 0.5 ? IslandChrome.wingTipNotchSideGap : 0
-        return HStack(spacing: 0) {
-            fullIslandLeadCluster
-                .padding(.leading, contentHorizontalInset)
-                .padding(.trailing, notchGap)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .clipped()
-
-            if clear > 0.5 {
-                Color.clear
-                    .frame(width: clear)
-                    .layoutPriority(1)
-                    .accessibilityHidden(true)
+    @ViewBuilder
+    private var peninsulaOpenButton: some View {
+        if onTap != nil {
+            openBadgeChrome(title: L10n.DownloadComplete.openBadge, showShortcut: false)
+                .allowsHitTesting(false)
+        } else {
+            DownloadOpenAppKitButton(
+                title: L10n.DownloadComplete.openBadge,
+                shortcut: nil
+            ) {
+                AppLog.warn("Download", "AppKit 打开按钮已点击")
+                performTap()
             }
-
-            fullIslandTrailingProgressCluster
-                .padding(.leading, notchGap)
-                .padding(.trailing, contentHorizontalInset)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .clipped()
+            .frame(height: DownloadOpenAppKitButton.fixedHeight)
+            .fixedSize(horizontal: true, vertical: true)
         }
+    }
+
+    /// 全岛进行中：左图标+标签 | 刘海中空 | 右进度条+百分比；两侧内容贴刘海 2pt，整行贴内容。
+    private var fullIslandDownloadingRow: some View {
+        IslandNotchWingTipRow(
+            centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                notchWidth: notchWidth,
+                isCapsulePresentation: usesCapsulePresentation
+            ),
+            height: barHeight
+        ) {
+            fullIslandLeadCluster
+        } right: {
+            fullIslandTrailingProgressCluster
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: performTap)
+        .accessibilityAddTraits(.isButton)
     }
 
     private var fullIslandLeadCluster: some View {
@@ -264,25 +319,23 @@ struct DownloadCompactStandbyView: View {
         }
     }
 
-    /// 右簇：进度条宽/高 × scale 靠右 + 百分比（禁穿刘海中空）。
+    /// 右簇：进度条槽（定宽）+ 百分比；整簇贴刘海侧。
     private var fullIslandTrailingProgressCluster: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DownloadCompactStandbyMetrics.trailingClusterSpacing) {
             fullIslandProgressBarSlot
-                .layoutPriority(0)
             Text(progressPercentText)
                 .font(.system(size: 13, weight: .semibold).monospacedDigit())
                 .foregroundStyle(Color.white.opacity(0.95))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .layoutPriority(1)
+                .frame(width: DownloadCompactStandbyMetrics.percentLabelWidth, alignment: .trailing)
         }
     }
 
-    /// 右簇进度槽：条宽/高 × scale，**靠右**对齐。GeoReader 仅嵌在已定宽翼内，勿作全岛根。
+    /// 右簇进度槽：定宽槽内条宽/高 × scale 贴刘海侧（2pt）。GeoReader 仅嵌在已定宽槽内，勿作全岛根。
     private var fullIslandProgressBarSlot: some View {
         Color.clear
-            .frame(minWidth: 36, maxWidth: .infinity)
-            .frame(height: Self.progressBarHeight)
+            .frame(width: DownloadCompactStandbyMetrics.progressBarSlotWidth, height: Self.progressBarHeight)
             .overlay {
                 GeometryReader { geo in
                     DownloadPeninsulaProgressBar(fraction: progressFraction)
@@ -290,108 +343,76 @@ struct DownloadCompactStandbyView: View {
                             width: max(24, geo.size.width * Self.progressBarScale),
                             height: Self.scaledProgressBarHeight
                         )
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: .trailing)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
                 }
             }
     }
 
-    @ViewBuilder
-    private var peninsulaOpenMorphLayer: some View {
-        if onTap != nil {
-            openBadgeChrome(title: L10n.DownloadComplete.openBadge, showShortcut: false)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .allowsHitTesting(false)
-        } else {
-            DownloadOpenAppKitButton(
-                title: L10n.DownloadComplete.openBadge,
-                shortcut: nil
-            ) {
-                AppLog.warn("Download", "AppKit 打开按钮已点击")
-                performTap()
-            }
-            .frame(height: DownloadOpenAppKitButton.fixedHeight)
-            .fixedSize(horizontal: true, vertical: true)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
     // MARK: - 全岛
 
-    /// 满岛：进行中中段 80% 进度行；完成 勾+Download · 打开。
-    /// 禁止 GeometryReader：测试台 tipCell hugs + fixedSize 下理想宽≈0，会塌成竖条只剩图标（同媒体收起）。
+    /// 满岛：进行中 = 左图标+标签 | 右进度条+百分比；完成 = 左标签 | 右绿勾（收缩）/「打开」（展开）。
+    /// 两侧内容贴刘海 2pt、整行贴内容；壳宽由 `NotchGeometry.downloadStandbyWidth` 同口径给出。
     private var fullStandbyBody: some View {
         Group {
             switch phase {
             case .downloading:
                 fullIslandDownloadingRow
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: performTap)
-                    .accessibilityAddTraits(.isButton)
             case .completed:
                 fullIslandCompletedBody
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .frame(
-            minWidth: libraryRowWidth ?? SettingsIslandPreviewWidth.library,
-            minHeight: SettingsIslandPreviewWidth.tipBarHeight
-        )
+        .frame(maxHeight: .infinity, alignment: .center)
         .onAppear {
             AppLog.debug("Download", "全岛待命布局", [
                 "phase": phase.rawValue,
                 "file": fileName,
-                "label": L10n.DownloadComplete.downloadingLabel,
+                "label": phase == .completed
+                    ? L10n.DownloadComplete.doneBadge
+                    : L10n.DownloadComplete.downloadingLabel,
                 "progressPct": progressPercentText,
                 "speedBps": Int(speedBytesPerSecond ?? -1),
                 "notch": Int(notchWidth),
-                "centerClear": Int(centerClearWidth),
                 "capsule": usesCapsulePresentation
             ])
         }
     }
 
     private var fullIslandCompletedBody: some View {
-        let clear = centerClearWidth
-        let notchGap = clear > 0.5 ? IslandChrome.wingTipNotchSideGap : 0
-        return HStack(spacing: 0) {
-            HStack(spacing: leftClusterSpacing) {
-                leadIcon
-                    .frame(width: iconSide)
-                Text(L10n.DownloadComplete.downloadingLabel)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.95))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .layoutPriority(1)
-            }
-            .padding(.leading, contentHorizontalInset)
-            .padding(.trailing, notchGap)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .clipped()
-            .contentShape(Rectangle())
-            .onTapGesture(perform: performTap)
-            .accessibilityAddTraits(.isButton)
-
-            if clear > 0.5 {
-                Color.clear
-                    .frame(width: clear)
-                    .layoutPriority(1)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: performTap)
-                    .accessibilityHidden(true)
+        IslandNotchWingTipRow(
+            centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                notchWidth: notchWidth,
+                isCapsulePresentation: usesCapsulePresentation
+            ),
+            height: barHeight
+        ) {
+            Text(L10n.DownloadComplete.doneBadge)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.95))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .layoutPriority(1)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: performTap)
+                .accessibilityAddTraits(.isButton)
+        } right: {
+            if showsOpenActions {
+                openBadge
             } else {
-                Spacer(minLength: 24)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: performTap)
-                    .accessibilityHidden(true)
+                doneGlyph
             }
-
-            openBadge
-                .padding(.leading, notchGap)
-                .padding(.trailing, contentHorizontalInset)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .clipped()
         }
+    }
+
+    /// 完成态收缩右簇：状态绿勾（非按钮）。
+    private var doneGlyph: some View {
+        Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(checkGreen)
+            .frame(
+                width: DownloadCompactStandbyMetrics.doneGlyphSide,
+                height: DownloadCompactStandbyMetrics.doneGlyphSide
+            )
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder

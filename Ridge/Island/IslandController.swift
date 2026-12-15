@@ -596,9 +596,17 @@ final class IslandController: NSObject {
                     height: dual.height
                 )
             }
+            let settings = DownloadCompleteSettings.shared
+            let phase = DownloadCompleteSession.shared.pending?.phase ?? .downloading
             return CGSize(
                 width: NotchGeometry.pixelAlign(
-                    max(viewModel.notchWidth * NotchGeometry.compactScale, NotchGeometry.downloadCompactWidth)
+                    NotchGeometry.downloadStandbyWidth(
+                        phase: phase,
+                        showsOpenShortcutChip: settings.keyboardShortcutEnabled,
+                        shortcutLabel: settings.hotKey.displayString,
+                        notchWidth: viewModel.notchWidth,
+                        isCapsulePresentation: viewModel.usesCapsulePresentation
+                    )
                 ),
                 height: NotchGeometry.compactPanelHeight(notchHeight: viewModel.notchHeight)
             )
@@ -1207,9 +1215,12 @@ final class IslandController: NSObject {
             notchHeight: viewModel.notchHeight,
             notchWidth: viewModel.notchWidth
         )
-        // 终局翼 tip：须 force，否则误缩守卫可能挡住从展开页大高度收到 tip 矮高。
+        // 终局翼 tip：只钉高度（矮 tip），宽度交给内容 Preference；force 是为了绕开误缩守卫挡住「展开页大高度 → tip 矮高」。
         if resolved == .completed {
-            viewModel.forcePanelSize(size, reason: "focusCompleted:\(reason)")
+            viewModel.forcePanelSize(
+                CGSize(width: viewModel.panelSize.width, height: size.height),
+                reason: "focusCompleted:\(reason)"
+            )
         } else {
             viewModel.applyMeasuredPanelSize(size)
         }
@@ -1244,20 +1255,21 @@ final class IslandController: NSObject {
         }
     }
 
-    /// 计时结束专用：强制翼 tip 矮面板，可点区立刻覆盖备注；顶距 0 贴刘海。
+    /// 计时结束专用：强制翼 tip 矮面板（只钉高度，宽度跟内容），可点区立刻覆盖备注；顶距 0 贴刘海。
     func applyFocusTimerCompletedLayout(reason: String) {
         let size = FocusTimerContentSize.panelSize(
             phase: .completed,
             notchHeight: viewModel.notchHeight,
             notchWidth: viewModel.notchWidth
         )
-        viewModel.forcePanelSize(size, reason: reason)
+        viewModel.forcePanelSize(
+            CGSize(width: viewModel.panelSize.width, height: size.height),
+            reason: reason
+        )
         updateInteractiveFrame(expanded: true)
         AppLog.warn("Island", "番茄终局翼 tip 布局已预备", [
             "reason": reason,
-            "w": Int(size.width),
-            "h": Int(size.height),
-            "wingW": Int(FocusTimerContentSize.completedWingWidth)
+            "h": Int(size.height)
         ])
     }
 
@@ -1555,6 +1567,161 @@ final class IslandController: NSObject {
 
     // MARK: - Hover (screen-space)
 
+    /// 本屏指针所在的双翼侧（按几何反查浮层；多屏各算各的）。
+    private func overlayHoverWingSide(for geometry: NotchGeometry) -> IslandFlushWingStyle.Side? {
+        overlays.first { $0.geometry?.screenID == geometry.screenID }?.pointerWingSide
+    }
+
+    /// 双翼半岛：指针落在哪一侧；落在刘海 / 中缝上返回 nil。
+    private func pointerDualWingSide(
+        mouse: NSPoint,
+        geometry: NotchGeometry
+    ) -> IslandFlushWingStyle.Side? {
+        let notch = geometry.notchFrame
+        if geometry.isCapsulePresentation {
+            return mouse.x < notch.midX ? .leading : .trailing
+        }
+        let underlap = IslandChrome.dualFlushNotchUnderlap
+        if mouse.x <= notch.minX + underlap { return .leading }
+        if mouse.x >= notch.maxX - underlap { return .trailing }
+        return nil
+    }
+
+    /// 待命小岛 / tip 的展开态判据（PRODUCT §2.1「按钮只属于展开态」）：
+    /// 指针落在本屏岛壳上 → 内容出操作按钮、壳加宽；离开即回落收缩态。
+    /// - 判据贴着**可见壳**（内容层上报的壳目标尺寸）：保展开区 `max(stable, panel, floor)` 与翼 tip 预备宽
+    ///   都会把热区抬得比 32pt 高的 tip 大出 100pt+，指针在岛下方也会被判成「落在岛上」而凭空出按钮。
+    /// - 进入展开态后壳目标尺寸随之加宽，新露出的按钮仍在判据内，不会被判成离岛。
+    /// - 左键按下期间钉住展开，避免按下瞬间按钮消失点空。
+    private func syncPointerInside() {
+        let mouse = NSEvent.mouseLocation
+        let pointerOverSettings = MenuBarController.shared?.isPointerOverPresentedSettings(mouse) == true
+        let leftDown = NSEvent.pressedMouseButtons & (1 << 0) != 0
+        let slots = IslandNoticeCenter.shared.slots
+        for overlay in overlays {
+            var next = false
+            var side: IslandFlushWingStyle.Side?
+            if overlay.hidesForFullscreen || isExternalPointerToolActive {
+                next = false
+            } else if let geo = overlay.geometry {
+                next = pointerOnVisibleShell(mouse: mouse, overlay: overlay, geometry: geo)
+                // 设置窗盖在岛上方：指针在设置窗上不算落在岛上（岛实时预览样张不算）。
+                if pointerOverSettings, !isSettingsLivePreview {
+                    next = next && overlay.isExpanded
+                }
+                if next, slots.usesDualFlushChrome {
+                    side = pointerDualWingSide(mouse: mouse, geometry: geo)
+                }
+            }
+            if leftDown, overlay.pointerInside { next = true }
+            guard next != overlay.pointerInside
+                || (next && side != overlay.pointerWingSide)
+            else { continue }
+            overlay.pointerInside = next
+            overlay.pointerWingSide = next ? side : nil
+            if !overlay.isExpanded, let geo = overlay.geometry {
+                overlay.panelSize = Self.collapsedStandbyPanelSize(
+                    for: geo,
+                    pointerInside: overlay.pointerInside,
+                    pointerWingSide: overlay.pointerWingSide
+                )
+            }
+            overlay.refreshRoot(
+                viewModel: viewModel,
+                settings: settings,
+                runtime: WidgetRuntime.shared
+            )
+            updateInteractiveFrame()
+            AppLog.warn("Island", next ? "待命展开态：指针落在岛上" : "待命回落收缩态", [
+                "id": Int(overlay.displayID),
+                "wingSide": overlay.pointerWingSide.map { $0 == .leading ? "leading" : "trailing" } ?? "none",
+                "panelW": Int(overlay.panelSize.width),
+                "expanded": overlay.isExpanded,
+                "shellW": Int(overlay.reportedShellTarget.width),
+                "shellH": Int(overlay.reportedShellTarget.height),
+                "mouseX": Int(mouse.x),
+                "mouseY": Int(mouse.y)
+            ])
+        }
+    }
+
+    /// 展开态判据的壳外扩（pt）：只吃 2pt 边缘抖动，不沿用保展开区的大外扩。
+    private static let visibleShellHoverPad = IslandExpandedPanelPolicy.visibleShellHoverPad
+
+    /// 指针是否落在本屏「可见壳」上（待命 / tip 展开态判据）。
+    /// 尺寸取内容层旁路上报的壳目标尺寸；水平偏移与可点区同源（`currentPanelHorizontalOffset` + 翼排布实测偏移）。
+    private func pointerOnVisibleShell(
+        mouse: NSPoint,
+        overlay: IslandOverlaySession,
+        geometry: NotchGeometry
+    ) -> Bool {
+        let size = overlay.reportedShellTarget.width > 1
+            ? overlay.reportedShellTarget
+            : overlay.panelSize
+        guard size.width > 1, size.height > 1 else { return false }
+        let offset = currentPanelHorizontalOffset(
+            panel: size,
+            notchWidth: geometry.notchWidth,
+            isCapsulePresentation: geometry.isCapsulePresentation,
+            hoverWingSide: overlay.pointerWingSide
+        ) + overlay.wingAlignment.horizontalOffset
+        return IslandExpandedPanelPolicy.visibleShellHoverFrame(
+            shellSize: size,
+            horizontalOffset: offset,
+            geometry: geometry
+        ).contains(mouse)
+    }
+
+    /// 壳渲染自检（20Hz）：内容层旁路上报的目标 / 可见尺寸若与当前 VM 面板尺寸持续不符，
+    /// 说明根视图原地重投后 SwiftUI 未再重算 body（壳停在旧尺寸、内容被裁）→ 整块重建 Hosting 自愈。
+    private func syncShellRenderHealth() {
+        let vmSize = viewModel.panelSize
+        guard vmSize.width > 1, vmSize.height > 1 else { return }
+        for overlay in overlays {
+            guard overlay.isExpanded,
+                  !overlay.hidesForFullscreen,
+                  overlay.geometry != nil,
+                  overlay.window.alphaValue > 0.01,
+                  overlay.reportedShellTarget.width > 1
+            else {
+                overlay.shellDesyncCount = 0
+                continue
+            }
+            let rendered = overlay.reportedShellSize
+            let target = overlay.reportedShellTarget
+            let offRendered = abs(rendered.width - target.width) > 2
+                || abs(rendered.height - target.height) > 2
+            let offVM = abs(overlay.reportedVMSeenSize.width - vmSize.width) > 2
+                || abs(overlay.reportedVMSeenSize.height - vmSize.height) > 2
+            if overlay.reportedShellAnimating || (!offRendered && !offVM) {
+                overlay.shellDesyncCount = 0
+                continue
+            }
+            overlay.shellDesyncCount += 1
+            guard overlay.shellDesyncCount >= 8,
+                  Date().timeIntervalSince(overlay.lastShellRebuildAt) > 2
+            else { continue }
+            AppLog.warn("Island", "壳渲染与目标尺寸不符：重建 Hosting 自愈", [
+                "id": Int(overlay.displayID),
+                "rendered": "\(Int(rendered.width))x\(Int(rendered.height))",
+                "target": "\(Int(target.width))x\(Int(target.height))",
+                "vmSeen": "\(Int(overlay.reportedVMSeenSize.width))x\(Int(overlay.reportedVMSeenSize.height))",
+                "vmNow": "\(Int(vmSize.width))x\(Int(vmSize.height))"
+            ])
+            overlay.rebuildHosting(
+                viewModel: viewModel,
+                settings: settings,
+                runtime: WidgetRuntime.shared,
+                onHorizontalPageSwipe: { [weak self] offset in
+                    self?.commitPageSwipe(offset: offset, source: "hostingScroll")
+                },
+                panTarget: self,
+                panAction: #selector(handlePagePan(_:))
+            )
+            updateInteractiveFrame()
+        }
+    }
+
     private func startHoverPolling() {
         stopHoverPolling()
         // 已在主 RunLoop：直接回调，禁止每帧 `Task { @MainActor }`（长跑会堆满调度线程）。
@@ -1628,6 +1795,8 @@ final class IslandController: NSObject {
 
     private func pollPointer() {
         syncPointerDrivenExpansion(reason: "poll")
+        syncPointerInside()
+        syncShellRenderHealth()
         guard viewModel.isVisibleOnDisplay else {
             // 隐藏时仍可能占着展开窗框，必须穿透，否则挡下方点击。
             setClickThrough(true, reason: "hidden")
@@ -1729,32 +1898,8 @@ final class IslandController: NSObject {
             expand(reason: "focusCompletedSticky")
             applyFocusTimerCompletedLayout(reason: "focusCompletedSticky")
         }
-        if noticeSlots.anyKeepsExpandedWithoutHover, noticeSlots.anyUsesNotchWingChrome {
-            let wingW = noticeSlots.wingTipPreparedWingWidth
-            let floored = IslandExpandedPanelPolicy.wingTipInteractivePanelSize(
-                current: viewModel.panelSize,
-                notchWidth: geometry.notchWidth,
-                notchHeight: geometry.notchHeight,
-                usesNotchWingChrome: true,
-                wingWidth: wingW
-            )
-            if floored.width - viewModel.panelSize.width > 0.5
-                || floored.height - viewModel.panelSize.height > 0.5
-            {
-                let notice = noticeSlots.current
-                AppLog.warn("Island", "常驻翼 tip 可点区过窄，抬回预备双翼宽", [
-                    "notice": notice?.id ?? "",
-                    "wingW": Int(wingW),
-                    "peripheral": noticeSlots.anyUsesCompactPeripheralWing,
-                    "fromW": Int(viewModel.panelSize.width),
-                    "fromH": Int(viewModel.panelSize.height),
-                    "toW": Int(floored.width),
-                    "toH": Int(floored.height)
-                ])
-                viewModel.forcePanelSize(floored, reason: "noticeWingFloor:\(notice?.id ?? "dual")")
-                updateInteractiveFrame(expanded: true)
-            }
-        }
+        // 翼 tip 壳宽 = 内容宽（`IslandNotchWingTipRow` 贴内容排布，Preference 上报），
+        // 不再抬回预备双翼宽：抬宽只会露出两片空黑翼。
 
         // 设置窗与展开岛常在屏幕上方重叠；命中设置窗时必须穿透，否则关闭按钮/输入会被岛吞掉。
         // 例外：指针落在**已展开**的岛面板内 —— 岛画在设置窗之上，点击就该给岛。
@@ -1960,9 +2105,17 @@ final class IslandController: NSObject {
         )
         let focusWingSide = IslandExpandedPanelPolicy.focusWingSide(from: noticeSlots.resolvedLayout)
             ?? (DownloadCompactPresence.isActive ? .trailing : .leading)
+        // 悬停展开态下本屏壳已加宽：命中须用加宽后的面板，否则新露出的按钮落在热区外（点空 / 误开媒体）。
+        let hoverOverlay = focusedHit?.overlay ?? fallbackOverlay
+        let hoverPanelSize = hoverOverlay?.panelSize ?? viewModel.panelSize
         let compactPanelOnScreen = geometry.panelFrameOnScreen(
-            size: viewModel.panelSize,
-            horizontalOffset: currentPanelHorizontalOffset(panel: viewModel.panelSize)
+            size: hoverPanelSize,
+            horizontalOffset: currentPanelHorizontalOffset(
+                panel: hoverPanelSize,
+                notchWidth: geometry.notchWidth,
+                isCapsulePresentation: geometry.isCapsulePresentation,
+                hoverWingSide: hoverOverlay?.pointerWingSide
+            )
         )
         let overFocusTrailingWing = IslandExpandedPanelPolicy.isPointerOverFocusTrailingWing(
             mouse: mouse,
@@ -1970,11 +2123,6 @@ final class IslandController: NSObject {
             panelFrame: compactPanelOnScreen,
             focusTrailingDualVisible: focusTrailingDualVisible,
             focusWingSide: focusWingSide
-        )
-        // 钉住计时翼 morph：与可点框同步，避免 SwiftUI onHover 贴边先丢、按钮点空。
-        FocusTrailingWingHover.shared.setActive(
-            overFocusTrailingWing && !viewModel.isExpanded,
-            reason: overFocusTrailingWing ? "pointerOverFocusWing" : "pointerAway"
         )
 
         // 按住拖动 / 列表纵滑宽限内：保持展开，避免滚一半指针微移就收岛。
@@ -2608,12 +2756,14 @@ final class IslandController: NSObject {
         let panelOffsetX = currentPanelHorizontalOffset(
             panel: interactivePanel,
             notchWidth: geometry.notchWidth,
-            isCapsulePresentation: geometry.isCapsulePresentation
+            isCapsulePresentation: geometry.isCapsulePresentation,
+            hoverWingSide: overlayHoverWingSide(for: geometry)
         )
         let retentionOffsetX = currentPanelHorizontalOffset(
             panel: retentionSize,
             notchWidth: geometry.notchWidth,
-            isCapsulePresentation: geometry.isCapsulePresentation
+            isCapsulePresentation: geometry.isCapsulePresentation,
+            hoverWingSide: overlayHoverWingSide(for: geometry)
         )
         var pageBody = geometry.panelFrameOnScreen(size: interactivePanel, horizontalOffset: panelOffsetX)
         var retentionBody = geometry.panelFrameOnScreen(size: retentionSize, horizontalOffset: retentionOffsetX)
@@ -2829,6 +2979,9 @@ final class IslandController: NSObject {
                 }
             } else {
                 session = IslandOverlaySession(displayID: id)
+                session.wingAlignment.onChange = { [weak self] in
+                    self?.updateInteractiveFrame()
+                }
                 // 胶囊空闲才藏黑条；已有 tip / 待命时首帧必须可见。
                 let initialHide = IslandDisplayPolicy.shouldInitiallyHideCapsuleIdle(
                     isCapsule: geometry.isCapsulePresentation,
@@ -2859,7 +3012,8 @@ final class IslandController: NSObject {
                     overlayHidesIdleVisual: initialHide,
                     overlayHidesForFullscreen: false,
                     overlayIsExpanded: session.isExpanded,
-                    overlayPanelSize: session.panelSize
+                    overlayPanelSize: session.panelSize,
+                    overlayWingAlignment: session.wingAlignment
                 )
                 session.installHosting(
                     rootView: root,
@@ -3326,8 +3480,9 @@ final class IslandController: NSObject {
             let offsetX = currentPanelHorizontalOffset(
                 panel: panel,
                 notchWidth: geometry.notchWidth,
-                isCapsulePresentation: geometry.isCapsulePresentation
-            )
+                isCapsulePresentation: geometry.isCapsulePresentation,
+                hoverWingSide: overlay.pointerWingSide
+            ) + overlay.wingAlignment.horizontalOffset
             let padX = localExpanded ? 0 : IslandExpandedPanelPolicy.collapsedInteractivePadX
             let padY = localExpanded ? 0 : IslandExpandedPanelPolicy.collapsedInteractivePadY
             let interactive = CGRect(
@@ -3349,7 +3504,12 @@ final class IslandController: NSObject {
     }
 
     /// 收起态可见待命尺寸（音乐全岛 / 双翼 / 计时 / 裸刘海）。与 ContentView `compactSize` 对齐。
-    static func collapsedStandbyPanelSize(for geo: NotchGeometry) -> CGSize {
+    /// `pointerInside` / `pointerWingSide`：悬停展开态（按钮出现 + 壳加宽）时按同口径镜像。
+    static func collapsedStandbyPanelSize(
+        for geo: NotchGeometry,
+        pointerInside: Bool = false,
+        pointerWingSide: IslandFlushWingStyle.Side? = nil
+    ) -> CGSize {
         let slots = IslandNoticeCenter.shared.slots
         let height = NotchGeometry.compactPanelHeight(notchHeight: geo.notchHeight)
         let mediaFocusDual = MediaCompactPresence.isActive
@@ -3363,12 +3523,19 @@ final class IslandController: NSObject {
         let mediaDownloadDual = MediaCompactPresence.isActive
             && DownloadCompactPresence.isActive
             && !slots.hasNoticePayload
+        let hoverWings = IslandHoverExpandedMetrics.dualWingWidths(
+            base: slots.dualFlushWingWidth,
+            layout: slots.resolvedLayout,
+            hoverSide: pointerWingSide,
+            context: IslandHoverExpandedMetrics.Context.current()
+        )
         if case .dual = slots.resolvedLayout {
             return IslandChrome.preparedDualFlushPanelSize(
                 notchWidth: geo.notchWidth,
                 notchHeight: geo.notchHeight,
                 rightIsOrb: slots.usesDualFlushWithRightOrb,
-                wingWidth: slots.dualFlushWingWidth,
+                wingWidth: hoverWings.leading,
+                trailingWingWidth: hoverWings.trailing,
                 isCapsulePresentation: geo.isCapsulePresentation
             )
         }
@@ -3377,7 +3544,8 @@ final class IslandController: NSObject {
                 notchWidth: geo.notchWidth,
                 notchHeight: geo.notchHeight,
                 rightIsOrb: false,
-                wingWidth: IslandChrome.dualFlushLeftWingWidth,
+                wingWidth: hoverWings.leading,
+                trailingWingWidth: hoverWings.trailing,
                 isCapsulePresentation: geo.isCapsulePresentation
             )
         }
@@ -3389,22 +3557,34 @@ final class IslandController: NSObject {
                 if FocusTimerSession.shared.snapshot.isCountUp {
                     return NotchGeometry.focusTimerCountUpStandbyWidth(
                         elapsedSeconds: FocusTimerSession.shared.snapshot.elapsedSeconds,
-                        notchWidth: geo.notchWidth
+                        notchWidth: geo.notchWidth,
+                        showsActions: pointerInside,
+                        isCapsulePresentation: geo.isCapsulePresentation
                     )
                 }
                 return NotchGeometry.focusTimerStandbyWidth(
-                    extendStepMinutes: FocusTimerSettings.shared.extendStepMinutes
+                    remainingSeconds: FocusTimerSession.shared.snapshot.remainingSeconds,
+                    extendStepMinutes: FocusTimerSettings.shared.extendStepMinutes,
+                    notchWidth: geo.notchWidth,
+                    showsActions: pointerInside,
+                    isCapsulePresentation: geo.isCapsulePresentation
                 )
             }()
-            return CGSize(
-                width: NotchGeometry.pixelAlign(max(geo.notchWidth * NotchGeometry.compactScale, width)),
-                height: height
-            )
+            return CGSize(width: NotchGeometry.pixelAlign(width), height: height)
         }
         if DownloadCompactPresence.isActive {
+            let settings = DownloadCompleteSettings.shared
+            let phase = DownloadCompleteSession.shared.pending?.phase ?? .downloading
             return CGSize(
                 width: NotchGeometry.pixelAlign(
-                    max(geo.notchWidth * NotchGeometry.compactScale, NotchGeometry.downloadCompactWidth)
+                    NotchGeometry.downloadStandbyWidth(
+                        phase: phase,
+                        showsOpenShortcutChip: settings.keyboardShortcutEnabled,
+                        shortcutLabel: settings.hotKey.displayString,
+                        notchWidth: geo.notchWidth,
+                        showsOpenActions: pointerInside,
+                        isCapsulePresentation: geo.isCapsulePresentation
+                    )
                 ),
                 height: height
             )
@@ -3412,7 +3592,10 @@ final class IslandController: NSObject {
         if MediaCompactPresence.isActive {
             return CGSize(
                 width: NotchGeometry.pixelAlign(
-                    NotchGeometry.mediaCompactPanelWidth(notchWidth: geo.notchWidth)
+                    NotchGeometry.mediaCompactPanelWidth(
+                        notchWidth: geo.notchWidth,
+                        isCapsulePresentation: geo.isCapsulePresentation
+                    )
                 ),
                 height: height
             )
@@ -3499,7 +3682,8 @@ final class IslandController: NSObject {
     private func currentPanelHorizontalOffset(
         panel: CGSize,
         notchWidth: CGFloat? = nil,
-        isCapsulePresentation: Bool? = nil
+        isCapsulePresentation: Bool? = nil,
+        hoverWingSide: IslandFlushWingStyle.Side? = nil
     ) -> CGFloat {
         let slots = IslandNoticeCenter.shared.slots
         let capsule = isCapsulePresentation ?? viewModel.usesCapsulePresentation
@@ -3515,9 +3699,17 @@ final class IslandController: NSObject {
             if capsule, case .fullNotice = slots.resolvedLayout {
                 return 0
             }
+            // 悬停侧加宽后中空仍须对准硬件刘海：左右翼宽按本屏指针所在侧结算。
+            let wings = IslandHoverExpandedMetrics.dualWingWidths(
+                base: slots.dualFlushWingWidth,
+                layout: slots.resolvedLayout,
+                hoverSide: hoverWingSide ?? focusedOverlay?.pointerWingSide,
+                context: IslandHoverExpandedMetrics.Context.current()
+            )
             return IslandChrome.dualFlushHorizontalOffsetX(
                 rightIsOrb: slots.usesDualFlushWithRightOrb,
-                wingWidth: slots.dualFlushWingWidth,
+                wingWidth: wings.leading,
+                trailingWingWidth: wings.trailing,
                 isCapsulePresentation: capsule
             )
         }

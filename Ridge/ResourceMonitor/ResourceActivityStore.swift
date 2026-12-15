@@ -5,7 +5,7 @@ import Foundation
 final class ResourceActivityStore {
     static let shared = ResourceActivityStore()
 
-    private struct AppFocusStats {
+    private struct AppFocusStats: Codable {
         var name: String
         var seconds: TimeInterval = 0
         var keystrokes: Int = 0
@@ -25,6 +25,9 @@ final class ResourceActivityStore {
         /// 与 `timelineDayKey` 同日的整点击键桶（键为 `"0"`…`"23"`，兼容 JSON 对象）。
         var hourlyKeystrokesDayKey: String?
         var hourlyKeystrokes: [String: Int]?
+        /// 与 `todayAppStatsDayKey` 同日的各 App 专注 / 击键明细（重启不丢今日「专注与击键」数据）。
+        var todayAppStatsDayKey: String?
+        var todayAppStats: [String: AppFocusStats]?
     }
 
     private let fileURL: URL
@@ -493,6 +496,17 @@ final class ResourceActivityStore {
             } else {
                 todayHourlyKeystrokes = [:]
             }
+            if payload.todayAppStatsDayKey == today {
+                todayAppStats = payload.todayAppStats ?? [:]
+                syncLegacyFocusSeconds()
+            } else {
+                todayAppStats = [:]
+            }
+            AppLog.info("ResourceMonitor", "活动数据已加载", [
+                "days": byDay.count,
+                "todayApps": todayAppStats.count,
+                "timeline": todayTimelineSegments.count
+            ])
         } else if let legacy = try? JSONDecoder().decode([ResourceDayAggregate].self, from: data) {
             byDay = Dictionary(uniqueKeysWithValues: legacy.map { ($0.dayKey, $0) })
             firstUseDayKey = byDay.keys.min() ?? ""
@@ -517,7 +531,9 @@ final class ResourceActivityStore {
             timelineDayKey: today,
             timelineSegments: todayTimelineSegments,
             hourlyKeystrokesDayKey: today,
-            hourlyKeystrokes: hourlyPayload
+            hourlyKeystrokes: hourlyPayload,
+            todayAppStatsDayKey: today,
+            todayAppStats: todayAppStats
         )
         guard let data = try? JSONEncoder().encode(payload) else { return }
         try? data.write(to: fileURL, options: .atomic)
@@ -525,8 +541,18 @@ final class ResourceActivityStore {
             "days": payload.days.count,
             "firstUse": firstUseDayKey,
             "timeline": todayTimelineSegments.count,
-            "hourlyBuckets": todayHourlyKeystrokes.count
+            "hourlyBuckets": todayHourlyKeystrokes.count,
+            "todayApps": todayAppStats.count
         ])
+    }
+
+    /// 退出前：把当前焦点段结算并立即落盘（同步；延迟写盘会被退出打断）。
+    func flushAndPersistNow() {
+        rolloverIfNeeded()
+        endCurrentFocusSession(at: Date())
+        saveWork?.cancel()
+        saveWork = nil
+        persist()
     }
 
     /// 只保留本年日历日；上年及更早在跨年时清空。

@@ -143,7 +143,7 @@ final class WorldClockSession: ObservableObject {
     static func formatTime(_ date: Date, timeZone: TimeZone, use24Hour: Bool) -> String {
         let f = DateFormatter()
         f.timeZone = timeZone
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = Locale.current
         f.dateFormat = use24Hour ? "HH:mm" : "h:mm a"
         return f.string(from: date)
     }

@@ -20,6 +20,11 @@ struct ScreenCaptureTipIslandView: View {
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+    /// 指针是否落在本屏岛上（展开态唯一入口）。
+    @Environment(\.islandPointerInside) private var pointerInside
+
+    /// 展开态（指针落在岛上）：模式 pill / 「结束」可点；收缩态只展示信息与键帽提示。
+    private var showsActions: Bool { pointerInside }
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -67,15 +72,11 @@ struct ScreenCaptureTipIslandView: View {
 
     var body: some View {
         IslandNotchWingTipRow(
-            wingWidth: wingWidth,
             centerClearWidth: IslandChrome.wingTipCenterClearWidth(
                 notchWidth: notchWidth,
                 isCapsulePresentation: usesCapsulePresentation
             ),
-            height: barHeight,
-            totalWidth: totalWidth,
-            leftAlignment: compact ? .leading : .center,
-            rightAlignment: compact ? .trailing : .center
+            height: barHeight
         ) {
             switch kind {
             case .screenshot:
@@ -86,7 +87,7 @@ struct ScreenCaptureTipIslandView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                         .padding(.horizontal, 8)
-                } else {
+                } else if showsActions {
                     modePill(
                         title: L10n.ControlCenter.screenshotModeShort,
                         selected: effectiveMode == .short,
@@ -94,27 +95,46 @@ struct ScreenCaptureTipIslandView: View {
                     ) {
                         session.setScreenshotMode(.short)
                     }
+                } else {
+                    modeLabel(
+                        title: L10n.ControlCenter.screenshotModeShort,
+                        selected: effectiveMode == .short
+                    )
                 }
             case .screenRecord:
                 HStack(spacing: 6) {
                     ScreenRecordBreathingDot(diameter: compact ? 8 : 9)
-                    Text(recordingElapsedDisplay)
-                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.white.opacity(0.95))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                    // 收缩态只留红点，时长放右簇；展开态时长与红点同簇，右簇让给「结束」。
+                    if showsActions {
+                        recordingElapsedLabel
+                    }
                 }
-                .padding(.leading, compact ? 0 : 8)
             }
         } right: {
             switch kind {
             case .screenshot:
                 if showsLongCaptureProgress {
-                    Button {
-                        // 结束并出图（不是丢弃）：与 Esc 的取消区分。
-                        session.requestLongCaptureStop(reason: "islandStop")
-                    } label: {
+                    if showsActions {
+                        Button {
+                            // 结束并出图（不是丢弃）：与 Esc 的取消区分。
+                            session.requestLongCaptureStop(reason: "islandStop")
+                        } label: {
+                            HStack(spacing: 6) {
+                                keycap(L10n.ControlCenter.screenshotLongStopKeycap)
+                                Text(L10n.ControlCenter.screenshotLongStop)
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(Color.white)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.white.opacity(0.18), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel(L10n.ControlCenter.screenshotLongStopHint)
+                    } else {
+                        // 收缩态：键帽 + 文案仅作提示，不可点。
                         HStack(spacing: 6) {
                             keycap(L10n.ControlCenter.screenshotLongStopKeycap)
                             Text(L10n.ControlCenter.screenshotLongStop)
@@ -124,10 +144,7 @@ struct ScreenCaptureTipIslandView: View {
                         }
                         .padding(.horizontal, 8)
                     }
-                    .buttonStyle(.plain)
-                    .contentShape(Rectangle())
-                    .accessibilityLabel(L10n.ControlCenter.screenshotLongStopHint)
-                } else {
+                } else if showsActions {
                     modePill(
                         title: L10n.ControlCenter.screenshotModeLong,
                         selected: effectiveMode == .long,
@@ -135,26 +152,58 @@ struct ScreenCaptureTipIslandView: View {
                     ) {
                         session.setScreenshotMode(.long)
                     }
+                } else {
+                    HStack(spacing: 6) {
+                        modeLabel(
+                            title: L10n.ControlCenter.screenshotModeLong,
+                            selected: effectiveMode == .long
+                        )
+                        if effectiveMode != .long {
+                            keycap("tab")
+                        }
+                    }
                 }
             case .screenRecord:
-                Button {
-                    ScreenCaptureSession.shared.stopRecordingFromIsland()
-                } label: {
-                    Text(L10n.ControlCenter.screenRecordTipStop)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Color.white.opacity(0.18), in: Capsule())
+                if showsActions {
+                    Button {
+                        ScreenCaptureSession.shared.stopRecordingFromIsland()
+                    } label: {
+                        Text(L10n.ControlCenter.screenRecordTipStop)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.18), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .contentShape(Rectangle())
+                } else {
+                    recordingElapsedLabel
                 }
-                .buttonStyle(.plain)
-                .padding(.trailing, compact ? 0 : 8)
-                .contentShape(Rectangle())
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityHint(accessibilityHint)
+        .animation(.easeOut(duration: 0.16), value: showsActions)
+    }
+
+    private var recordingElapsedLabel: some View {
+        Text(recordingElapsedDisplay)
+            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(Color.white.opacity(0.95))
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+    }
+
+    /// 收缩态模式文案：纯信息（无 pill 底 / 无点击热区）；当前模式高亮，对侧灰字。
+    private func modeLabel(title: String, selected: Bool) -> some View {
+        Text(title)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(selected ? Color.white : Color.white.opacity(0.50))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
     }
 
     private var accessibilityHint: String {
@@ -231,7 +280,6 @@ struct ScreenCaptureTipIslandView: View {
             )
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, compact ? 0 : 4)
         .contentShape(Rectangle())
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
         .accessibilityLabel(title)

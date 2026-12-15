@@ -313,6 +313,10 @@ final class IslandNoticeWidget: IslandWidget {
 private struct IslandNoticeCardView: View {
     @ObservedObject private var noticeCenter = IslandNoticeCenter.shared
     @ObservedObject private var focusTimer = FocusTimerSession.shared
+    @ObservedObject private var focusTimerSettings = FocusTimerSettings.shared
+    @ObservedObject private var downloadSession = DownloadCompleteSession.shared
+    /// 双翼半岛：指针所在侧（该侧加宽出操作按钮）。
+    @Environment(\.islandHoverWingSide) private var hoverWingSide
 
     var body: some View {
         switch noticeCenter.slots.resolvedLayout {
@@ -324,7 +328,17 @@ private struct IslandNoticeCardView: View {
         case .dual(let left, let right):
             // 贴刘海：左翼 | 刘海空隙 | 右翼；高=刘海。已复制仍用 Ø32，勿再包黑框。
             let rightOrb = noticeCenter.slots.usesDualFlushWithRightOrb
-            IslandDualNotchWingRow(rightIsOrb: rightOrb) {
+            let wings = IslandHoverExpandedMetrics.dualWingWidths(
+                base: noticeCenter.slots.dualFlushWingWidth,
+                layout: noticeCenter.slots.resolvedLayout,
+                hoverSide: hoverWingSide,
+                context: IslandHoverExpandedMetrics.Context.current()
+            )
+            IslandDualNotchWingRow(
+                rightIsOrb: rightOrb,
+                wingWidth: wings.leading,
+                trailingWingWidth: wings.trailing
+            ) {
                 sideView(left, flushSide: .leading)
             } right: {
                 sideView(right, flushSide: .trailing)
@@ -532,6 +546,29 @@ private struct ClipboardCaptureHintNoticeCard: View {
     }
 }
 
+/// 接入态耳机图标持续旋转（参考 iPhone 灵动岛接入设备提示）。
+/// 匀速一圈 2.4s，线性不反向；`active` 为假时保持静止。
+private struct PeripheralConnectSpin: ViewModifier {
+    let active: Bool
+    @State private var spinning = false
+
+    func body(content: Content) -> some View {
+        content
+            .rotationEffect(.degrees(spinning ? 360 : 0))
+            .animation(
+                active ? .linear(duration: 2.4).repeatForever(autoreverses: false) : nil,
+                value: spinning
+            )
+            .onAppear {
+                guard active else { return }
+                spinning = true
+            }
+            .onChange(of: active) { _, nowActive in
+                spinning = nowActive
+            }
+    }
+}
+
 /// 外设低电 / 满电 / 接入：左右翼贴刘海（同会议）；约 3s 自动收，可点进电量实况。
 /// 壳层 `usesNotchWingChrome`；根视图禁止外圈 padding；名称旁不展示 detail / 0x 代码。
 struct PeripheralBatteryNoticeCard: View {
@@ -565,6 +602,9 @@ struct PeripheralBatteryNoticeCard: View {
 
     /// 真岛满岛翼宽；须与 `IslandChrome.preparedPeripheralWingWidth` 同值（自动化锁）。
     static let liveWingWidth: CGFloat = IslandChrome.preparedPeripheralWingWidth
+
+    /// 满岛设备名轮播上限：设备名不宜过长，超长转轮播，不把岛撑得过宽。
+    static let liveDeviceNameCap: CGFloat = 72
 
     /// 库卡 compact 翼宽 90：中空由 `IslandNotchWingTipRow` 按库卡翼行宽（183）重算。
     private var wingWidth: CGFloat {
@@ -692,14 +732,10 @@ struct PeripheralBatteryNoticeCard: View {
     }
 
     private var fullWingBody: some View {
-        // 左右翼各占满 wingWidth；外缘只靠壳层 chrome；刘海侧 1pt 由 IslandNotchWingTipRow 垫。
+        // 内容贴刘海侧（2pt）排布；整行宽跟内容。
         IslandNotchWingTipRow(
-            wingWidth: wingWidth,
             centerClearWidth: centerClearWidth,
-            height: barHeight,
-            totalWidth: totalWidth,
-            leftAlignment: .leading,
-            rightAlignment: .trailing
+            height: barHeight
         ) {
             leftCluster
         } right: {
@@ -715,9 +751,8 @@ struct PeripheralBatteryNoticeCard: View {
         let row = HStack(spacing: 0) {
             HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
                 // 半岛左侧设备图标一律白；色只留给右侧电量环。
-                Image(systemName: notice.kind.systemSymbol)
+                deviceIcon
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.95))
                 Text(primaryLabel)
                     .font(.system(size: 13, weight: .semibold, design: .monospaced))
                     .foregroundStyle(Color.white.opacity(0.92))
@@ -733,32 +768,35 @@ struct PeripheralBatteryNoticeCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         if bareWingContent {
-            return AnyView(row.islandBareFlushWingContent())
+            return AnyView(row.islandBareFlushWingContent(side: side))
         }
         return AnyView(IslandFlushWingCapsule(side: side) { row })
     }
 
-    /// 左翼：设备图标 + 名称；展不开则横向轮播（同音乐歌名）。
+    /// 左翼：设备图标 + 名称；名称按固有宽贴内容，超长转轮播。
     private var leftCluster: some View {
-        // 翼内可用宽 = 翼宽 − 图标 − 间距（外缘 inset 只在壳层，勿再扣）。
-        let titleBudget = max(0, wingWidth - deviceIconSide - leftClusterSpacing)
-        return HStack(spacing: leftClusterSpacing) {
-            Image(systemName: notice.kind.systemSymbol)
-                .font(.system(size: compact ? 14 : 15, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.95))
+        HStack(spacing: leftClusterSpacing) {
+            deviceIcon
                 .frame(width: deviceIconSide, alignment: .center)
                 .layoutPriority(1)
 
             IslandCompactTitleMarquee(
                 text: displayName,
                 animated: true,
-                visibleWidth: titleBudget,
+                hugMaxWidth: Self.liveDeviceNameCap,
                 fontSize: compact ? 12 : 13,
                 fontWeight: .medium,
                 logTag: "IslandNotice"
             )
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 设备图标：接入态耳机持续旋转（参考 iPhone 灵动岛接入设备提示）。
+    private var deviceIcon: some View {
+        Image(systemName: notice.kind.systemSymbol)
+            .font(.system(size: compact ? 14 : 15, weight: .medium))
+            .foregroundStyle(Color.white.opacity(0.95))
+            .modifier(PeripheralConnectSpin(active: style == .connect && notice.kind == .headphones))
     }
 
     /// 右翼：电量% + 状态环（接入蓝弧 / 满电绿闪 / 低电红弧；按实际电量画弧）。
@@ -779,7 +817,6 @@ struct PeripheralBatteryNoticeCard: View {
                 size: 18
             )
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     /// 满电默认 100；低电用通知值；接入仅在读得到时显示。
@@ -943,14 +980,16 @@ struct RAMPressureNoticeCard: View {
     }
     #endif
 
-    @State private var localHover = false
-
     private let accentRed = IslandFlushWingStyle.accentDanger
     private let muteWell = Color.white.opacity(0.14)
 
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+    /// 指针是否落在本屏岛上（展开态唯一入口）。
+    @Environment(\.islandPointerInside) private var pointerInside
+    /// 双翼半岛：指针所在侧。
+    @Environment(\.islandHoverWingSide) private var hoverWingSide
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -976,8 +1015,11 @@ struct RAMPressureNoticeCard: View {
     private static let capsuleClusterSpacing: CGFloat = 8
     private static let capsuleHorizontalPad: CGFloat = 8
 
-    /// 仅本 tip 的 SwiftUI hover；勿跟 `isHoveringIsland`（常驻展开会粘住不复原）。
-    private var showsActions: Bool { localHover }
+    /// 展开态（指针落在本屏岛上 / 本翼）：信息簇不动，外缘追加操作钮，壳随内容加宽。
+    private var showsActions: Bool {
+        if flushSide != nil { return hoverWingSide == flushSide }
+        return pointerInside
+    }
 
     var body: some View {
         Group {
@@ -988,12 +1030,6 @@ struct RAMPressureNoticeCard: View {
             }
         }
         .contentShape(Rectangle())
-        .onHover { hovering in
-            if localHover != hovering {
-                localHover = hovering
-                AppLog.debug("IslandNotice", "RAM tip 悬停", ["hover": hovering])
-            }
-        }
         .animation(.easeOut(duration: 0.18), value: showsActions)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
@@ -1003,31 +1039,17 @@ struct RAMPressureNoticeCard: View {
 
     private var fullWingBody: some View {
         Group {
-            if usesCapsulePresentation {
-                // 胶囊：闲时图标+百分比；悬停左免打扰 / 右进程树。
-                HStack(alignment: .center, spacing: Self.capsuleClusterSpacing) {
-                    leftCluster
-                    rightCluster
-                }
-                .padding(.horizontal, Self.capsuleHorizontalPad)
-                .frame(height: barHeight)
-            } else {
-                // 有刘海：左右各自在翼框内居中；刘海侧各留 1pt；悬停左免打扰、右进程树。
-                IslandNotchWingTipRow(
-                    wingWidth: wingWidth,
-                    centerClearWidth: IslandChrome.wingTipCenterClearWidth(
-                        notchWidth: notchWidth,
-                        isCapsulePresentation: false
-                    ),
-                    height: barHeight,
-                    totalWidth: totalWidth,
-                    leftAlignment: .center,
-                    rightAlignment: .center
-                ) {
-                    leftCluster
-                } right: {
-                    rightCluster
-                }
+            // 内容贴刘海侧（2pt）排布；胶囊态并成一颗，中缝 8pt。悬停左免打扰、右进程树。
+            IslandNotchWingTipRow(
+                centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                    notchWidth: notchWidth,
+                    isCapsulePresentation: usesCapsulePresentation
+                ),
+                height: barHeight
+            ) {
+                leftCluster
+            } right: {
+                rightCluster
             }
         }
     }
@@ -1040,7 +1062,7 @@ struct RAMPressureNoticeCard: View {
             Spacer(minLength: 0)
         }
         if bareWingContent {
-            return AnyView(row.islandBareFlushWingContent())
+            return AnyView(row.islandBareFlushWingContent(side: side))
         }
         return AnyView(IslandFlushWingCapsule(side: side) { row })
     }
@@ -1057,35 +1079,27 @@ struct RAMPressureNoticeCard: View {
             .accessibilityHidden(true)
     }
 
-    /// 左翼 idle：芯片告警图标 ↔ 悬停免打扰。
+    /// 左翼：芯片告警图标；展开态在外缘（外侧）追加免打扰钮。
     private var leftCluster: some View {
-        ZStack {
+        HStack(spacing: IslandHoverExpandedMetrics.actionsSpacing) {
+            if showsActions {
+                muteButton
+            }
             memoryIcon
-                .opacity(showsActions ? 0 : 1)
-                .scaleEffect(showsActions ? 0.95 : 1)
-                .allowsHitTesting(!showsActions)
-            muteButton
-                .opacity(showsActions ? 1 : 0)
-                .scaleEffect(showsActions ? 1 : 0.95)
-                .allowsHitTesting(showsActions)
         }
     }
 
-    /// 右翼 idle：红色百分比 ↔ 悬停打开进程树。
+    /// 右翼：红色百分比；展开态在外缘追加进程树钮。
     private var rightCluster: some View {
-        ZStack {
+        HStack(spacing: IslandHoverExpandedMetrics.actionsSpacing) {
             Text(L10n.ResourceMonitor.tipPercent(notice.ramPercent))
                 .font(.system(size: compact ? 12.5 : 13, weight: .bold, design: .rounded))
                 .foregroundStyle(accentRed)
                 .monospacedDigit()
                 .lineLimit(1)
-                .opacity(showsActions ? 0 : 1)
-                .scaleEffect(showsActions ? 0.95 : 1)
-                .allowsHitTesting(!showsActions)
-            manageButton
-                .opacity(showsActions ? 1 : 0)
-                .scaleEffect(showsActions ? 1 : 0.95)
-                .allowsHitTesting(showsActions)
+            if showsActions {
+                manageButton
+            }
         }
     }
 

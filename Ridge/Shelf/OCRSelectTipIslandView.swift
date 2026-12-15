@@ -35,15 +35,11 @@ struct OCRSelectTipIslandView: View {
 
     var body: some View {
         IslandNotchWingTipRow(
-            wingWidth: wingWidth,
             centerClearWidth: IslandChrome.wingTipCenterClearWidth(
                 notchWidth: notchWidth,
                 isCapsulePresentation: usesCapsulePresentation
             ),
-            height: barHeight,
-            totalWidth: totalWidth,
-            leftAlignment: .leading,
-            rightAlignment: .trailing
+            height: barHeight
         ) {
             leftCluster
         } right: {
@@ -65,7 +61,6 @@ struct OCRSelectTipIslandView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .padding(.leading, 1)
     }
 
     // MARK: - Right

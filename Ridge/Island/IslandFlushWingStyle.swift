@@ -8,9 +8,15 @@ enum IslandFlushWingStyle {
     /// 样张/翼内容高：对齐半岛收起壳（典型刘海 32 + `compactPeninsulaHeightExtra`；再略留）。
     static let height: CGFloat = 34
     static let horizontalPadding: CGFloat = 10
-    /// 真岛 dual bare：内容左右内边距（对齐 `MediaCompactStandbyView.wingLeadContent`）。
-    static let bareContentLeading: CGFloat = 10
-    static let bareContentTrailing: CGFloat = 8
+    /// 真岛 dual bare：内容外缘内边距 = 壳层统一外边距；贴刘海侧 = 翼 tip 刘海侧间距（2pt）。
+    static func bareContentPadding(side: Side) -> (leading: CGFloat, trailing: CGFloat) {
+        let outer = IslandChrome.contentHorizontal
+        let inner = IslandChrome.wingTipNotchSideGap
+        switch side {
+        case .leading: return (leading: outer, trailing: inner)
+        case .trailing: return (leading: inner, trailing: outer)
+        }
+    }
     /// 左侧「图标 ↔ 主文案」间距（半岛贴左簇；曾为 4，现 8）。
     static let iconLabelSpacing: CGFloat = 8
     /// 左簇与右侧指示之间的 Spacer 最小间隙。
@@ -94,87 +100,155 @@ struct IslandFlushWingCapsule<Content: View>: View {
     }
 }
 
-/// 真岛双槽 bare 内容：铺满翼槽，左右内边距对齐音乐标准。
-extension View {
-    func islandBareFlushWingContent() -> some View {
-        // 水平靠左：半岛主文案贴外缘图标，勿用 center 把整簇挤到翼中。
-        padding(.leading, IslandFlushWingStyle.bareContentLeading)
-            .padding(.trailing, IslandFlushWingStyle.bareContentTrailing)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+/// 真岛双槽 bare 内容：铺满翼槽；外缘 = 壳层统一外边距，贴刘海侧 = 刘海侧间距（2pt）。
+/// 双槽 bare 内容排布：有刘海 → 贴刘海侧（2pt），未填满翼宽时余量留到外缘；
+/// 胶囊（无刘海）→ 每颗胶囊内居中。
+private struct IslandBareFlushWingContentModifier: ViewModifier {
+    let side: IslandFlushWingStyle.Side
+    @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+
+    func body(content: Content) -> some View {
+        let insets = IslandFlushWingStyle.bareContentPadding(side: side)
+        let alignment: Alignment = usesCapsulePresentation
+            ? .center
+            : (side == .leading ? .trailing : .leading)
+        content
+            .padding(.leading, insets.leading)
+            .padding(.trailing, insets.trailing)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
     }
 }
 
-/// 满岛翼 tip：左翼 | 刘海中空 | 右翼。
-/// 有刘海时左右翼**贴刘海一侧各钉死** `wingTipNotchSideGap` 空位（禁止用 padding：
-/// 会议倒计时 `fixedSize` / 右名 leading 会把 padding 吃掉，看起来像没留缝）。
+extension View {
+    func islandBareFlushWingContent(side: IslandFlushWingStyle.Side) -> some View {
+        modifier(IslandBareFlushWingContentModifier(side: side))
+    }
+}
+
+/// 满岛翼 tip：左内容 | 刘海中空 | 右内容。
+/// 两侧内容按**固有宽**贴刘海排布，刘海两侧各留 `IslandChrome.wingTipNotchSideGap`（2pt）；
+/// 整行宽由内容决定（`IslandBody.fixedSize` 上报），不再由固定 wingWidth 反推。
+/// 胶囊态（`centerClearWidth == 0`）：左右内容并成一颗，中缝留 `capsuleWingTipCenterGap`。
 struct IslandNotchWingTipRow<Left: View, Right: View>: View {
-    var wingWidth: CGFloat
     var centerClearWidth: CGFloat
     var height: CGFloat
-    var totalWidth: CGFloat
-    var leftAlignment: Alignment = .leading
-    var rightAlignment: Alignment = .trailing
     @ViewBuilder var left: () -> Left
     @ViewBuilder var right: () -> Right
 
     @Environment(\.islandLibraryRowWidth) private var libraryRowWidth
 
-    /// 库卡预览：中空按「库卡翼行宽 − 两翼」重算（绕开非胶囊 110 下限）；翼宽本身不动，故不会截文案。
-    private var resolvedCenterClearWidth: CGFloat {
-        guard let libraryRowWidth else { return centerClearWidth }
-        return max(0, libraryRowWidth - wingWidth * 2)
+    private var hasCenter: Bool { centerClearWidth > 0.5 }
+
+    private var sideGap: CGFloat {
+        hasCenter ? IslandChrome.wingTipNotchSideGap : IslandChrome.capsuleWingTipCenterGap
     }
 
-    private var resolvedTotalWidth: CGFloat {
-        libraryRowWidth ?? totalWidth
-    }
-
-    private var notchSideGap: CGFloat {
-        resolvedCenterClearWidth > 0.5 ? IslandChrome.wingTipNotchSideGap : 0
+    @ViewBuilder
+    private var centerSpacer: some View {
+        if hasCenter {
+            Color.clear
+                .frame(width: sideGap, height: height)
+                .layoutPriority(1)
+                .accessibilityHidden(true)
+            if libraryRowWidth != nil {
+                // 库卡预览：行宽固定，中空吃掉余量（内容仍贴两侧）。
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+            } else {
+                Color.clear
+                    .frame(width: centerClearWidth, height: height)
+                    .accessibilityHidden(true)
+            }
+            Color.clear
+                .frame(width: sideGap, height: height)
+                .layoutPriority(1)
+                .accessibilityHidden(true)
+        } else {
+            // 胶囊态：左右内容并成一颗，只留一道中缝。
+            Color.clear
+                .frame(width: sideGap, height: height)
+                .layoutPriority(1)
+                .accessibilityHidden(true)
+        }
     }
 
     var body: some View {
-        // 内容区定宽 + clipped：会议倒计时 `fixedSize` 等不得画进 1pt 空位。
-        let leftContentW = max(0, wingWidth - notchSideGap)
-        let rightContentW = max(0, wingWidth - notchSideGap)
-        let centerClear = resolvedCenterClearWidth
-        return HStack(spacing: 0) {
-            // 左翼：内容 | 贴刘海强制空位
-            HStack(spacing: 0) {
-                left()
-                    .frame(width: leftContentW, height: height, alignment: leftAlignment)
-                    .clipped()
-                if notchSideGap > 0 {
-                    Color.clear
-                        .frame(width: notchSideGap, height: height)
-                        .layoutPriority(1)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(width: wingWidth, height: height)
-
-            if centerClear > 0.5 {
-                Color.clear
-                    .frame(width: centerClear, height: height)
-                    .accessibilityHidden(true)
-            }
-
-            // 右翼：贴刘海强制空位 | 内容
-            HStack(spacing: 0) {
-                if notchSideGap > 0 {
-                    Color.clear
-                        .frame(width: notchSideGap, height: height)
-                        .layoutPriority(1)
-                        .accessibilityHidden(true)
-                }
-                right()
-                    .frame(width: rightContentW, height: height, alignment: rightAlignment)
-                    .clipped()
-            }
-            .frame(width: wingWidth, height: height)
+        HStack(spacing: 0) {
+            left()
+                .fixedSize(horizontal: true, vertical: false)
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.preference(key: IslandWingLeftWidthKey.self, value: geo.size.width)
+                    }
+                )
+            centerSpacer
+            right()
+                .fixedSize(horizontal: true, vertical: false)
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.preference(key: IslandWingRightWidthKey.self, value: geo.size.width)
+                    }
+                )
         }
-        .frame(width: resolvedTotalWidth, height: height)
+        .frame(width: libraryRowWidth, height: height)
         .clipped()
+    }
+}
+
+/// 文案固有宽（与 SwiftUI `Text` 同一字体口径），供贴内容布局在首帧前算准翼宽。
+enum IslandTextMetrics {
+    static func width(
+        of text: String,
+        fontSize: CGFloat,
+        weight: Font.Weight = .semibold,
+        design: Font.Design = .default,
+        monospacedDigit: Bool = false
+    ) -> CGFloat {
+        guard !text.isEmpty else { return 0 }
+        let nsWeight: NSFont.Weight = {
+            switch weight {
+            case .ultraLight: return .ultraLight
+            case .thin: return .thin
+            case .light: return .light
+            case .regular: return .regular
+            case .medium: return .medium
+            case .semibold: return .semibold
+            case .bold: return .bold
+            case .heavy: return .heavy
+            case .black: return .black
+            default: return .semibold
+            }
+        }()
+        var font: NSFont
+        switch design {
+        case .monospaced where monospacedDigit:
+            font = NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: nsWeight)
+        case .monospaced:
+            font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: nsWeight)
+        case .rounded:
+            let base = NSFont.systemFont(ofSize: fontSize, weight: nsWeight)
+            if let descriptor = base.fontDescriptor.withDesign(.rounded) {
+                font = NSFont(descriptor: descriptor, size: fontSize) ?? base
+            } else {
+                font = base
+            }
+        default:
+            font = NSFont.systemFont(ofSize: fontSize, weight: nsWeight)
+        }
+        let width = (text as NSString).size(withAttributes: [.font: font]).width
+        return ceil(width * 2) / 2
+    }
+
+    /// 贴内容可视宽：不超过 `cap`，超长交给轮播。
+    static func hugWidth(
+        _ text: String,
+        fontSize: CGFloat,
+        weight: Font.Weight = .semibold,
+        design: Font.Design = .default,
+        cap: CGFloat
+    ) -> CGFloat {
+        min(width(of: text, fontSize: fontSize, weight: weight, design: design), cap)
     }
 }
 
@@ -184,8 +258,10 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
     var previewNotchWidth: CGFloat = 110
     /// 右侧是「已复制」Ø32：右槽仅圆岛宽，勿再留对称黑翼。
     var rightIsOrb: Bool = false
-    /// 左右 flush 翼内容宽；进程结束 tip 可传紧凑宽。
+    /// 左 flush 翼内容宽；进程结束 tip 可传紧凑宽。
     var wingWidth: CGFloat = IslandChrome.dualFlushLeftWingWidth
+    /// 右 flush 翼内容宽；nil = 与左翼同宽。悬停展开（出按钮）时由调用方传加宽值。
+    var trailingWingWidth: CGFloat? = nil
     @ViewBuilder var left: () -> Left
     @ViewBuilder var right: () -> Right
 
@@ -203,6 +279,7 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
             notchHeight: envNotchHeight > 1 ? envNotchHeight : IslandFlushWingStyle.height,
             rightIsOrb: rightIsOrb,
             wingWidth: wingWidth,
+            trailingWingWidth: trailingWingWidth,
             isCapsulePresentation: usesCapsulePresentation
         )
     }
@@ -224,11 +301,11 @@ struct IslandDualNotchWingRow<Left: View, Right: View>: View {
                 : min(IslandChrome.dualFlushNotchUnderlap, max(0, (notchSlot - 4) / 2))
         }()
         let rightUnderlap: CGFloat = (rightIsOrb || usesCapsulePresentation) ? 0 : leftUnderlap
-        // 左右 flush 翼同宽；仅「已复制」右槽收成 Ø32。
+        // 左右 flush 翼默认同宽；悬停展开时某侧可加宽；仅「已复制」右槽收成 Ø32。
         let leftContentW = wingWidth
         let rightW: CGFloat = rightIsOrb
             ? IslandChrome.notchRightOrbDiameter
-            : wingWidth
+            : (trailingWingWidth ?? wingWidth)
         // 内置：圆岛贴刘海外缘 + notchRightOrbGap。外接：中缝已由 dualWingCenterGap 承担，勿再叠 gap。
         let gap: CGFloat = {
             guard rightIsOrb else { return 0 }

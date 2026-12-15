@@ -48,6 +48,8 @@ final class FocusTimerSession: ObservableObject {
     private var startedAt: Date?
     private var sessionTitle: String = ""
     private var sessionKind: FocusTimerKind = .preset
+    /// 滴答落盘计数（每 5s 写一次运行中会话）。
+    private var persistTickCounter = 0
     /// 终局已落库的记录 id；备注改由设置页历史看板补填，岛内不再输入。
     private var pendingRecordID: UUID?
     /// 终局按「灵动岛提示时间」自动收岛。
@@ -63,6 +65,118 @@ final class FocusTimerSession: ObservableObject {
             }
             .store(in: &observers)
         publishSnapshot()
+    }
+
+    // MARK: - 持久化（运行中会话）
+
+    private static let runningSessionKey = "focusTimer.runningSession.v1"
+
+    /// 运行中会话落盘快照；重启后按墙钟（`savedAt`）推进，App 关闭期间的时间不丢。
+    private struct PersistedRunningSession: Codable {
+        var phase: String
+        var kind: FocusTimerKind
+        var title: String
+        var plannedSeconds: Int
+        var overtimeSeconds: Int
+        var elapsedSeconds: Int
+        var isPaused: Bool
+        var pausedAccumulatedSeconds: Int
+        var pauseStartedAt: Date?
+        var startedAt: Date
+        var savedAt: Date
+    }
+
+    /// 运行中会话落盘（进行中 / 加时 / 正计时）；其余态清键。
+    /// 状态变更即写，滴答每 5s 写一次；退出时再由 `persistNow()` 刷一次。
+    private func persistRunningSession() {
+        let defaults = UserDefaults.standard
+        guard phase == .running || phase == .overtime || phase == .countUp, let startedAt else {
+            if defaults.object(forKey: Self.runningSessionKey) != nil {
+                defaults.removeObject(forKey: Self.runningSessionKey)
+            }
+            return
+        }
+        let saved = PersistedRunningSession(
+            phase: phase.rawValue,
+            kind: sessionKind,
+            title: sessionTitle,
+            plannedSeconds: plannedSeconds,
+            overtimeSeconds: overtimeSeconds,
+            elapsedSeconds: elapsedSeconds,
+            isPaused: isPaused,
+            pausedAccumulatedSeconds: pausedAccumulatedSeconds,
+            pauseStartedAt: pauseStartedAt,
+            startedAt: startedAt,
+            savedAt: Date()
+        )
+        guard let data = try? JSONEncoder().encode(saved) else { return }
+        defaults.set(data, forKey: Self.runningSessionKey)
+    }
+
+    /// 退出前刷盘（`applicationWillTerminate`）。
+    func persistNow() {
+        persistRunningSession()
+    }
+
+    /// 启动恢复：运行中会话按墙钟推进；倒计时若已到点则静默结算入库（不补弹终局提示）。
+    func restorePersistedSessionIfNeeded() {
+        let defaults = UserDefaults.standard
+        guard let data = defaults.data(forKey: Self.runningSessionKey),
+              let saved = try? JSONDecoder().decode(PersistedRunningSession.self, from: data)
+        else { return }
+        defaults.removeObject(forKey: Self.runningSessionKey)
+        guard phase == .picking else {
+            AppLog.warn("FocusTimer", "恢复会话跳过：已有进行中会话", ["phase": phase.rawValue])
+            return
+        }
+        let wallDelta = max(0, Int(Date().timeIntervalSince(saved.savedAt)))
+        plannedSeconds = saved.plannedSeconds
+        overtimeSeconds = saved.overtimeSeconds
+        elapsedSeconds = saved.elapsedSeconds
+        isPaused = saved.isPaused
+        pausedAccumulatedSeconds = saved.pausedAccumulatedSeconds
+        pauseStartedAt = saved.pauseStartedAt
+        startedAt = saved.startedAt
+        sessionTitle = saved.title
+        sessionKind = saved.kind
+
+        if saved.phase == FocusTimerPhase.countUp.rawValue {
+            if !isPaused { elapsedSeconds += wallDelta }
+            phase = .countUp
+            if !isPaused { startTicking() }
+            publishSnapshot()
+            AppLog.warn("FocusTimer", "恢复正计时会话", [
+                "elapsed": elapsedSeconds,
+                "wallDelta": wallDelta,
+                "paused": isPaused
+            ])
+            return
+        }
+
+        elapsedSeconds += wallDelta
+        if remainingSeconds() <= 0 {
+            // 关闭期间已到点：直接结算入库（结束时刻按计划结束点回填），不补弹终局。
+            // 先取计划 / 加时秒数：`resetToPicking` 会把它们清零，日志须记结算前的值。
+            let settledPlanned = plannedSeconds
+            let settledOvertime = overtimeSeconds
+            let endedAt = saved.startedAt.addingTimeInterval(Double(settledPlanned + settledOvertime))
+            finalizeRecord(endedEarly: false, isCountUp: false, endedAt: endedAt)
+            resetToPicking(reason: "restoredTimerEnded")
+            AppLog.warn("FocusTimer", "恢复会话已到点：静默结算入库", [
+                "planned": settledPlanned,
+                "overtime": settledOvertime,
+                "wallDelta": wallDelta
+            ])
+            return
+        }
+        phase = saved.phase == FocusTimerPhase.overtime.rawValue ? .overtime : .running
+        startTicking()
+        publishSnapshot()
+        AppLog.warn("FocusTimer", "恢复倒计时会话", [
+            "phase": phase.rawValue,
+            "remaining": remainingSeconds(),
+            "wallDelta": wallDelta
+        ])
     }
 
     func setWidgetEnabled(_ enabled: Bool) {
@@ -120,6 +234,7 @@ final class FocusTimerSession: ObservableObject {
         phase = .countUp
         startTicking()
         publishSnapshot()
+        persistRunningSession()
         AppLog.info("FocusTimer", "开始正计时")
         IslandHaptics.play(IslandSettings.shared.hapticIntensity)
     }
@@ -147,6 +262,7 @@ final class FocusTimerSession: ObservableObject {
         phase = .running
         startTicking()
         publishSnapshot()
+        persistRunningSession()
         AppLog.info("FocusTimer", "开始计时", [
             "minutes": clamped,
             "kind": sessionKind.rawValue
@@ -161,6 +277,7 @@ final class FocusTimerSession: ObservableObject {
         overtimeSeconds += add
         phase = .overtime
         publishSnapshot()
+        persistRunningSession()
         AppLog.info("FocusTimer", "顺延加时", [
             "addMinutes": add / 60,
             "overtimeTotal": overtimeSeconds / 60,
@@ -191,6 +308,7 @@ final class FocusTimerSession: ObservableObject {
             AppLog.info("FocusTimer", "正计时暂停", ["elapsed": elapsedSeconds])
         }
         publishSnapshot()
+        persistRunningSession()
         IslandHaptics.play(IslandSettings.shared.hapticIntensity)
     }
 
@@ -260,6 +378,7 @@ final class FocusTimerSession: ObservableObject {
             guard !isPaused else { return }
             elapsedSeconds += 1
             publishSnapshot()
+            persistRunningSessionPeriodically()
             return
         }
         guard phase == .running || phase == .overtime else { return }
@@ -269,6 +388,14 @@ final class FocusTimerSession: ObservableObject {
             return
         }
         publishSnapshot()
+        persistRunningSessionPeriodically()
+    }
+
+    /// 滴答期间每 5s 落一次盘（状态变更即时落盘；墙钟推进保证进度不丢）。
+    private func persistRunningSessionPeriodically() {
+        persistTickCounter += 1
+        guard persistTickCounter % 5 == 0 else { return }
+        persistRunningSession()
     }
 
     private func remainingSeconds() -> Int {
@@ -293,6 +420,7 @@ final class FocusTimerSession: ObservableObject {
         pendingRecordID = finalizeRecord(endedEarly: endedEarly, isCountUp: wasCountUp)
         phase = .completed
         publishSnapshot()
+        persistRunningSession()
         AppLog.warn("FocusTimer", "计时结束并已入库", [
             "reason": reason,
             "elapsed": elapsedSeconds,
@@ -321,9 +449,12 @@ final class FocusTimerSession: ObservableObject {
     }
 
     @discardableResult
-    private func finalizeRecord(endedEarly: Bool, isCountUp: Bool) -> UUID? {
+    private func finalizeRecord(
+        endedEarly: Bool,
+        isCountUp: Bool,
+        endedAt: Date = Date()
+    ) -> UUID? {
         guard let startedAt else { return nil }
-        let endedAt = Date()
         let tickSec = max(0, elapsedSeconds)
         let id = UUID()
         let record: FocusTimerRecord
@@ -411,6 +542,7 @@ final class FocusTimerSession: ObservableObject {
         startedAt = nil
         pendingRecordID = nil
         publishSnapshot()
+        persistRunningSession()
         AppLog.info("FocusTimer", "回到选时态", ["reason": reason])
     }
 
@@ -432,6 +564,7 @@ final class FocusTimerSession: ObservableObject {
         startedAt = nil
         pendingRecordID = nil
         publishSnapshot()
+        persistRunningSession()
         AppLog.warn("FocusTimer", "取消会话", ["reason": reason])
     }
 

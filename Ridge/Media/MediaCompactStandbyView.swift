@@ -15,6 +15,8 @@ struct MediaCompactStandbyView: View {
     var bareWingContent: Bool = false
 
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+    @Environment(\.islandNotchWidth) private var envNotchWidth
+    @Environment(\.islandNotchHeight) private var envNotchHeight
 
     /// 律动跟封面最多三主色；切歌封面未到时沿用上一首调色板。
     private var equalizerPalette: [NSColor] {
@@ -58,19 +60,25 @@ struct MediaCompactStandbyView: View {
         .accessibilityLabel(accessibilityCaption)
 
         if bare {
-            return AnyView(row.islandBareFlushWingContent())
+            return AnyView(row.islandBareFlushWingContent(side: flushSide ?? .leading))
         }
         return AnyView(
             IslandFlushWingCapsule(side: flushSide ?? .leading) { row }
         )
     }
 
-    /// 满岛收起：左封面 · 右律动；中间 Spacer 留给刘海/留白。
-    /// hugs 预览须由外层给宽（`meetingMatchedCompactChrome` / 真岛 panelWidth）；禁再靠本视图「自己撑开」。
+    /// 满岛收起：左封面 | 刘海中空 | 右律动；两侧内容贴刘海 2pt，壳宽与 `NotchGeometry.mediaCompactPanelWidth` 同口径。
+    /// 库卡预览走 `islandLibraryRowWidth` 定宽行；禁止 GeometryReader（父级 fixedSize 下会得 0 宽）。
     private var fullStandbyBody: some View {
-        HStack(spacing: 0) {
+        IslandNotchWingTipRow(
+            centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                notchWidth: envNotchWidth,
+                isCapsulePresentation: usesCapsulePresentation
+            ),
+            height: NotchGeometry.compactPanelHeight(notchHeight: envNotchHeight)
+        ) {
             artworkThumb
-            Spacer(minLength: MediaCompactStandbyMetrics.leftClusterSpacing)
+        } right: {
             MediaRhythmEqualizerBars(
                 isPlaying: isPlaying,
                 colors: equalizerPalette,
@@ -79,9 +87,7 @@ struct MediaCompactStandbyView: View {
             )
             .id(artworkAccentToken)
             .transaction { $0.animation = nil }
-            .padding(.trailing, MediaCompactStandbyMetrics.equalizerTrailingInset)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .onAppear {
             AppLog.debug("Media", "收起态：封面+律动", [
                 "playing": isPlaying,

@@ -53,6 +53,8 @@ final class ShelfCaptureTools {
         AppLog.warn("ShelfCapture", "开始系统屏幕取色")
 
         IslandController.shared?.beginExternalPointerTool(reason: "shelfColorPick")
+        // 取色期间控制中心保持可见（用户要取弹窗上的颜色）；点外关闭由 retain 挡掉。
+        ControlCenterPanelController.shared.beginRetainVisibleForCapture(reason: "colorPickBegin")
         installColorPickEscapeMonitors()
 
         // 先收岛落稳，再 show；引导 tip 延后到 loupe 出现之后，避免 expand 抢层把放大镜掐掉。
@@ -195,6 +197,7 @@ final class ShelfCaptureTools {
         }
         colorPickWatchdog?.cancel()
         colorPickWatchdog = nil
+        ControlCenterPanelController.shared.endRetainVisibleForCapture(reason: "colorPick:\(reason)")
         AppLog.debug("ShelfCapture", "已拆除取色 Esc/超时守卫", ["reason": reason])
     }
 

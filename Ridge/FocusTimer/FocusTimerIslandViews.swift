@@ -15,8 +15,8 @@ enum FocusTimerCompactMetrics {
 enum FocusTimerContentSize {
     /// 终局单侧翼宽（与 `IslandChrome.preparedFocusCompletedWingWidth` 对齐）。
     static var completedWingWidth: CGFloat { IslandChrome.preparedFocusCompletedWingWidth }
-    /// 终局中间刘海空隙额外加宽（左右内容略分开，勿贴死硬件宽）。
-    static let completedCenterExtra: CGFloat = 8
+    /// 终局中间刘海空隙额外加宽：0 = 内容贴刘海侧 2pt（`IslandNotchWingTipRow` 已留）。
+    static let completedCenterExtra: CGFloat = 0
     /// 设置预览无硬件刘海：翼 tip 顶距为 0；终局真岛底距亦为 0（高=刘海）。
     static var completedPreviewTopInset: CGFloat { 0 }
     static var completedBottomInset: CGFloat { 0 }
@@ -52,9 +52,9 @@ enum FocusTimerContentSize {
         }
     }
 
-    /// Preference 是否应抬升宽度（仅终局）。
+    /// Preference 是否应抬升宽度：终局翼 tip 已贴内容排布，宽度由内容上报，不抬下限。
     static func shouldFloorWidth(phase: FocusTimerPhase) -> Bool {
-        phase == .completed
+        false
     }
 }
 
@@ -150,7 +150,7 @@ struct FocusTimerIslandCardView: View {
 
 struct FocusTimerStandbyView: View {
     let snapshot: FocusTimerSnapshot
-    /// 双槽一侧：闲时 icon+时长；悬停 morph 操作钮（倒计时 +Nm/结束，正计时 暂停/结束）。
+    /// 双槽一侧：收缩 = 图标 + 时长 + 状态点；指针落在本翼 → 该翼加宽并追加操作钮。
     var flushSide: IslandFlushWingStyle.Side? = nil
     /// 真岛双槽：只画内容，不套黑胶囊。
     var bareWingContent: Bool = false
@@ -160,19 +160,20 @@ struct FocusTimerStandbyView: View {
     var onTogglePause: () -> Void = {}
     /// 非 nil 时覆盖左右内边距（库卡/详情预览交给 chrome 统一 10pt）。
     var previewHorizontalInset: CGFloat? = nil
-    @State private var isWingHovering = false
-    /// AppKit 钮按下期间钉住 morph，避免 mouseDown 瞬间 onHover false 把钮 `allowsHitTesting` 掐掉。
+    /// 按钮按下期间钉住展开态，避免按下瞬间按钮被收走点空。
     @State private var isWingActionPressing = false
-    @State private var wingHoverDismissWork: DispatchWorkItem?
-    /// 正计时满岛：悬停才出鼠操作钮（静止只留绿图标 + 右端时长）。
-    @State private var isStandbyHovering = false
     @State private var isStandbyPressing = false
-    @State private var standbyHoverDismissWork: DispatchWorkItem?
-    @ObservedObject private var trailingWingHover = FocusTrailingWingHover.shared
+    @Environment(\.islandNotchWidth) private var envNotchWidth
+    @Environment(\.islandNotchHeight) private var envNotchHeight
+    @Environment(\.islandUsesCapsulePresentation) private var envCapsule
+    /// 指针是否落在本屏岛上（展开态唯一入口）。
+    @Environment(\.islandPointerInside) private var pointerInside
+    /// 双翼半岛：指针所在侧。
+    @Environment(\.islandHoverWingSide) private var hoverWingSide
 
-    /// Controller 右翼命中 ∪ 本翼 onHover ∪ 按下钉住。
+    /// 双翼展开态：指针落在本翼 ∪ 按下钉住。
     private var showsWingActions: Bool {
-        isWingHovering || isWingActionPressing || trailingWingHover.isActive
+        flushSide != nil && (hoverWingSide == flushSide || isWingActionPressing)
     }
 
     private var isOvertime: Bool { snapshot.phase == .overtime }
@@ -227,103 +228,87 @@ struct FocusTimerStandbyView: View {
         }
     }
 
-    /// 正计时满岛悬停出钮：本翼 onHover ∪ 按下钉住。
+    /// 满岛展开态：指针落在岛上 ∪ 按下钉住（收缩态只留信息，不出任何按钮）。
     private var showsStandbyActions: Bool {
-        isCountUp && (isStandbyHovering || isStandbyPressing)
+        pointerInside || isStandbyPressing
     }
 
     private var fullStandbyBody: some View {
-        // 倒计时 / 加时：左环+剩余，右 +Nm / 停止（常显）。
-        // 正计时：静止左绿图标、右端时长；悬停左「绿图标+暂停」、右端「结束」。
-        Group {
-            if isCountUp {
-                countUpStandbyBody
-            } else {
-                countdownStandbyBody
-            }
+        // 收缩：左环 | 右时长（倒计时 / 加时 / 正计时一致）。
+        // 展开（指针在岛上）：左环 + 时长（+ 正计时暂停钮）| 右 `+Nm` + 结束 / 结束钮。
+        // 两侧内容贴刘海 2pt、整行贴内容；壳宽由 `NotchGeometry.focusTimer*StandbyWidth` 同口径给出。
+        IslandNotchWingTipRow(
+            centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                notchWidth: envNotchWidth,
+                isCapsulePresentation: envCapsule
+            ),
+            height: NotchGeometry.compactPanelHeight(notchHeight: envNotchHeight)
+        ) {
+            standbyLeftCluster
+        } right: {
+            standbyRightCluster
         }
-        .padding(.leading, previewHorizontalInset ?? NotchGeometry.focusTimerStandbyLeadingPadding)
-        .padding(.trailing, previewHorizontalInset ?? NotchGeometry.focusTimerStandbyTrailingPadding)
-        // 倒计时 / 正计时都在岛内垂直居中：不再额外加 top nudge（会把内容压低、下边距显得过小）。
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .contentShape(Rectangle())
+        .animation(.easeOut(duration: 0.14), value: showsStandbyActions)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(statusLabel)，\(clockText)")
         .onAppear {
             AppLog.debug("FocusTimer", "满岛待命边距", [
-                "leading": Int(NotchGeometry.focusTimerStandbyLeadingPadding),
-                "trailing": Int(NotchGeometry.focusTimerStandbyTrailingPadding),
+                "notchGap": Int(IslandChrome.wingTipNotchSideGap),
                 "countUp": isCountUp,
                 "clock": clockText
             ])
         }
     }
 
-    private var countdownStandbyBody: some View {
-        HStack(spacing: 0) {
-            HStack(spacing: 8) {
-                progressRing
-                clockLabel(minWidth: nil, alignment: .leading)
+    @ViewBuilder
+    private var standbyLeftCluster: some View {
+        if showsStandbyActions {
+            if isCountUp {
+                HStack(spacing: NotchGeometry.focusTimerStandbyClusterSpacing) {
+                    progressRing
+                    clockLabel
+                    FocusTimerStandbyPauseButton(
+                        isPaused: snapshot.isPaused,
+                        action: onTogglePause,
+                        onPressingChanged: pinStandbyPressing
+                    )
+                    .padding(.leading, NotchGeometry.focusTimerCountUpActionSpacing - NotchGeometry.focusTimerStandbyClusterSpacing)
+                }
+            } else {
+                HStack(spacing: NotchGeometry.focusTimerStandbyClusterSpacing) {
+                    progressRing
+                    clockLabel
+                }
             }
-            .layoutPriority(2)
-            Spacer(minLength: 16)
-            HStack(spacing: 8) {
-                FocusTimerStandbyExtendButton(minutes: extendStepMinutes, action: onExtend)
-                FocusTimerStandbyStopButton(action: onFinishEarly)
-            }
-            .fixedSize(horizontal: true, vertical: false)
-            .layoutPriority(1)
+        } else {
+            progressRing
         }
     }
 
-    private var countUpStandbyBody: some View {
-        ZStack {
-            // 静止：绿图标居左、时长贴右端，不展示按钮。
-            HStack(spacing: 0) {
-                progressRing
-                Spacer(minLength: 16)
-                clockLabel(
-                    minWidth: NotchGeometry.focusTimerCountUpClockMinWidth(
-                        elapsedSeconds: snapshot.elapsedSeconds
-                    ),
-                    alignment: .trailing
-                )
-            }
-            .opacity(showsStandbyActions ? 0 : 1)
-            .allowsHitTesting(!showsStandbyActions)
-
-            // 悬停：绿图标保留，左出暂停，右端结束。
-            HStack(spacing: 10) {
-                progressRing
-                FocusTimerStandbyPauseButton(
-                    isPaused: snapshot.isPaused,
-                    action: onTogglePause,
-                    onPressingChanged: pinStandbyPressing
-                )
-                Spacer(minLength: 12)
+    @ViewBuilder
+    private var standbyRightCluster: some View {
+        if showsStandbyActions {
+            if isCountUp {
                 FocusTimerStandbyStopButton(
                     action: onFinishEarly,
                     onPressingChanged: pinStandbyPressing
                 )
-            }
-            .opacity(showsStandbyActions ? 1 : 0)
-            .allowsHitTesting(showsStandbyActions)
-        }
-        .contentShape(Rectangle())
-        .animation(.easeOut(duration: 0.14), value: showsStandbyActions)
-        .onHover { hovering in
-            standbyHoverDismissWork?.cancel()
-            standbyHoverDismissWork = nil
-            if hovering {
-                isStandbyHovering = true
-            } else if !isStandbyPressing {
-                // 贴边离开略延迟，避免 hover 抖动把钮闪没。
-                let work = DispatchWorkItem {
-                    guard !self.isStandbyPressing else { return }
-                    self.isStandbyHovering = false
+            } else {
+                HStack(spacing: NotchGeometry.focusTimerStandbyClusterSpacing) {
+                    FocusTimerStandbyExtendButton(
+                        minutes: extendStepMinutes,
+                        action: onExtend,
+                        onPressingChanged: pinStandbyPressing
+                    )
+                    FocusTimerStandbyStopButton(
+                        action: onFinishEarly,
+                        onPressingChanged: pinStandbyPressing
+                    )
                 }
-                standbyHoverDismissWork = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: work)
             }
+        } else {
+            clockLabel
         }
     }
 
@@ -337,193 +322,117 @@ struct FocusTimerStandbyView: View {
         )
     }
 
-    private func clockLabel(minWidth: CGFloat?, alignment: Alignment) -> some View {
+    private var clockLabel: some View {
         Text(clockText)
             .font(.system(size: 15, weight: .semibold, design: .monospaced))
             .foregroundStyle(Color.white)
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(1)
-            // 正计时：先按分秒占位，出小时再加宽；禁止随「仅秒」文案缩列导致被裁。
-            .frame(minWidth: minWidth, alignment: alignment)
             .fixedSize(horizontal: true, vertical: false)
     }
 
     private func pinStandbyPressing(_ pressing: Bool) {
-        standbyHoverDismissWork?.cancel()
-        standbyHoverDismissWork = nil
         isStandbyPressing = pressing
-        if pressing {
-            isStandbyHovering = true
-        }
     }
 
     private func wingLeadContent(bare: Bool) -> some View {
-        // 双槽半块：闲时外图标|时长|点；悬停 morph 操作钮（勿开媒体大面板，由 Controller 排除右翼）。
-        // 整翼 contentShape + Controller trailing 钉住；图标/文字/空白同一热区。
-        // 本地 onHover 离开必须清 isWingHovering：此前若因 trailingPinned 跳过清理，指针离岛后 morph 永不恢复数字。
+        // 双槽半块：收缩 = 图标 + 时长 + 状态点（无任何按钮）；
+        // 展开（指针落在本翼）= 信息簇贴刘海不动，该翼加宽并在信息簇外缘追加操作钮。
+        let side = flushSide ?? .leading
         let spacer = bare
             ? IslandFlushWingStyle.bareContentSpacerMin
             : CGFloat(4)
-        let core = ZStack {
-            Button {
-                revealWingActions(reason: "idleTap")
-            } label: {
-                wingIdleRow(spacer: spacer)
-            }
-            .buttonStyle(.plain)
-            .opacity(showsWingActions ? 0 : 1)
-            .scaleEffect(showsWingActions ? 0.96 : 1)
-            .allowsHitTesting(!showsWingActions)
-
-            wingActionsRow
-                .opacity(showsWingActions ? 1 : 0)
-                .scaleEffect(showsWingActions ? 1 : 0.96)
-                .allowsHitTesting(showsWingActions)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .animation(.easeOut(duration: 0.14), value: showsWingActions)
+        let core = wingRow(side: side, spacer: spacer)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.14), value: showsWingActions)
 
         let filled: AnyView = {
             if bare {
-                return AnyView(core.islandBareFlushWingContent())
+                return AnyView(core.islandBareFlushWingContent(side: side))
             }
-            return AnyView(
-                IslandFlushWingCapsule(side: flushSide ?? .leading) { core }
-            )
+            return AnyView(IslandFlushWingCapsule(side: side) { core })
         }()
 
         return AnyView(
             filled
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .onHover { hovering in
-                    wingHoverDismissWork?.cancel()
-                    wingHoverDismissWork = nil
-                    if hovering {
-                        if !isWingHovering {
-                            AppLog.warn("FocusTimer", "双翼专注悬停：展示操作钮", [
-                                "countUp": isCountUp,
-                                "overtime": isOvertime,
-                                "trailingPinned": trailingWingHover.isActive
-                            ])
-                        }
-                        isWingHovering = true
-                    } else if !isWingActionPressing {
-                        // 本地 hover 结束一律清旗；仍由 trailingWingHover / pressing 保 morph。
-                        // 禁止因 trailingPinned 跳过清理，否则离岛后数字永不回来。
-                        let work = DispatchWorkItem {
-                            guard !self.isWingActionPressing else { return }
-                            self.isWingHovering = false
-                            AppLog.warn("FocusTimer", "双翼专注悬停：本地离开，清 isWingHovering", [
-                                "trailingPinned": self.trailingWingHover.isActive
-                            ])
-                        }
-                        wingHoverDismissWork = work
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: work)
-                    }
-                }
-                .onChange(of: trailingWingHover.isActive) { _, pinned in
-                    if !pinned, !isWingActionPressing, !isWingHovering {
-                        AppLog.warn("FocusTimer", "双翼专注悬停：收起操作钮", [
-                            "countUp": isCountUp
-                        ])
-                    }
-                }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("\(statusLabel)，\(clockText)")
         )
     }
 
-    private func wingIdleRow(spacer: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
-                Image(systemName: wingIcon)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(flushAccent)
-                    .symbolRenderingMode(.hierarchical)
-                Text(clockText)
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color.white.opacity(0.95))
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
-            Spacer(minLength: spacer)
-            Circle()
-                .fill(Color.white.opacity(isOvertime || isCountUp ? 0.55 : 0.40))
-                .frame(width: 4, height: 4)
+    /// 双翼单行：信息簇（图标 + 时长）贴刘海侧；收缩态状态点在外缘，
+    /// 展开态状态点贴着信息簇、操作钮占外缘（壳宽 = 基础翼宽 + 间距 + 操作区）。
+    private func wingRow(side: IslandFlushWingStyle.Side, spacer: CGFloat) -> some View {
+        let cluster = HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
+            Image(systemName: wingIcon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(flushAccent)
+                .symbolRenderingMode(.hierarchical)
+            Text(clockText)
+                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Color.white.opacity(0.95))
+                .monospacedDigit()
+                .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
+        let statusDot = Circle()
+            .fill(Color.white.opacity(isOvertime || isCountUp ? 0.55 : 0.40))
+            .frame(width: 4, height: 4)
+
+        return HStack(spacing: 0) {
+            if showsWingActions {
+                if side == .leading {
+                    wingActionsCluster
+                        .padding(.trailing, IslandHoverExpandedMetrics.actionsSpacing)
+                }
+                cluster
+                statusDot
+                    .padding(.leading, spacer)
+                if side == .trailing {
+                    wingActionsCluster
+                        .padding(.leading, IslandHoverExpandedMetrics.actionsSpacing)
+                }
+            } else {
+                cluster
+                Spacer(minLength: spacer)
+                statusDot
+            }
+        }
+        .frame(
+            maxWidth: .infinity,
+            maxHeight: .infinity,
+            alignment: side == .leading ? .trailing : .leading
+        )
     }
 
-    /// 悬停右翼：倒计时 `+Nm`+结束；正计时 暂停+结束。整翼热区，勿只点到圆钮才算。
-    private var wingActionsRow: some View {
-        HStack(spacing: 8) {
-            // 原时长区：正计时点按=暂停；倒计时点按仅保 morph（勿空点）。
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if isCountUp {
-                        pinWingActionsWhilePressing(true)
-                        onTogglePause()
-                        pinWingActionsWhilePressing(false)
-                        AppLog.warn("FocusTimer", "双翼正计时：点按时长区暂停/继续")
-                    } else {
-                        revealWingActions(reason: "actionsSpacerTap")
-                    }
-                }
+    /// 双翼展开态操作区：倒计时 `+Nm` + 结束；正计时 暂停 + 结束。
+    private var wingActionsCluster: some View {
+        HStack(spacing: IslandHoverExpandedMetrics.actionsSpacing) {
             if isCountUp {
                 FocusTimerStandbyPauseButton(
                     isPaused: snapshot.isPaused,
                     action: onTogglePause,
-                    onPressingChanged: { pressing in
-                        pinWingActionsWhilePressing(pressing)
-                    }
-                )
-                FocusTimerStandbyStopButton(
-                    action: onFinishEarly,
-                    onPressingChanged: { pressing in
-                        pinWingActionsWhilePressing(pressing)
-                    }
+                    onPressingChanged: pinWingActionsWhilePressing
                 )
             } else {
                 FocusTimerStandbyExtendButton(
                     minutes: extendStepMinutes,
                     action: onExtend,
-                    onPressingChanged: { pressing in
-                        pinWingActionsWhilePressing(pressing)
-                    }
-                )
-                FocusTimerStandbyStopButton(
-                    action: onFinishEarly,
-                    onPressingChanged: { pressing in
-                        pinWingActionsWhilePressing(pressing)
-                    }
+                    onPressingChanged: pinWingActionsWhilePressing
                 )
             }
+            FocusTimerStandbyStopButton(
+                action: onFinishEarly,
+                onPressingChanged: pinWingActionsWhilePressing
+            )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-    }
-
-    private func revealWingActions(reason: String) {
-        isWingHovering = true
-        AppLog.warn("FocusTimer", "双翼专注点按：展开操作钮", [
-            "countUp": isCountUp,
-            "reason": reason
-        ])
     }
 
     private func pinWingActionsWhilePressing(_ pressing: Bool) {
-        wingHoverDismissWork?.cancel()
-        wingHoverDismissWork = nil
         isWingActionPressing = pressing
-        if pressing {
-            isWingHovering = true
-        }
     }
 }
 
@@ -1086,14 +995,10 @@ struct FocusTimerCompletedView: View {
     }
 
     var body: some View {
-        // 左右翼贴刘海；翼内相对刘海缘各留 1pt；壳层 notchWingTip 顶距 0。
+        // 左右内容贴刘海排布（各留 2pt），整行宽跟内容。
         IslandNotchWingTipRow(
-            wingWidth: wingWidth,
             centerClearWidth: centerClearWidth,
-            height: barHeight,
-            totalWidth: totalWidth,
-            leftAlignment: .leading,
-            rightAlignment: .trailing
+            height: barHeight
         ) {
             completionIcon
         } right: {
@@ -1105,7 +1010,6 @@ struct FocusTimerCompletedView: View {
         )
         .onAppear {
             AppLog.warn("FocusTimer", "终局翼 tip 已显示（左完成图标 · 右时长）", [
-                "wingW": Int(wingWidth),
                 "notchW": Int(notchWidth),
                 "center": Int(centerClearWidth),
                 "barH": Int(barHeight),
@@ -1117,13 +1021,12 @@ struct FocusTimerCompletedView: View {
         }
     }
 
-    /// 左翼：描边勾选圆（checkmark.circle），靠左。
+    /// 左翼：描边勾选圆（checkmark.circle）。
     private var completionIcon: some View {
         Image(systemName: "checkmark.circle")
             .font(.system(size: 16, weight: .medium))
             .foregroundStyle(green)
             .symbolRenderingMode(.monochrome)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityHidden(true)
     }
 
@@ -1140,7 +1043,6 @@ struct FocusTimerCompletedView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.85)
             .fixedSize(horizontal: true, vertical: false)
-            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 

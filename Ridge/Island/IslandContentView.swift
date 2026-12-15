@@ -2,6 +2,40 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// 读内容实测尺寸与翼排布左右实测宽（Preference）并回写壳状态。
+/// 独立 modifier：根 body 修饰链过长时编译器无法在合理时间内完成类型检查。
+private struct IslandMeasurementReader: ViewModifier {
+    let panelSize: CGSize
+    let onPanelSize: (CGSize) -> Void
+    let onPanelSizeChange: () -> Void
+    let onWingLeft: (CGFloat) -> Void
+    let onWingRight: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onPreferenceChange(IslandPanelSizeKey.self, perform: onPanelSize)
+            .onChange(of: panelSize) { _, _ in onPanelSizeChange() }
+            .onPreferenceChange(IslandWingLeftWidthKey.self, perform: onWingLeft)
+            .onPreferenceChange(IslandWingRightWidthKey.self, perform: onWingRight)
+    }
+}
+
+/// 悬停展开态环境（指针是否落在本屏岛壳上 / 双翼哪一侧）+ 变更回调。
+/// 独立 modifier：根 body 修饰链过长时编译器无法在合理时间内完成类型检查。
+private struct IslandHoverStandbyModifier: ViewModifier {
+    let pointerInside: Bool
+    let wingSide: IslandFlushWingStyle.Side?
+    let onChange: (Bool, IslandFlushWingStyle.Side?) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.islandPointerInside, pointerInside)
+            .environment(\.islandHoverWingSide, wingSide)
+            .onChange(of: pointerInside) { _, inside in onChange(inside, wingSide) }
+            .onChange(of: wingSide) { _, side in onChange(pointerInside, side) }
+    }
+}
+
 struct IslandContentView: View {
     @ObservedObject var viewModel: IslandViewModel
     @ObservedObject var settings: IslandSettings
@@ -19,6 +53,14 @@ struct IslandContentView: View {
     var overlayExpandedByPointer: Bool = false
     /// 本屏面板尺寸（展开时用；收起走 compactSize）。
     var overlayPanelSize: CGSize = .zero
+    /// 指针是否落在本屏岛壳上（收缩待命 / 程序展开 tip）→ 展开态：按钮出现 + 壳加宽。
+    var overlayPointerInside: Bool = false
+    /// 双翼半岛：指针所在侧（该侧加宽出操作按钮）。
+    var overlayPointerWingSide: IslandFlushWingStyle.Side? = nil
+    /// 本屏翼排布对齐量（壳与可点区同步水平偏移）；仅测试 / 预览可留空。
+    var overlayWingAlignment: IslandWingAlignment? = nil
+    /// 壳状态旁路上报（目标 / 可见 / 求值时 VM 尺寸 / 是否在动效中），供控制器自检渲染是否跟得上。
+    var onShellState: (CGSize, CGSize, CGSize, Bool) -> Void = { _, _, _, _ in }
     @ObservedObject private var controlDeck = ControlDeckSettings.shared
     @ObservedObject private var shelfDropSession = ShelfDropSession.shared
     @ObservedObject private var shelfSettings = ShelfSettings.shared
@@ -28,6 +70,7 @@ struct IslandContentView: View {
     @ObservedObject private var widgetSettings = WidgetSettings.shared
     @ObservedObject private var noticeCenter = IslandNoticeCenter.shared
     @ObservedObject private var downloadSession = DownloadCompleteSession.shared
+    @ObservedObject private var downloadSettings = DownloadCompleteSettings.shared
     @ObservedObject private var launchShellMorphGate = IslandLaunchShellMorphGate.shared
     @State private var shelfDropTargeted = false
     /// 媒体列表/设备展开：内容上报的玻璃带高度（不含壳层底 inset）。
@@ -40,6 +83,11 @@ struct IslandContentView: View {
     /// 可见壳宽高：分轴 `.animation(value:)` 驱动（宽轻过冲 / 高零回弹）。
     @State private var shellWidth: CGFloat = 160
     @State private var shellHeight: CGFloat = 32
+    /// 翼排布左 / 右内容实测宽（`IslandNotchWingTipRow` 上报）：壳据此偏移让中空对准刘海。
+    @State private var wingLeftWidth: CGFloat = 0
+    @State private var wingRightWidth: CGFloat = 0
+    /// 最近一次内容实测尺寸：控制器把面板强制写回预备宽后，Preference 不重发，需重放。
+    @State private var lastMeasuredPanelSize: CGSize = .zero
     /// 壳尺寸分轴驱动（宽弹簧 / 高贝塞尔），逐帧写入 shellWidth/Height。
     @State private var shellMotion = IslandShellSpringDriver()
 
@@ -109,19 +157,278 @@ struct IslandContentView: View {
             && !showsMediaCompactStandby
     }
 
+    /// 双槽左右翼宽：指针所在侧加宽露出操作按钮（与 `IslandController` 可点区镜像同源）。
+    private var dualFlushWingWidths: (leading: CGFloat, trailing: CGFloat) {
+        IslandHoverExpandedMetrics.dualWingWidths(
+            base: noticeCenter.slots.dualFlushWingWidth,
+            layout: noticeCenter.slots.resolvedLayout,
+            hoverSide: overlayPointerWingSide,
+            context: IslandHoverExpandedMetrics.Context.current()
+        )
+    }
+
     /// 双槽可见宽：必须按本屏胶囊/刘海 + 是否右圆岛结算，禁止共用内置屏 VM 宽。
     private var dualFlushBodySize: CGSize {
+        let wings = dualFlushWingWidths
         let dual = IslandChrome.preparedDualFlushPanelSize(
             notchWidth: overlayNotchWidth,
             notchHeight: overlayNotchHeight,
             rightIsOrb: usesDualFlushWithRightOrb,
-            wingWidth: noticeCenter.slots.dualFlushWingWidth,
+            wingWidth: wings.leading,
+            trailingWingWidth: wings.trailing,
             isCapsulePresentation: overlayUsesCapsule
         )
         return CGSize(
             width: NotchGeometry.pixelAlign(dual.width),
             height: dual.height
         )
+    }
+
+    @ViewBuilder
+    private var dualFlushFillLayer: some View {
+        // 内置：flush 上直角 + underlap 贴进刘海。外接：两颗完整胶囊，中缝小、无 underlap。
+        // 翼宽 / 中缝必须与 DualNotchWingRow / dualFlushBodySize 同一套令牌。
+        // 黑底坐标系跟 dual body，禁止绑滞后 shellWidth（否则壳从 247 弹到 419 时左右透壁纸）。
+        let dual = dualFlushBodySize
+        let fillSpanW = IslandChrome.dualFlushFillSpanWidth(dualBodyWidth: dual.width)
+        let fillSpanH = IslandChrome.dualFlushFillSpanHeight(
+            shellHeight: shellHeight,
+            dualBodyHeight: dual.height
+        )
+        let underlap = overlayUsesCapsule ? 0 : IslandChrome.dualFlushNotchUnderlap
+        let wings = dualFlushWingWidths
+        let leftFillW = wings.leading + underlap
+        let leftOutline: IslandOutlineStyle = overlayUsesCapsule ? .capsule : .flushLeading
+        let rightOutline: IslandOutlineStyle = overlayUsesCapsule ? .capsule : .flushTrailing
+        let wingRadius = overlayUsesCapsule
+            ? IslandCapsulePresentation.cornerRadiusFloor
+            : IslandFlushWingStyle.outerBottomRadius
+        // 仅 trailing-only 态跳过左翼；当前 RAM 单独走整块翼，不进此分支。
+        if !usesDualFlushTrailingOnly {
+            IslandOpaqueFillView(
+                bottomRadius: wingRadius,
+                outlineStyle: leftOutline,
+                fill: settings.theme.nsFillColor
+            )
+            .allowsHitTesting(false)
+            .frame(width: leftFillW, height: fillSpanH)
+            .frame(
+                width: fillSpanW,
+                height: fillSpanH,
+                alignment: .topLeading
+            )
+            // 刘海态顶封口：勿整条封（会盖住中空刘海），只封左翼顶。
+            if !overlayUsesCapsule {
+                IslandTopEdgeSeal(
+                    fill: settings.theme.nsFillColor,
+                    width: leftFillW,
+                    height: fillSpanH
+                )
+                .frame(
+                    width: fillSpanW,
+                    height: fillSpanH,
+                    alignment: .topLeading
+                )
+            }
+        }
+        if !usesDualFlushWithRightOrb {
+            // 右翼同宽（悬停侧可加宽）；「已复制」Ø32 自绘圆，勿再铺长方形黑底。
+            let rightFillW = wings.trailing + underlap
+            IslandOpaqueFillView(
+                bottomRadius: wingRadius,
+                outlineStyle: rightOutline,
+                fill: settings.theme.nsFillColor
+            )
+            .allowsHitTesting(false)
+            .frame(width: rightFillW, height: fillSpanH)
+            .frame(
+                width: fillSpanW,
+                height: fillSpanH,
+                alignment: .topTrailing
+            )
+            if !overlayUsesCapsule {
+                IslandTopEdgeSeal(
+                    fill: settings.theme.nsFillColor,
+                    width: rightFillW,
+                    height: fillSpanH
+                )
+                .frame(
+                    width: fillSpanW,
+                    height: fillSpanH,
+                    alignment: .topTrailing
+                )
+            }
+        }
+    }
+
+    /// 壳始终窗内顶心。展开/收起内层也贴顶（禁 .center 顶空缝）；仅待命可居中文案。
+    private var shellContentAlignment: Alignment {
+        expandAxisActive ? .top : (centersCompactContentInPanel ? .center : .top)
+    }
+
+    /// 翼排布左右不等宽：壳须水平偏移 `(右宽 − 左宽) / 2`，让行内中空正对硬件刘海。
+    /// 只把行居中在壳里会让宽侧伸进刘海被硬件挡住、窄侧离刘海十几 pt。胶囊态无中空可对，恒 0。
+    private var wingNotchAlignmentOffset: CGFloat {
+        guard !overlayUsesCapsule, showsWingTipRowContent else { return 0 }
+        guard wingLeftWidth > 0.5, wingRightWidth > 0.5 else { return 0 }
+        return (wingRightWidth - wingLeftWidth) / 2
+    }
+
+    /// 当前内容是否走满岛翼 tip 行（行内带刘海中空）：只有它需要按左右实测宽偏移壳。
+    /// 双槽 / 圆岛 / 展开面板各有自己的偏移，实测宽过期后不得再套用（否则会把下一条内容整体带偏）。
+    /// 分支判据与 `IslandBody.body` 同源（`contentShowsExpanded` 对应其 `isExpanded`）。
+    private var showsWingTipRowContent: Bool {
+        if usesNotchRightOrb || usesDualFlushChrome { return false }
+        if noticeCenter.slots.anyUsesNotchWingChrome { return true }
+        if showsResidentCompactDual { return false }
+        if contentShowsExpanded {
+            // 展开中仍优先画贴刘海待命的两支（与 IslandBody 前两个分支同判）。
+            if bodyPrefersDownloadCompact || bodyPrefersFocusCompact { return true }
+            return false
+        }
+        return showsMediaCompactStandby || showsDownloadCompactStandby || focusTimer.showsCompactStandby
+    }
+
+    private var bodyPrefersDownloadCompact: Bool {
+        guard showsDownloadCompactStandby, downloadSession.pending != nil else { return false }
+        if noticeCenter.slots.primary?.displayLane == .exclusive { return false }
+        if noticeCenter.slots.anyKeepsExpandedWithoutHover { return false }
+        return true
+    }
+
+    private var bodyPrefersFocusCompact: Bool {
+        guard focusTimer.showsCompactStandby else { return false }
+        if noticeCenter.slots.primary?.displayLane == .exclusive { return false }
+        if noticeCenter.slots.anyKeepsExpandedWithoutHover { return false }
+        if contentShowsExpanded,
+           showsMediaCompactStandby,
+           runtime.activeID == LiveIslandGate.mediaID
+        {
+            return false
+        }
+        return true
+    }
+
+    private var shellOutlineShape: IslandOutlineShape {
+        IslandOutlineShape(style: outlineStyle, bottomRadius: appliedBottomRadius)
+    }
+
+    private var shellStack: some View {
+        ZStack(alignment: shellContentAlignment) {
+            // AppKit device 色不透明层：比 SwiftUI Color 经透明窗合成更接近刘海漆黑。
+            // 圆岛改由内容自绘 SwiftUI 黑底——NSView fill 易盖住 Ø32 内的 SF Symbol。
+            // 双槽：左右各自 flush 黑底 + underlap；禁止整条黑底盖住刘海中空或包住右圆岛。
+            // 胶囊空闲 / 显式 hide：禁止画黑底（NSView 不跟外层 SwiftUI opacity）。
+            if drawsIslandChrome, usesDualFlushChrome {
+                dualFlushFillLayer
+            } else if drawsIslandChrome, !usesNotchRightOrb {
+                // 媒体展开：26+ smoked clear glass；15.2 / 非媒体 = 实心黑。
+                MediaIslandPanelGlassFill(
+                    panelWidth: shellWidth,
+                    panelHeight: shellHeight,
+                    bottomRadius: appliedBottomRadius,
+                    outlineStyle: outlineStyle,
+                    fill: settings.theme.nsFillColor,
+                    glassBandHeight: mediaExpandedLiquidGlassActive
+                )
+            }
+
+            if !drawsIslandChrome {
+                Color.clear.frame(width: 1, height: 1)
+            } else if contentShowsExpanded, shelfMagneticStagingActive {
+                // 磁吸：仅隔空传送一舱；岛壳已画音乐同款玻璃。须自报画布尺寸。
+                shelfDropStagingLayer
+            } else {
+                islandBodyLayer
+            }
+        }
+        // 双 `.frame` 分轴（先高后宽）：同 frame 写宽高会并轨，一轴盖掉另一轴。
+        // 壳展开/收起由 animateShell 里的显式 withAnimation 驱动（`.animation(value:)` 在本宿主下不生效）。
+        .frame(height: shellHeight, alignment: .top)
+        .frame(width: shellWidth, alignment: .top)
+        .animation(.easeOut(duration: 0.18), value: shelfDropSession.isActive)
+        .modifier(IslandOuterClipModifier(
+            enabled: appliesOuterClipShape,
+            shape: shellOutlineShape
+        ))
+        // 整壳 scale 恒 1（含胶囊）；禁 scale 冒充竖向跳动。
+        .scaleEffect(
+            IslandMotion.shellScale(
+                isExpanded: isExpandedHere,
+                isCapsule: overlayUsesCapsule
+            ),
+            anchor: .top
+        )
+        // 圆岛：先裁圆再右偏，避免 clip 吃掉偏移后的可视区。
+        .offset(x: panelHorizontalOffset + wingNotchAlignmentOffset)
+        // 磁吸开启时：整岛接收文件 → 隔空传送（无货架暂存）。
+        .onDrop(of: [.fileURL], isTargeted: $shelfDropTargeted) { providers in
+            guard shelfDropEnabled else { return false }
+            if shelfDropSession.isActive {
+                AppLog.debug("Shelf", "整岛兜底隔空传送", [
+                    "providers": providers.count
+                ])
+            } else {
+                AppLog.info("Shelf", "整岛接收拖入（隔空传送）", [
+                    "providers": providers.count,
+                    "expanded": isExpandedHere,
+                    "page": runtime.activeID ?? "nil"
+                ])
+            }
+            return ShelfDropStagingView.ingestAirDrop(providers: providers)
+        }
+    }
+
+    private var shelfDropStagingLayer: some View {
+        ShelfDropStagingView(highlighted: true, fillsIsland: true)
+            .padding(.horizontal, IslandChrome.contentHorizontal)
+            .padding(.top, max(28, overlayNotchHeight + 4))
+            .padding(.bottom, IslandChrome.contentBottom)
+            .frame(width: shelfDropPanelSize.width, height: shelfDropPanelSize.height)
+            .reportIslandPanelSize()
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
+    }
+
+    private var islandBodyLayer: some View {
+        IslandBody(
+            isExpanded: contentShowsExpanded,
+            notchHeight: overlayNotchHeight,
+            notchWidth: overlayNotchWidth,
+            runtime: runtime
+        )
+        // 按内容固有尺寸布局，再上报给 ViewModel；勿先铺满面板。
+        .fixedSize(horizontal: true, vertical: true)
+        .reportIslandPanelSize()
+        // 展开 / 收起切分支：旧内容瞬时移除，新内容只淡入（禁竖向缩放跳动）。
+        // 仅展开时做入场；收起直接显示待命内容，避免壳已收小后出现一段空黑壳。
+        // `.id` 让分支切换时重置入场状态；壳宽高仍由外层双 frame 驱动。
+        .modifier(
+            IslandContentReveal(
+                animationSpeed: settings.animationSpeed,
+                enabled: isExpandedHere
+            )
+        )
+        .id(contentShowsExpanded)
+        // 圆岛 / 双槽：内容压过 AppKit OpaqueFill，避免只见黑底不见图标。
+        .zIndex(usesNotchRightOrb || usesDualFlushChrome ? 2 : 0)
+    }
+
+    private func logMediaCompactStandbyChange(_ active: Bool) {
+        let snapshot = nowPlaying.snapshot
+        let title = String((snapshot?.title ?? "").prefix(24))
+        AppLog.info("Media", "播放小岛已更新", [
+            "active": active,
+            "playing": snapshot?.isPlaying ?? false,
+            "title": title
+        ])
+    }
+
+    private func logDownloadCompactStandbyChange(_ active: Bool) {
+        let name = downloadSession.pending?.fileName ?? ""
+        AppLog.info("Download", "下载小岛已更新", [
+            "active": active,
+            "name": name
+        ])
     }
 
     private var compactSize: CGSize {
@@ -131,31 +438,40 @@ struct IslandContentView: View {
         if showsMediaFocusCompactDual || showsMediaDownloadCompactDual || showsDownloadFocusCompactDual {
             return dualFlushBodySize
         }
-        // 番茄计时中：收起态加宽；倒计时随 +Nm，正计时按分秒/时分秒伸缩。
+        // 番茄计时中：收起态加宽；宽度 = 内容贴排（两侧内容 + 刘海侧 2pt + 外边距），内容变则岛宽变。
+        // 指针落在岛上 → 展开态：按钮出现，壳随内容加宽。
         if focusTimer.showsCompactStandby {
             let focusW: CGFloat = {
                 if focusTimer.snapshot.isCountUp {
                     return NotchGeometry.focusTimerCountUpStandbyWidth(
                         elapsedSeconds: focusTimer.snapshot.elapsedSeconds,
-                        notchWidth: overlayNotchWidth
+                        notchWidth: overlayNotchWidth,
+                        showsActions: overlayPointerInside,
+                        isCapsulePresentation: overlayUsesCapsule
                     )
                 }
                 return NotchGeometry.focusTimerStandbyWidth(
-                    extendStepMinutes: focusTimerSettings.extendStepMinutes
+                    remainingSeconds: focusTimer.snapshot.remainingSeconds,
+                    extendStepMinutes: focusTimerSettings.extendStepMinutes,
+                    notchWidth: overlayNotchWidth,
+                    showsActions: overlayPointerInside,
+                    isCapsulePresentation: overlayUsesCapsule
                 )
             }()
-            return CGSize(
-                width: NotchGeometry.pixelAlign(
-                    max(overlayNotchWidth * NotchGeometry.compactScale, focusW)
-                ),
-                height: height
-            )
+            return CGSize(width: NotchGeometry.pixelAlign(focusW), height: height)
         }
-        // 仅音乐：窄岛（封面+律动）；仅下载：仍用下载宽档。
-        if showsDownloadCompactStandby {
+        // 仅音乐：左封面 | 右律动；仅下载：左图标+标签 | 右进度 / 完成（收缩绿勾 · 展开「打开」）。
+        if showsDownloadCompactStandby, let item = downloadSession.pending {
             return CGSize(
                 width: NotchGeometry.pixelAlign(
-                    max(overlayNotchWidth * NotchGeometry.compactScale, NotchGeometry.downloadCompactWidth)
+                    NotchGeometry.downloadStandbyWidth(
+                        phase: item.phase,
+                        showsOpenShortcutChip: downloadSettings.keyboardShortcutEnabled,
+                        shortcutLabel: downloadSettings.hotKey.displayString,
+                        notchWidth: overlayNotchWidth,
+                        showsOpenActions: overlayPointerInside,
+                        isCapsulePresentation: overlayUsesCapsule
+                    )
                 ),
                 height: height
             )
@@ -163,7 +479,10 @@ struct IslandContentView: View {
         if showsMediaCompactStandby {
             return CGSize(
                 width: NotchGeometry.pixelAlign(
-                    NotchGeometry.mediaCompactPanelWidth(notchWidth: overlayNotchWidth)
+                    NotchGeometry.mediaCompactPanelWidth(
+                        notchWidth: overlayNotchWidth,
+                        isCapsulePresentation: overlayUsesCapsule
+                    )
                 ),
                 height: height
             )
@@ -184,39 +503,7 @@ struct IslandContentView: View {
 
     /// 可见面板尺寸：收起用刘海/待命；展开用 Preference 写入的 VM（内容 hugs）。
     /// 禁止优先死盯 `overlayPanelSize` 快照——refreshRoot 之间 VM 已缩高时黑底会留下大块下边空。
-    /// 外接单 tip：一颗居中胶囊宽（翼 tip / RAM 双 flush solo / 专注终局）。
-    private var capsuleSoloTipBodySize: CGSize? {
-        guard overlayUsesCapsule else { return nil }
-        if runtime.isTransientNoticePage, noticeCenter.slots.anyUsesNotchWingChrome {
-            return IslandChrome.preparedWingTipPanelSize(
-                notchWidth: overlayNotchWidth,
-                notchHeight: overlayNotchHeight,
-                wingWidth: noticeCenter.slots.wingTipPreparedWingWidth,
-                isCapsulePresentation: true
-            )
-        }
-        if runtime.isTransientNoticePage,
-           case .fullNotice(let payload) = noticeCenter.slots.resolvedLayout,
-           payload.usesDualFlushSoloChrome
-        {
-            let width = noticeCenter.slots.dualFlushWingWidth * 2
-            return CGSize(
-                width: NotchGeometry.pixelAlign(width),
-                height: NotchGeometry.compactPanelHeight(notchHeight: overlayNotchHeight)
-            )
-        }
-        if runtime.activeID == FocusTimerWidget.manifest.id,
-           focusTimer.phase == .completed
-        {
-            return IslandChrome.preparedFocusCompletedPanelSize(
-                notchWidth: overlayNotchWidth,
-                notchHeight: overlayNotchHeight,
-                isCapsulePresentation: true
-            )
-        }
-        return nil
-    }
-
+    /// 胶囊态单 tip（翼 tip / RAM 双 flush solo / 专注终局）同样跟实测贴内容：不再套预备宽把内容居中留大边距。
     private var bodySize: CGSize {
         // 正计时/倒计时待命：禁止沿用展开大顶距高度（内容会被顶到刘海下）。
         if forcesFocusCompactPanelSize {
@@ -225,9 +512,6 @@ struct IslandContentView: View {
         // 双槽黑底与 DualNotchWingRow 必须同宽；勿吃内置屏 forcePanelSize / clamp 抬宽。
         if usesDualFlushChrome {
             return dualFlushBodySize
-        }
-        if let solo = capsuleSoloTipBodySize {
-            return solo
         }
         if isExpandedHere {
             if shelfMagneticStagingActive {
@@ -289,7 +573,9 @@ struct IslandContentView: View {
     }
 
     private var usesDualFlushChrome: Bool {
-        if runtime.isTransientNoticePage, noticeCenter.slots.usesDualFlushChrome {
+        if runtime.isTransientNoticePage || runtime.activeID == SystemWidgetID.islandNotice,
+           noticeCenter.slots.usesDualFlushChrome
+        {
             // 外接：仅真正的左右双 tip（`.dual`）分两颗；单 tip dualFlushSolo 并成居中一颗。
             if overlayUsesCapsule,
                case .fullNotice = noticeCenter.slots.resolvedLayout
@@ -339,9 +625,11 @@ struct IslandContentView: View {
             return IslandChrome.notchRightOrbCenterOffsetX(notchWidth: overlayNotchWidth)
         }
         if usesDualFlushChrome {
+            let wings = dualFlushWingWidths
             return IslandChrome.dualFlushHorizontalOffsetX(
                 rightIsOrb: usesDualFlushWithRightOrb,
-                wingWidth: noticeCenter.slots.dualFlushWingWidth,
+                wingWidth: wings.leading,
+                trailingWingWidth: wings.trailing,
                 isCapsulePresentation: overlayUsesCapsule
             )
         }
@@ -374,175 +662,9 @@ struct IslandContentView: View {
     }
 
     var body: some View {
-        let shape = IslandOutlineShape(style: outlineStyle, bottomRadius: appliedBottomRadius)
-        // 壳始终窗内顶心。展开/收起内层也贴顶（禁 .center 顶空缝）；仅待命可居中文案。
-        let contentAlignment: Alignment = {
-            if expandAxisActive { return .top }
-            return centersCompactContentInPanel ? .center : .top
-        }()
-        return ZStack(alignment: .top) {
-            ZStack(alignment: contentAlignment) {
-                // AppKit device 色不透明层：比 SwiftUI Color 经透明窗合成更接近刘海漆黑。
-                // 圆岛改由内容自绘 SwiftUI 黑底——NSView fill 易盖住 Ø32 内的 SF Symbol。
-                // 双槽：左右各自 flush 黑底 + underlap；禁止整条黑底盖住刘海中空或包住右圆岛。
-                // 胶囊空闲 / 显式 hide：禁止画黑底（NSView 不跟外层 SwiftUI opacity）。
-                if drawsIslandChrome, usesDualFlushChrome {
-                    // 内置：flush 上直角 + underlap 贴进刘海。外接：两颗完整胶囊，中缝小、无 underlap。
-                    // 翼宽 / 中缝必须与 DualNotchWingRow / dualFlushBodySize 同一套令牌。
-                    // 黑底坐标系跟 dual body，禁止绑滞后 shellWidth（否则壳从 247 弹到 419 时左右透壁纸）。
-                    let dual = dualFlushBodySize
-                    let fillSpanW = IslandChrome.dualFlushFillSpanWidth(dualBodyWidth: dual.width)
-                    let fillSpanH = IslandChrome.dualFlushFillSpanHeight(
-                        shellHeight: shellHeight,
-                        dualBodyHeight: dual.height
-                    )
-                    let underlap = overlayUsesCapsule ? 0 : IslandChrome.dualFlushNotchUnderlap
-                    let wingW = noticeCenter.slots.dualFlushWingWidth
-                    let leftFillW = wingW + underlap
-                    let leftOutline: IslandOutlineStyle = overlayUsesCapsule ? .capsule : .flushLeading
-                    let rightOutline: IslandOutlineStyle = overlayUsesCapsule ? .capsule : .flushTrailing
-                    let wingRadius = overlayUsesCapsule
-                        ? IslandCapsulePresentation.cornerRadiusFloor
-                        : IslandFlushWingStyle.outerBottomRadius
-                    // 仅 trailing-only 态跳过左翼；当前 RAM 单独走整块翼，不进此分支。
-                    if !usesDualFlushTrailingOnly {
-                        IslandOpaqueFillView(
-                            bottomRadius: wingRadius,
-                            outlineStyle: leftOutline,
-                            fill: settings.theme.nsFillColor
-                        )
-                        .allowsHitTesting(false)
-                        .frame(width: leftFillW, height: fillSpanH)
-                        .frame(
-                            width: fillSpanW,
-                            height: fillSpanH,
-                            alignment: .topLeading
-                        )
-                        // 刘海态顶封口：勿整条封（会盖住中空刘海），只封左翼顶。
-                        if !overlayUsesCapsule {
-                            IslandTopEdgeSeal(
-                                fill: settings.theme.nsFillColor,
-                                width: leftFillW,
-                                height: fillSpanH
-                            )
-                            .frame(
-                                width: fillSpanW,
-                                height: fillSpanH,
-                                alignment: .topLeading
-                            )
-                        }
-                    }
-                    if !usesDualFlushWithRightOrb {
-                        // 右翼同宽；「已复制」Ø32 自绘圆，勿再铺长方形黑底。
-                        let rightFillW = wingW + underlap
-                        IslandOpaqueFillView(
-                            bottomRadius: wingRadius,
-                            outlineStyle: rightOutline,
-                            fill: settings.theme.nsFillColor
-                        )
-                        .allowsHitTesting(false)
-                        .frame(width: rightFillW, height: fillSpanH)
-                        .frame(
-                            width: fillSpanW,
-                            height: fillSpanH,
-                            alignment: .topTrailing
-                        )
-                        if !overlayUsesCapsule {
-                            IslandTopEdgeSeal(
-                                fill: settings.theme.nsFillColor,
-                                width: rightFillW,
-                                height: fillSpanH
-                            )
-                            .frame(
-                                width: fillSpanW,
-                                height: fillSpanH,
-                                alignment: .topTrailing
-                            )
-                        }
-                    }
-                } else if drawsIslandChrome, !usesNotchRightOrb {
-                    // 媒体展开：26+ smoked clear glass；15.2 / 非媒体 = 实心黑。
-                    MediaIslandPanelGlassFill(
-                        panelWidth: shellWidth,
-                        panelHeight: shellHeight,
-                        bottomRadius: appliedBottomRadius,
-                        outlineStyle: outlineStyle,
-                        fill: settings.theme.nsFillColor,
-                        glassBandHeight: mediaExpandedLiquidGlassActive
-                    )
-                }
-
-                if !drawsIslandChrome {
-                    Color.clear.frame(width: 1, height: 1)
-                } else if contentShowsExpanded, shelfMagneticStagingActive {
-                    // 磁吸：仅隔空传送一舱；岛壳已画音乐同款玻璃。须自报画布尺寸。
-                    ShelfDropStagingView(highlighted: true, fillsIsland: true)
-                        .padding(.horizontal, IslandChrome.contentHorizontal)
-                        .padding(.top, max(28, overlayNotchHeight + 4))
-                        .padding(.bottom, IslandChrome.contentBottom)
-                        .frame(width: shelfDropPanelSize.width, height: shelfDropPanelSize.height)
-                        .reportIslandPanelSize()
-                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
-                } else {
-                    IslandBody(
-                        isExpanded: contentShowsExpanded,
-                        notchHeight: overlayNotchHeight,
-                        notchWidth: overlayNotchWidth,
-                        runtime: runtime
-                    )
-                    // 按内容固有尺寸布局，再上报给 ViewModel；勿先铺满面板。
-                    .fixedSize(horizontal: true, vertical: true)
-                    .reportIslandPanelSize()
-                    // 展开 / 收起切分支：旧内容瞬时移除，新内容只淡入（禁竖向缩放跳动）。
-                    // 仅展开时做入场；收起直接显示待命内容，避免壳已收小后出现一段空黑壳。
-                    // `.id` 让分支切换时重置入场状态；壳宽高仍由外层双 frame 驱动。
-                    .modifier(
-                        IslandContentReveal(
-                            animationSpeed: settings.animationSpeed,
-                            enabled: isExpandedHere
-                        )
-                    )
-                    .id(contentShowsExpanded)
-                    // 圆岛 / 双槽：内容压过 AppKit OpaqueFill，避免只见黑底不见图标。
-                    .zIndex(usesNotchRightOrb || usesDualFlushChrome ? 2 : 0)
-                }
-            }
-            // 双 `.frame` 分轴（先高后宽）：同 frame 写宽高会并轨，一轴盖掉另一轴。
-            // 壳展开/收起由 animateShell 里的显式 withAnimation 驱动（`.animation(value:)` 在本宿主下不生效）。
-            .frame(height: shellHeight, alignment: .top)
-            .frame(width: shellWidth, alignment: .top)
-            .animation(.easeOut(duration: 0.18), value: shelfDropSession.isActive)
-            .modifier(IslandOuterClipModifier(
-                enabled: appliesOuterClipShape,
-                shape: shape
-            ))
-            // 整壳 scale 恒 1（含胶囊）；禁 scale 冒充竖向跳动。
-            .scaleEffect(
-                IslandMotion.shellScale(
-                    isExpanded: isExpandedHere,
-                    isCapsule: overlayUsesCapsule
-                ),
-                anchor: .top
-            )
-            // 圆岛：先裁圆再右偏，避免 clip 吃掉偏移后的可视区。
-            .offset(x: panelHorizontalOffset)
-            // 磁吸开启时：整岛接收文件 → 隔空传送（无货架暂存）。
-            .onDrop(of: [.fileURL], isTargeted: $shelfDropTargeted) { providers in
-                guard shelfDropEnabled else { return false }
-                if shelfDropSession.isActive {
-                    AppLog.debug("Shelf", "整岛兜底隔空传送", [
-                        "providers": providers.count
-                    ])
-                } else {
-                    AppLog.info("Shelf", "整岛接收拖入（隔空传送）", [
-                        "providers": providers.count,
-                        "expanded": isExpandedHere,
-                        "page": runtime.activeID ?? "nil"
-                    ])
-                }
-                return ShelfDropStagingView.ingestAirDrop(providers: providers)
-            }
-        }
+        return shellStack
+        // 根视图必须撑满浮层窗并顶对齐：壳固定尺寸，宿主只会把它居中，
+        // 少了这一层岛会掉到窗口竖向中心（实测离屏顶 176pt）。
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // 窗体贴进刘海：必须忽略安全区，否则内容被顶到刘海下沿，翼/圆岛与刘海之间出现缺口。
         .ignoresSafeArea()
@@ -550,6 +672,13 @@ struct IslandContentView: View {
         .environment(\.islandNotchHeight, overlayNotchHeight)
         .environment(\.islandNotchWidth, overlayNotchWidth)
         .environment(\.islandUsesCapsulePresentation, overlayUsesCapsule)
+        // 待命小岛 / tip 的展开态唯一入口：指针落在本屏岛壳上（按钮出现 + 壳加宽）。
+        // 独立 modifier：根 body 修饰链过长时编译器无法在合理时间内完成类型检查。
+        .modifier(IslandHoverStandbyModifier(
+            pointerInside: overlayPointerInside,
+            wingSide: overlayPointerWingSide,
+            onChange: handlePointerInsideChange
+        ))
         // 展开/收起宽高只绑在上方 shell frame；此处禁再绑 panelSize（会并轨）。
         // 待命形态（双翼等）才走 morph。冷启动约 1.5s 内 morph=nil。
         .animation(shellMorphAnimation, value: shellMorphSignature)
@@ -576,42 +705,13 @@ struct IslandContentView: View {
             activeID: runtime.activeID
         ))
         .onAppear {
-            if overlayUsesCapsule {
-                AppLog.warn("Island", "胶囊浮层内容 appear", [
-                    "hideFlag": overlayHidesIdleVisual,
-                    "idleEmpty": capsuleIdleEmpty,
-                    "draw": drawsIslandChrome,
-                    "expanded": isExpandedHere,
-                    "media": showsMediaCompactStandby,
-                    "focus": focusTimer.showsCompactStandby,
-                    "download": showsDownloadCompactStandby,
-                    "notice": noticeCenter.slots.hasNoticePayload,
-                    "panelW": Int(bodySize.width),
-                    "panelH": Int(bodySize.height)
-                ])
-            }
+            logCapsuleShellAppear()
         }
         .onChange(of: drawsIslandChrome) { _, draw in
-            guard overlayUsesCapsule else { return }
-            AppLog.warn("Island", "胶囊绘制开关变化", [
-                "draw": draw,
-                "hideFlag": overlayHidesIdleVisual,
-                "idleEmpty": capsuleIdleEmpty,
-                "expanded": isExpandedHere,
-                "media": showsMediaCompactStandby,
-                "focus": focusTimer.showsCompactStandby,
-                "download": showsDownloadCompactStandby,
-                "notice": noticeCenter.slots.hasNoticePayload
-            ])
+            logCapsuleDrawChange(draw)
         }
         .onChange(of: shellMorphSignature) { _, next in
-            AppLog.info("Island", "壳层形态切换", [
-                "morph": next,
-                "expanded": isExpandedHere,
-                "capsule": overlayUsesCapsule,
-                "panelW": Int(bodySize.width),
-                "panelH": Int(bodySize.height)
-            ])
+            logShellMorphChange(next)
         }
         .onChange(of: isExpandedHere) { _, expanded in
             AppLog.warn("Island", expanded ? "本屏展开撑开" : "本屏收起收回", [
@@ -643,93 +743,15 @@ struct IslandContentView: View {
                 && !viewModel.isHiddenForFullscreen
                 && viewModel.isVisibleOnDisplay
         )
-            .onPreferenceChange(IslandPanelSizeKey.self) { size in
-            // 收起待命宽高只认 compactSize（syncCompactPanelSizeIfNeeded）；
-            // Preference 若缩窄，窗框会裁掉正计时左侧时分与右侧结束钮。
-            guard isExpandedHere else { return }
-            guard size.width > 1, size.height > 1 else { return }
-            var resolved = size
-            // A / 翼 tip：高度锁死音乐收起高，Preference 不得因旧底距叠层把岛抬出刘海。
-            let focusCompletedWing =
-                runtime.activeID == FocusTimerWidget.manifest.id
-                && focusTimer.phase == .completed
-            if noticeCenter.slots.anyUsesNotchWingChrome, !focusCompletedWing {
-                let prepared = IslandChrome.preparedWingTipPanelSize(
-                    notchWidth: overlayNotchWidth,
-                    notchHeight: overlayNotchHeight,
-                    wingWidth: noticeCenter.slots.wingTipPreparedWingWidth,
-                    isCapsulePresentation: overlayUsesCapsule
-                )
-                if resolved.height > prepared.height + 0.5 {
-                    AppLog.warn("Island", "翼 tip Preference 已按音乐收起高钳制", [
-                        "prefH": Int(resolved.height),
-                        "capH": Int(prepared.height),
-                        "notchH": Int(overlayNotchHeight)
-                    ])
-                    resolved = CGSize(width: resolved.width, height: prepared.height)
-                }
-            }
-            // 番茄：高度始终不低于态下限；宽度仅终局抬升（选时等由内容测量，避免右侧虚空）。
-            if runtime.activeID == FocusTimerWidget.manifest.id {
-                let floor = FocusTimerContentSize.panelSize(
-                    phase: focusTimer.phase,
-                    notchHeight: overlayNotchHeight,
-                    notchWidth: overlayNotchWidth
-                )
-                let floorWidth = FocusTimerContentSize.shouldFloorWidth(phase: focusTimer.phase)
-                // 终局：宽高都不得低于下限（矮框会把备注裁出可点区）。
-                let needFloorWidth = floorWidth && resolved.width + 0.5 < floor.width
-                let needFloorHeight = resolved.height + 0.5 < floor.height
-                if needFloorWidth || needFloorHeight {
-                    AppLog.warn("Island", "番茄 Preference 已按下限校正", [
-                        "prefW": Int(resolved.width),
-                        "prefH": Int(resolved.height),
-                        "floorW": Int(floor.width),
-                        "floorH": Int(floor.height),
-                        "floorWidth": floorWidth,
-                        "phase": focusTimer.phase.rawValue
-                    ])
-                    resolved = CGSize(
-                        width: floorWidth ? max(resolved.width, floor.width) : resolved.width,
-                        height: max(resolved.height, floor.height)
-                    )
-                }
-            }
-            // 媒体：Preference 若报到无 chrome 内容高，会在 shrink 窗口压矮面板并裁底栏/角钮。
-            if runtime.activeID == MediaNowPlayingWidget.manifest.id
-                || runtime.activeID == LiveIslandGate.mediaID
-            {
-                let floored = MediaExpandedContentSize.resolvedPreferenceSize(
-                    resolved,
-                    isCapsule: overlayUsesCapsule,
-                    notchHeight: overlayNotchHeight
-                )
-                if floored.height + 0.5 > resolved.height
-                    || floored.width + 0.5 > resolved.width
-                {
-                    AppLog.warn("Island", "媒体 Preference 已按下限校正", [
-                        "prefW": Int(resolved.width),
-                        "prefH": Int(resolved.height),
-                        "floorW": Int(floored.width),
-                        "floorH": Int(floored.height),
-                        "capsule": overlayUsesCapsule
-                    ])
-                    resolved = floored
-                }
-            }
-            viewModel.applyMeasuredPanelSize(resolved)
-        }
+        .modifier(IslandMeasurementReader(
+            panelSize: viewModel.panelSize,
+            onPanelSize: handleMeasuredPanelSize,
+            onPanelSizeChange: replayMeasuredPanelSizeIfNeeded,
+            onWingLeft: handleWingLeftWidth,
+            onWingRight: handleWingRightWidth
+        ))
         .onAppear {
-            contentShowsExpanded = isExpandedHere
-            shellWidth = bodySize.width
-            shellHeight = bodySize.height
-            shellMotion.onFrame = { w, h in
-                shellWidth = w
-                shellHeight = h
-            }
-            shellMotion.snap(width: shellWidth, height: shellHeight)
-            syncCompactPanelSizeIfNeeded()
-            scheduleLaunchShellMorphUnlock()
+            handleShellAppear()
         }
         .onDisappear {
             shellMotion.stop()
@@ -741,85 +763,325 @@ struct IslandContentView: View {
             syncCompactPanelSizeIfNeeded()
         }
         .onChange(of: focusTimerSettings.extendStepMinutes) { _, minutes in
-            // 顺延档变更时允许缩宽 / 加宽，否则 panelSize 只升不降会卡在旧宽。
-            viewModel.allowPanelShrink(for: 0.6, reason: "focusExtendStep")
-            syncCompactPanelSizeIfNeeded()
-            AppLog.info("FocusTimer", "待命岛宽随顺延步长刷新", [
-                "minutes": minutes,
-                "width": Int(NotchGeometry.focusTimerStandbyWidth(extendStepMinutes: minutes))
-            ])
+            handleExtendStepMinutesChange(minutes)
         }
         .onChange(of: focusTimer.snapshot.elapsedSeconds) { oldElapsed, elapsed in
-            guard focusTimer.snapshot.isCountUp else { return }
-            // 仅跨过「出小时」档才改岛宽；禁止每秒 allowPanelShrink（会穿透抖动 + 待命钮点空）。
-            let wasHours = FocusTimerFormatting.countUpShowsHours(oldElapsed)
-            let nowHours = FocusTimerFormatting.countUpShowsHours(elapsed)
-            guard wasHours != nowHours else { return }
-            viewModel.allowPanelShrink(for: 0.6, reason: "focusCountUpHours")
-            syncCompactPanelSizeIfNeeded()
-            AppLog.info("FocusTimer", "正计时岛宽随小时档切换", [
-                "elapsed": elapsed,
-                "hours": nowHours,
-                "width": Int(
-                    NotchGeometry.focusTimerCountUpStandbyWidth(
-                        elapsedSeconds: elapsed,
-                        notchWidth: overlayNotchWidth
-                    )
-                )
-            ])
+            handleCountUpElapsedChange(oldElapsed: oldElapsed, elapsed: elapsed)
         }
         .onChange(of: showsMediaCompactStandby) { _, active in
             syncCompactPanelSizeIfNeeded()
-            AppLog.info("Media", "播放小岛已更新", [
-                "active": active,
-                "playing": nowPlaying.snapshot?.isPlaying ?? false,
-                "title": String((nowPlaying.snapshot?.title ?? "").prefix(24))
-            ])
+            logMediaCompactStandbyChange(active)
         }
         .onChange(of: showsDownloadCompactStandby) { _, active in
             syncCompactPanelSizeIfNeeded()
-            AppLog.info("Download", "下载小岛已更新", [
-                "active": active,
-                "name": downloadSession.pending?.fileName ?? ""
-            ])
+            logDownloadCompactStandbyChange(active)
         }
         .onChange(of: shelfDropTargeted) { _, targeted in
-            let active = targeted && shelfDropEnabled
-            IslandController.shared?.setShelfDropTargeted(active)
-            if active {
-                ControlDeckSettings.shared.focusShelfForDrop()
-                // 进入双舱由 IslandController 轮询（须 fileDrag）；此处不再单独 setActive(true)，
-                // 避免松手后 isTargeted 残影绕过 fileDrag 检查再闪一次。
-            } else if IslandController.shared?.isShelfDragSessionActive != true {
-                ShelfDropSession.shared.setActive(false, reason: "dropUntargeted")
-            }
+            handleShelfDropTargetedChange(targeted)
         }
         .onChange(of: shelfDropEnabled) { _, enabled in
-            if !enabled, shelfDropTargeted {
-                shelfDropTargeted = false
-                IslandController.shared?.setShelfDropTargeted(false)
-                ShelfDropSession.shared.setActive(false, reason: "shelfDisabled")
-            }
+            handleShelfDropEnabledChange(enabled)
         }
         .onChange(of: shelfSettings.magneticDropCaptureEnabled) { _, enabled in
-            if !enabled {
-                ShelfDropSession.shared.setActive(false, reason: "magneticDisabled")
-                AppLog.info("Shelf", "磁吸拖放已关闭，退出双舱态")
-            }
+            handleMagneticDropCaptureChange(enabled)
         }
         .onChange(of: bodySize) { _, size in
             animateShell(to: size)
-            AppLog.debug("Island", "岛尺寸已更新", [
-                "expanded": isExpandedHere,
-                "combo": runtime.isComboPage,
-                "w": size.width,
-                "h": size.height,
-                "shellW": Int(shellWidth),
-                "shellH": Int(shellHeight),
-                "radius": appliedBottomRadius,
-                "theme": settings.theme.rawValue
-            ])
+            logBodySizeChange(size)
         }
+    }
+
+    private func logCapsuleShellAppear() {
+        guard overlayUsesCapsule else { return }
+        AppLog.warn("Island", "胶囊浮层内容 appear", [
+            "hideFlag": overlayHidesIdleVisual,
+            "idleEmpty": capsuleIdleEmpty,
+            "draw": drawsIslandChrome,
+            "expanded": isExpandedHere,
+            "media": showsMediaCompactStandby,
+            "focus": focusTimer.showsCompactStandby,
+            "download": showsDownloadCompactStandby,
+            "notice": noticeCenter.slots.hasNoticePayload,
+            "panelW": Int(bodySize.width),
+            "panelH": Int(bodySize.height)
+        ])
+    }
+
+    private func logCapsuleDrawChange(_ draw: Bool) {
+        guard overlayUsesCapsule else { return }
+        AppLog.warn("Island", "胶囊绘制开关变化", [
+            "draw": draw,
+            "hideFlag": overlayHidesIdleVisual,
+            "idleEmpty": capsuleIdleEmpty,
+            "expanded": isExpandedHere,
+            "media": showsMediaCompactStandby,
+            "focus": focusTimer.showsCompactStandby,
+            "download": showsDownloadCompactStandby,
+            "notice": noticeCenter.slots.hasNoticePayload
+        ])
+    }
+
+    private func logShellMorphChange(_ next: String) {
+        AppLog.info("Island", "壳层形态切换", [
+            "morph": next,
+            "expanded": isExpandedHere,
+            "capsule": overlayUsesCapsule,
+            "panelW": Int(bodySize.width),
+            "panelH": Int(bodySize.height)
+        ])
+    }
+
+    private func handleMeasuredPanelSize(_ size: CGSize) {
+        // 控制器把面板强制写回预备宽后 Preference 不重发，留一份供重放。
+        lastMeasuredPanelSize = size
+        // 收起待命宽高只认 compactSize（syncCompactPanelSizeIfNeeded）；
+        // Preference 若缩窄，窗框会裁掉正计时左侧时分与右侧结束钮。
+        guard isExpandedHere else { return }
+        guard size.width > 1, size.height > 1 else { return }
+        var resolved = size
+        // A / 翼 tip：高度锁死音乐收起高，Preference 不得因旧底距叠层把岛抬出刘海。
+        let focusCompletedWing =
+            runtime.activeID == FocusTimerWidget.manifest.id
+            && focusTimer.phase == .completed
+        if noticeCenter.slots.anyUsesNotchWingChrome, !focusCompletedWing {
+            let prepared = IslandChrome.preparedWingTipPanelSize(
+                notchWidth: overlayNotchWidth,
+                notchHeight: overlayNotchHeight,
+                wingWidth: noticeCenter.slots.wingTipPreparedWingWidth,
+                isCapsulePresentation: overlayUsesCapsule
+            )
+            if resolved.height > prepared.height + 0.5 {
+                AppLog.warn("Island", "翼 tip Preference 已按音乐收起高钳制", [
+                    "prefH": Int(resolved.height),
+                    "capH": Int(prepared.height),
+                    "notchH": Int(overlayNotchHeight)
+                ])
+                resolved = CGSize(width: resolved.width, height: prepared.height)
+            }
+        }
+        // 番茄：高度始终不低于态下限；宽度仅终局抬升（选时等由内容测量，避免右侧虚空）。
+        if runtime.activeID == FocusTimerWidget.manifest.id {
+            let floor = FocusTimerContentSize.panelSize(
+                phase: focusTimer.phase,
+                notchHeight: overlayNotchHeight,
+                notchWidth: overlayNotchWidth
+            )
+            let floorWidth = FocusTimerContentSize.shouldFloorWidth(phase: focusTimer.phase)
+            // 终局：宽高都不得低于下限（矮框会把备注裁出可点区）。
+            let needFloorWidth = floorWidth && resolved.width + 0.5 < floor.width
+            let needFloorHeight = resolved.height + 0.5 < floor.height
+            if needFloorWidth || needFloorHeight {
+                AppLog.warn("Island", "番茄 Preference 已按下限校正", [
+                    "prefW": Int(resolved.width),
+                    "prefH": Int(resolved.height),
+                    "floorW": Int(floor.width),
+                    "floorH": Int(floor.height),
+                    "floorWidth": floorWidth,
+                    "phase": focusTimer.phase.rawValue
+                ])
+                resolved = CGSize(
+                    width: floorWidth ? max(resolved.width, floor.width) : resolved.width,
+                    height: max(resolved.height, floor.height)
+                )
+            }
+        }
+        // 媒体：Preference 若报到无 chrome 内容高，会在 shrink 窗口压矮面板并裁底栏/角钮。
+        if runtime.activeID == MediaNowPlayingWidget.manifest.id
+            || runtime.activeID == LiveIslandGate.mediaID
+        {
+            let floored = MediaExpandedContentSize.resolvedPreferenceSize(
+                resolved,
+                isCapsule: overlayUsesCapsule,
+                notchHeight: overlayNotchHeight
+            )
+            if floored.height + 0.5 > resolved.height
+                || floored.width + 0.5 > resolved.width
+            {
+                AppLog.warn("Island", "媒体 Preference 已按下限校正", [
+                    "prefW": Int(resolved.width),
+                    "prefH": Int(resolved.height),
+                    "floorW": Int(floored.width),
+                    "floorH": Int(floored.height),
+                    "capsule": overlayUsesCapsule
+                ])
+                resolved = floored
+            }
+            }
+
+            // 通知在排队但通知页尚未换入（当前仍是空页占位）时，实测宽只剩刘海宽：
+        // 不得把壳缩回刘海宽——否则内容换入后壳层若停在旧尺寸，会只剩一块刘海、内容被裁掉。
+        if noticeCenter.slots.hasNoticePayload,
+           runtime.activeID != SystemWidgetID.islandNotice,
+           resolved.width <= overlayNotchWidth + 0.5
+        {
+            AppLog.warn("Island", "通知页未换入：跳过占位实测", [
+                "page": runtime.activeID ?? "nil",
+                "resolvedW": Int(resolved.width),
+                "notchW": Int(overlayNotchWidth)
+            ])
+            return
+        }
+
+        viewModel.applyMeasuredPanelSize(resolved)
+            #if DEBUG
+            AppLog.warn("IslandGeometry", "内容实测尺寸", [
+                "notchW": Int(overlayNotchWidth),
+                "capsule": overlayUsesCapsule,
+                "activeID": runtime.activeID ?? "nil",
+                "notice": noticeCenter.slots.ids.joined(separator: ","),
+                "transient": runtime.isTransientNoticePage,
+                "dualFlush": noticeCenter.slots.usesDualFlushChrome,
+                "prefW": Int(size.width),
+                "prefH": Int(size.height),
+                "resolvedW": Int(resolved.width),
+                "resolvedH": Int(resolved.height)
+            ])
+            #endif
+    }
+
+    private func replayMeasuredPanelSizeIfNeeded() {
+        // 仅满岛翼 tip 通知：控制器每次重投都会把面板强制写回预备宽，而内容未变故 Preference 不重发；
+        // 实测尺寸仍有效时重放一次，避免壳比内容宽出一圈（外缘 7pt → 13pt）。
+        guard isExpandedHere, noticeCenter.slots.anyUsesNotchWingChrome else { return }
+        let measured = lastMeasuredPanelSize
+        guard measured.width > 1, measured.height > 1 else { return }
+        guard abs(measured.width - viewModel.panelSize.width) > 0.5
+            || abs(measured.height - viewModel.panelSize.height) > 0.5
+        else { return }
+        handleMeasuredPanelSize(measured)
+    }
+
+    private func publishWingAlignment() {
+        overlayWingAlignment?.update(
+            wingNotchAlignmentOffset,
+            left: wingLeftWidth,
+            right: wingRightWidth
+        )
+    }
+
+    private func handleWingLeftWidth(_ width: CGFloat) {
+        wingLeftWidth = width
+        publishWingAlignment()
+    }
+
+    private func handleWingRightWidth(_ width: CGFloat) {
+        wingRightWidth = width
+        publishWingAlignment()
+    }
+
+    private func handleShellAppear() {
+        contentShowsExpanded = isExpandedHere
+        shellWidth = bodySize.width
+        shellHeight = bodySize.height
+        shellMotion.onFrame = { w, h in
+            shellWidth = w
+            shellHeight = h
+            reportShellState(
+                target: bodySize,
+                current: CGSize(width: w, height: h),
+                animating: shellMotion.isAnimating
+            )
+        }
+        shellMotion.snap(width: shellWidth, height: shellHeight)
+        reportShellState(target: bodySize, current: bodySize, animating: false)
+        syncCompactPanelSizeIfNeeded()
+        scheduleLaunchShellMorphUnlock()
+    }
+
+    private func handleExtendStepMinutesChange(_ minutes: Int) {
+        // 顺延档变更时允许缩宽 / 加宽，否则 panelSize 只升不降会卡在旧宽。
+        viewModel.allowPanelShrink(for: 0.6, reason: "focusExtendStep")
+        syncCompactPanelSizeIfNeeded()
+        AppLog.info("FocusTimer", "待命岛宽随顺延步长刷新", [
+            "minutes": minutes,
+            "width": Int(compactSize.width)
+        ])
+    }
+
+    private func handlePointerInsideChange(
+        inside: Bool,
+        side: IslandFlushWingStyle.Side?
+    ) {
+        // 展开态收窄回收缩态时必须允许缩宽（否则 tip 壳会卡在加宽后的尺寸）。
+        viewModel.allowPanelShrink(for: 1.0, reason: "pointerInside")
+        syncCompactPanelSizeIfNeeded()
+        AppLog.warn("Island", inside ? "待命展开态：指针落在岛上" : "待命回落收缩态", [
+            "capsule": overlayUsesCapsule,
+            "wingSide": side.map { $0 == .leading ? "leading" : "trailing" } ?? "none",
+            "panelW": Int(compactSize.width),
+            "shellW": Int(shellWidth)
+        ])
+    }
+
+    private func handleCountUpElapsedChange(oldElapsed: Int, elapsed: Int) {
+        guard focusTimer.snapshot.isCountUp else { return }
+        // 仅跨过「出小时」档才改岛宽；禁止每秒 allowPanelShrink（会穿透抖动 + 待命钮点空）。
+        let wasHours = FocusTimerFormatting.countUpShowsHours(oldElapsed)
+        let nowHours = FocusTimerFormatting.countUpShowsHours(elapsed)
+        guard wasHours != nowHours else { return }
+        viewModel.allowPanelShrink(for: 0.6, reason: "focusCountUpHours")
+        syncCompactPanelSizeIfNeeded()
+        AppLog.info("FocusTimer", "正计时岛宽随小时档切换", [
+            "elapsed": elapsed,
+            "hours": nowHours,
+            "width": Int(compactSize.width)
+        ])
+    }
+
+    private func handleShelfDropEnabledChange(_ enabled: Bool) {
+        if !enabled, shelfDropTargeted {
+            shelfDropTargeted = false
+            IslandController.shared?.setShelfDropTargeted(false)
+            ShelfDropSession.shared.setActive(false, reason: "shelfDisabled")
+        }
+    }
+
+    private func handleShelfDropTargetedChange(_ targeted: Bool) {
+        let active = targeted && shelfDropEnabled
+        IslandController.shared?.setShelfDropTargeted(active)
+        if active {
+            ControlDeckSettings.shared.focusShelfForDrop()
+            // 进入双舱由 IslandController 轮询（须 fileDrag）；此处不再单独 setActive(true)，
+            // 避免松手后 isTargeted 残影绕过 fileDrag 检查再闪一次。
+        } else if IslandController.shared?.isShelfDragSessionActive != true {
+            ShelfDropSession.shared.setActive(false, reason: "dropUntargeted")
+        }
+    }
+
+    private func handleMagneticDropCaptureChange(_ enabled: Bool) {
+        if !enabled {
+            ShelfDropSession.shared.setActive(false, reason: "magneticDisabled")
+            AppLog.info("Shelf", "磁吸拖放已关闭，退出双舱态")
+        }
+    }
+
+    private func logBodySizeChange(_ size: CGSize) {
+        AppLog.debug("Island", "岛尺寸已更新", [
+            "expanded": isExpandedHere,
+            "combo": runtime.isComboPage,
+            "w": size.width,
+            "h": size.height,
+            "shellW": Int(shellWidth),
+            "shellH": Int(shellHeight),
+            "radius": appliedBottomRadius,
+            "theme": settings.theme.rawValue
+        ])
+        #if DEBUG
+        // 宽度校准量测：壳层分配宽 / 刘海 / 胶囊态 / 当前载荷一起落盘。
+        AppLog.warn("IslandGeometry", "岛尺寸已更新", [
+            "notchW": Int(overlayNotchWidth),
+            "notchH": Int(overlayNotchHeight),
+            "capsule": overlayUsesCapsule,
+            "expanded": isExpandedHere,
+            "activeID": runtime.activeID ?? "nil",
+            "notice": noticeCenter.slots.ids.joined(separator: ","),
+            "bodyW": Int(size.width),
+            "bodyH": Int(size.height),
+            "preparedWing": Int(noticeCenter.slots.wingTipPreparedWingWidth),
+            "dualWing": Int(noticeCenter.slots.dualFlushWingWidth),
+            "offsetX": Int(panelHorizontalOffset)
+        ])
+        #endif
     }
 
     /// 展开轴：逐帧驱动——宽用阻尼振子（水平回弹/抖动），高用零回弹贝塞尔。
@@ -868,6 +1130,7 @@ struct IslandContentView: View {
                     "fillSpan": Int(IslandChrome.dualFlushFillSpanWidth(dualBodyWidth: size.width))
                 ])
             }
+            reportShellState(target: size, current: CGSize(width: fromW, height: fromH), animating: true)
             return
         }
 
@@ -882,6 +1145,12 @@ struct IslandContentView: View {
             shellWidth = size.width
             shellHeight = size.height
         }
+        reportShellState(target: size, current: size, animating: false)
+    }
+
+    /// 旁路上报壳状态（不依赖 SwiftUI 失效传播）：控制器据此发现「壳停在旧尺寸 / body 不再重算」。
+    private func reportShellState(target: CGSize, current: CGSize, animating: Bool) {
+        onShellState(target, current, viewModel.panelSize, animating)
     }
 
     /// 收起（含番茄待命）时用几何尺寸；展开交给内容 Preference。
@@ -969,13 +1238,20 @@ struct IslandContentView: View {
         }
     }
 
+    /// 胶囊态单 tip（并成一颗）：morph 签名用；壳宽跟实测贴内容。
+    private var isCapsuleSoloTip: Bool {
+        guard overlayUsesCapsule else { return false }
+        if runtime.isTransientNoticePage { return true }
+        return runtime.activeID == FocusTimerWidget.manifest.id && focusTimer.phase == .completed
+    }
+
     /// 壳层形态签名：变化时走 morph 弹簧（生长/合并），勿与每秒计时绑在一起。
     private var shellMorphSignature: String {
         if usesNotchRightOrb { return "orb" }
         if usesDualFlushChrome {
             return usesDualFlushWithRightOrb ? "dualOrb" : "dual"
         }
-        if capsuleSoloTipBodySize != nil { return "soloTip" }
+        if isCapsuleSoloTip { return "soloTip" }
         if isExpandedHere { return "expanded" }
         if showsMediaFocusCompactDual || showsMediaDownloadCompactDual || showsDownloadFocusCompactDual {
             return "compactDual"
@@ -1000,6 +1276,8 @@ private struct IslandBody: View {
     @ObservedObject private var downloadSession = DownloadCompleteSession.shared
     @Environment(\.islandPalette) private var palette
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+    /// 双翼半岛：指针所在侧（该侧加宽出操作按钮）。
+    @Environment(\.islandHoverWingSide) private var hoverWingSide
 
     /// 专注终局：贴刘海双翼 tip（顶距 0），勿走展开页大顶空。
     private var usesFocusCompletedWingTip: Bool {
@@ -1010,23 +1288,30 @@ private struct IslandBody: View {
     private var usesNotchWingTip: Bool {
         // 会议等通知翼 tip，或专注终局翼 tip；音乐/专注+短 C 走 dualFlush。
         usesFocusCompletedWingTip
-            || (runtime.isTransientNoticePage
+            || (isNoticePageActive
                 && noticeCenter.slots.anyUsesNotchWingChrome)
     }
 
     private var usesDualFlushTip: Bool {
-        runtime.isTransientNoticePage
+        isNoticePageActive
             && noticeCenter.slots.usesDualFlushChrome
     }
 
     private var usesShortBelowNotchTip: Bool {
-        runtime.isTransientNoticePage
+        isNoticePageActive
             && (noticeCenter.current?.usesShortBelowNotchChrome == true) // 遗留短 tip；双槽暂无此态
     }
 
     private var usesNotchRightOrbTip: Bool {
-        runtime.isTransientNoticePage
+        isNoticePageActive
             && noticeCenter.slots.anyUsesNotchRightOrbChrome
+    }
+
+    /// 当前页是否为通知页（瞬时或常驻）：通知 tip 的壳面（翼 tip / 双槽 / 圆岛）判据。
+    /// 常驻提示（会议等）同样走 `system.islandNotice`，但 `isTransientNoticePage` 为假，须一并识别，
+    /// 否则会退回展开 chrome（顶 / 底 inset）把半岛撑成 77pt 高。
+    private var isNoticePageActive: Bool {
+        runtime.isTransientNoticePage || runtime.activeID == SystemWidgetID.islandNotice
     }
 
     private var hidesPageDots: Bool {
@@ -1149,12 +1434,9 @@ private struct IslandBody: View {
                     elapsedText: MediaCompactStandbyView.formatElapsed(snap.elapsed),
                     isPlaying: snap.isPlaying
                 )
-                .padding(.horizontal, 10)
-                // 必须给实宽：父级 fixedSize 下 maxWidth/GeometryReader 易得 0，封面与律动会消失。
-                .frame(
-                    width: NotchGeometry.mediaCompactPanelWidth(notchWidth: notchWidth),
-                    height: compactContentHeight
-                )
+                // 内容贴内容排布（行内已留刘海侧 2pt），外缘统一 `contentHorizontal`；壳宽同口径公式。
+                .padding(.horizontal, IslandChrome.contentHorizontal)
+                .frame(height: compactContentHeight)
                 // 悬停展开由 IslandController；点按保留给辅助功能。
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -1187,17 +1469,6 @@ private struct IslandBody: View {
         {
             residentDualNotchRow(left: left, right: right)
         } else {
-            let standbyW: CGFloat = {
-                if focusTimer.snapshot.isCountUp {
-                    return NotchGeometry.focusTimerCountUpStandbyWidth(
-                        elapsedSeconds: focusTimer.snapshot.elapsedSeconds,
-                        notchWidth: notchWidth
-                    )
-                }
-                return NotchGeometry.focusTimerStandbyWidth(
-                    extendStepMinutes: focusTimerSettings.extendStepMinutes
-                )
-            }()
             FocusTimerStandbyView(
                 snapshot: focusTimer.snapshot,
                 extendStepMinutes: focusTimerSettings.extendStepMinutes,
@@ -1205,10 +1476,9 @@ private struct IslandBody: View {
                 onFinishEarly: { FocusTimerSession.shared.finishEarly() },
                 onTogglePause: { FocusTimerSession.shared.toggleCountUpPause() }
             )
-            .frame(
-                width: standbyW,
-                height: compactContentHeight
-            )
+            // 内容贴内容排布（行内已留刘海侧 2pt），外缘统一 `contentHorizontal`；壳宽同口径公式。
+            .padding(.horizontal, IslandChrome.contentHorizontal)
+            .frame(height: compactContentHeight)
         }
     }
 
@@ -1218,7 +1488,16 @@ private struct IslandBody: View {
         left: IslandNoticeLayoutSide,
         right: IslandNoticeLayoutSide
     ) -> some View {
-        IslandDualNotchWingRow(wingWidth: noticeCenter.slots.dualFlushWingWidth) {
+        let wings = IslandHoverExpandedMetrics.dualWingWidths(
+            base: noticeCenter.slots.dualFlushWingWidth,
+            layout: noticeCenter.slots.resolvedLayout,
+            hoverSide: hoverWingSide,
+            context: IslandHoverExpandedMetrics.Context.current()
+        )
+        IslandDualNotchWingRow(
+            wingWidth: wings.leading,
+            trailingWingWidth: wings.trailing
+        ) {
             residentDualSideView(left, flushSide: .leading)
         } right: {
             residentDualSideView(right, flushSide: .trailing)
@@ -1278,17 +1557,10 @@ private struct IslandBody: View {
         {
             residentDualNotchRow(left: left, right: right)
         } else {
-            // 仅下载：全岛；宽与壳 compactSize 一致，高=收起壳高，行垂直居中（禁顶对齐进盲区）。
-            let width = max(
-                notchWidth * NotchGeometry.compactScale,
-                NotchGeometry.downloadCompactWidth
-            )
+            // 仅下载：全岛；内容贴内容排布（行内已留刘海侧 2pt），外缘统一 `contentHorizontal`。
             DownloadCompactStandbyView(item: item)
-                .frame(
-                    width: width,
-                    height: NotchGeometry.compactPanelHeight(notchHeight: notchHeight),
-                    alignment: .center
-                )
+                .padding(.horizontal, IslandChrome.contentHorizontal)
+                .frame(height: NotchGeometry.compactPanelHeight(notchHeight: notchHeight), alignment: .center)
         }
     }
 

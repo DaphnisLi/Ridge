@@ -12,15 +12,16 @@ enum ControlCenterActions {
         var id: String { rawValue }
     }
 
+    // 四类采集（取色 / 框选文字 / 截屏 / 录屏）**不关控制中心**：用户要采集的往往就是控制台
+    // 本身或别的弹窗。采集期间由 `beginRetainVisibleForCapture` 钉住面板、挡掉点外关闭。
+
     static func beginColorPick() {
         AppLog.info("ControlCenter", "启动取色")
-        ControlCenterPanelController.shared.dismiss(reason: "colorPick")
         ShelfCaptureTools.shared.beginColorPick()
     }
 
     static func beginOCR() {
         AppLog.info("ControlCenter", "启动框选 OCR")
-        ControlCenterPanelController.shared.dismiss(reason: "ocr")
         ShelfCaptureTools.shared.beginOCR()
     }
 
@@ -30,7 +31,6 @@ enum ControlCenterActions {
             return
         }
         AppLog.info("ControlCenter", "启动截屏")
-        ControlCenterPanelController.shared.dismiss(reason: "screenshot")
         ScreenCaptureSession.shared.beginScreenshot()
     }
 
@@ -40,7 +40,6 @@ enum ControlCenterActions {
             return
         }
         AppLog.info("ControlCenter", "启动录屏")
-        ControlCenterPanelController.shared.dismiss(reason: "screenRecord")
         ScreenCaptureSession.shared.beginRecording()
     }
 

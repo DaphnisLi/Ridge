@@ -101,7 +101,7 @@ final class ResourceKeystrokeMonitor: @unchecked Sendable {
 
     @MainActor
     func stop() {
-        flushToStore()
+        flushToStoreNow()
         flushTimer?.invalidate()
         flushTimer = nil
         if let port {
@@ -120,5 +120,16 @@ final class ResourceKeystrokeMonitor: @unchecked Sendable {
         Task { @MainActor in
             ResourceActivityStore.shared.addKeystrokes(n)
         }
+    }
+
+    /// 同步落库（退出 / 停监听时用）：异步 Task 在 `applicationWillTerminate` 里可能来不及跑。
+    @MainActor
+    func flushToStoreNow() {
+        lock.lock()
+        let n = pending
+        pending = 0
+        lock.unlock()
+        guard n > 0 else { return }
+        ResourceActivityStore.shared.addKeystrokes(n)
     }
 }

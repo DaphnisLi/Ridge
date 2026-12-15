@@ -17,7 +17,8 @@ struct MoveReminderNoticeCard: View {
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
-    @State private var isHovering = false
+    /// 指针是否落在本屏岛上（展开态唯一入口）。
+    @Environment(\.islandPointerInside) private var pointerInside
 
     /// 满岛 tip 原琥珀；半块 flush 可同色，但勿改成别的 flush 令牌去带偏满岛。
     private let amber = Color(red: 1.0, green: 0.624, blue: 0.039) // #FF9F0A
@@ -57,9 +58,9 @@ struct MoveReminderNoticeCard: View {
         return min(max(ratio, 0.35), 0.92)
     }
 
-    /// 满岛：悬停后右翼 `30m` → 免打扰（PRODUCT §5.6）。
+    /// 满岛展开态（指针落在岛上）：右翼在 `30m` 外缘追加免打扰钮，壳随内容加宽。
     private var showsMuteMorph: Bool {
-        flushSide == nil && isHovering
+        flushSide == nil && pointerInside
     }
 
     var body: some View {
@@ -68,15 +69,6 @@ struct MoveReminderNoticeCard: View {
                 flushCapsule(side: flushSide)
             } else {
                 fullWingBody
-                    .onHover { hovering in
-                        if isHovering != hovering {
-                            isHovering = hovering
-                            AppLog.debug("MoveReminder", "满岛久坐悬停", [
-                                "hover": hovering,
-                                "morph": showsMuteMorph
-                            ])
-                        }
-                    }
             }
         }
         .accessibilityElement(children: .contain)
@@ -86,45 +78,25 @@ struct MoveReminderNoticeCard: View {
     }
 
     private var fullWingBody: some View {
-        Group {
-            if usesCapsulePresentation {
-                // 无刘海：成簇居中，勿拆成两端大空档。
-                HStack(spacing: 8) {
-                    leftGauge
-                    rightCluster
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                .padding(.horizontal, IslandChrome.contentHorizontal)
-                .frame(height: barHeight)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            } else {
-                // 有刘海：翼内居中（勿贴死刘海）；Row 仍钉死贴刘海侧 1pt 底缝。
-                IslandNotchWingTipRow(
-                    wingWidth: wingWidth,
-                    centerClearWidth: IslandChrome.wingTipCenterClearWidth(
-                        notchWidth: notchWidth,
-                        isCapsulePresentation: false
-                    ),
-                    height: barHeight,
-                    totalWidth: totalWidth,
-                    leftAlignment: compact ? .leading : .center,
-                    rightAlignment: compact ? .trailing : .center
-                ) {
-                    leftGauge
-                } right: {
-                    rightCluster
-                }
-            }
+        // 内容贴刘海侧（2pt）排布；胶囊态并成一颗，中缝 8pt。
+        IslandNotchWingTipRow(
+            centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                notchWidth: notchWidth,
+                isCapsulePresentation: usesCapsulePresentation
+            ),
+            height: barHeight
+        ) {
+            leftGauge
+        } right: {
+            rightCluster
         }
         .contentShape(Rectangle())
         .animation(.easeOut(duration: 0.18), value: showsMuteMorph)
         .onAppear {
             AppLog.debug("MoveReminder", "满岛久坐边距", [
-                "wingW": Int(wingWidth),
                 "notchGap": Int(IslandChrome.wingTipNotchSideGap),
                 "outerH": Int(IslandChrome.contentHorizontal),
-                "capsule": usesCapsulePresentation,
-                "align": "center"
+                "capsule": usesCapsulePresentation
             ])
         }
     }
@@ -146,7 +118,7 @@ struct MoveReminderNoticeCard: View {
             MoveReminderFlushPulseDot(accent: amber)
         }
         if bareWingContent {
-            return AnyView(row.islandBareFlushWingContent())
+            return AnyView(row.islandBareFlushWingContent(side: flushSide ?? .trailing))
         }
         return AnyView(IslandFlushWingCapsule(side: side) { row })
     }
@@ -204,16 +176,12 @@ struct MoveReminderNoticeCard: View {
     }
 
     private var rightCluster: some View {
-        // 有刘海：父级翼内居中；胶囊成簇时由外层 HStack 排。
-        ZStack {
+        // 收缩：仅 `30m`；展开（指针在岛上）：`30m` 外缘追加免打扰钮，壳随内容加宽。
+        HStack(spacing: IslandHoverExpandedMetrics.actionsSpacing) {
             minutesLabel
-                .opacity(showsMuteMorph ? 0 : 1)
-                .scaleEffect(showsMuteMorph ? 0.95 : 1)
-                .allowsHitTesting(!showsMuteMorph)
-            muteButton
-                .opacity(showsMuteMorph ? 1 : 0)
-                .scaleEffect(showsMuteMorph ? 1 : 0.95)
-                .allowsHitTesting(showsMuteMorph)
+            if showsMuteMorph {
+                muteButton
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .trailing : .center)
         .contentShape(Rectangle())

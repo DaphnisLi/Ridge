@@ -19,9 +19,10 @@
 
 | id | 标题 | 次数 | 症状 | 防护 / 测试锚点 |
 |---|---|---|---|---|
-| `island-hover-retention` | 岛悬停热区退化 | ≥12 | 展开后热区缩成刘海/短 tip；下移/拖一半就收；**选时 447×73+stable0 不抬 floor**；**tip 压矮后悬停不恢复**；选时更宽右侧出热区；**音乐展开它页尺寸残留→感应区虚大** | `LockedInvariants` v2（Hover+组件分区；未授权禁改）；媒体展开去残留；`test_lockedInvariants_*` |
+| `island-hover-retention` | 岛悬停热区退化 | ≥13 | 展开后热区缩成刘海/短 tip；下移/拖一半就收；**选时 447×73+stable0 不抬 floor**；**tip 压矮后悬停不恢复**；选时更宽右侧出热区；**音乐展开它页尺寸残留→感应区虚大**；**2026-12-15 待命 / tip 展开态判据吃保展开区（320×160），指针在岛下方 100pt 也被判「落在岛上」→ 按钮凭空出现** | `LockedInvariants` v2（Hover+组件分区；未授权禁改）；媒体展开去残留；**展开态判据贴可见壳 `IslandExpandedPanelPolicy.visibleShellHoverFrame`（只外扩 2pt）**；`test_lockedInvariants_*` / `test_islandHoverRetention_*` |
+| `island-root-rehost-shell-desync` | 根视图原地重投后壳状态与内容脱节 | 2 | 会议 tip 收缩态只剩 179pt 空壳、内容被裁；**待命展开态判据读到旧根上报的过期壳宽（172），指针落在新露出的按钮上被判成离岛、按钮被收走** | 壳状态上报带代数（`IslandOverlaySession.shellGeneration`），旧根一律丢弃；通知排队未换页时跳过占位实测；20Hz 壳自检 + 重建 Hosting 兜底；`test_islandRootRehost_*` |
 | `media-compact-not-resident` | 播放大面板不得常驻 / 右计时翼 morph 误收 | ≥9 | 有曲目即大面板；双翼右翼误开媒体；**未出岛 morph 已收**；**点时长无效**；**离岛 morph 不恢复数字** | 右翼禁开媒体；Controller 钉 morph；离岛清 hover；整翼热区；`test_mediaCompactNotResident_*` |
-| `island-chrome-double-padding` | 岛边距叠两层 | ≥7 | 内容根再加 padding / tip 误用大底距；外设翼叠距；**媒体展开黑底死盯 overlay 快照留下大块下边空** | `IslandChrome.insets`；展开 hugs live VM；`test_islandChromeDoublePadding_*` |
+| `island-chrome-double-padding` | 岛边距叠两层 / 壳宽与内容不同源 | ≥9 | 内容根再加 padding / tip 误用大底距；外设翼叠距；**媒体展开黑底死盯 overlay 快照留下大块下边空**；**2026-12-15 翼 tip 写死翼宽 + 居中 + 抬回预备宽 → 宽度过大/过小/被刘海遮挡；胶囊态待命宽把 2pt 缝加两次多 8pt；左右不等宽时行未对准刘海 → 宽侧伸进刘海被挡；重投写回预备宽 → 壳比内容宽 14pt；半岛双翼内容贴外缘离刘海 24pt** | `IslandChrome.insets`；展开 hugs live VM；**壳宽 = `NotchGeometry.standbyPanelWidth` 与 `IslandNotchWingTipRow` 同源；`wingTipInteractivePanelSize` 恒等；行上报左右实测宽、壳按 `(右 − 左) / 2` 偏移让中空对准刘海；重投后重放实测尺寸；半岛双翼内容贴刘海侧**；`test_islandChromeDoublePadding_*` / `test_compactIsland_*` / `test_islandWingTipRow_reportsSideWidthsForNotchAlignment` |
 | `settings-preview-live-data` | 设置预览用真数据 | ≥2 | 库卡/详情拉实时源；空数据/网络抖时预览难看 | `test_settingsPreviewLiveData_*`：媒体/会议/电量假样张非空 + 股票固定两卡 |
 | `shelf-copied-notice-miss` | 复制成功提示看不见 / 闪一下就没 / 触控板连震 / 音乐时整岛黑 / 半岛左右透 | ≥11 | 取色/框选后看不见；关货架不上岛；hoverEnd 秒收；设置页连震；**播放中复制 DualNotchWingRow+GeoReader 空黑**；**库 sticky 误跳过投递**；**壳弹簧滞后黑底绑 shell→左右透壁纸** | 显式双翼宽高；`Surface.dualFlush` 零 inset；**黑底按 dual body 铺开**；sticky 仍投递 copy；同指纹去抖；`test_shelfCopiedNoticeMiss_*` / dualSlots |
 | `tip-outline-panel` | tip 上角圆/直角反复改 | ≥2 | 会议等 tip 上角与贴顶直角期望不一致 | **真岛**一律 `.panel`；**设置预览**统一 `.capsule`（「已复制」除外）；`test_islandOutline_*` / `test_settingsPreview_usesCapsuleOutline` |
@@ -43,12 +44,23 @@
 | `launch-quiet-tip-flood` | 冷启动刷环境 tip / 晚到接入 tip | 2 | 启动或十余秒内外设接入连弹 | 12s present 静默 + 30s 接入宽限并入已知；`test_islandNoticeBehavior_launchQuiet*` |
 | `download-peninsula-progress-too-tall` | 下载半岛进度不像边缘线 / 未铺满翼宽 | 2 | 底边粗条偏高；进度跟上行 padding 内缩 | 1.5pt 叠翼壳底 overlay 再 clip；`test_downloadPeninsulaProgress_*` |
 | `bottom-sheet-instant-dismiss-on-open` | 点磁贴召唤屏底弹层秒关 / 闪退 | 3 | 底栏闪一下就没；或一点剪贴板整 App SIGSEGV | 禁 `.transient`；松手后再装点外；武装勿 weak 捕获 panel 参数；`test_controlCenter_bottomSheetClearsDock` |
-| `screenshot-settings-window-steals-front` | 截屏时设置窗抢前台 / 自己关掉 / 点击不截屏 | 3 | 设置窗冒到最前；截完设置页自己消失；选区层点了没反应。**切 App 并点击就不抢，只切换不点击就抢** | 选区层 `nonactivatingPanel` + 禁 `NSApp.activate`；`acceptsFirstMouse`；设置窗全程不 orderOut / 不 orderBack；`test_screenshotSettingsWindowStealsFront_*` |
+| `screenshot-settings-window-steals-front` | 截屏时设置窗抢前台 / 自己关掉 / 点击不截屏 | 4 | 设置窗冒到最前；截完设置页自己消失；选区层点了没反应。**切 App 并点击就不抢，只切换不点击就抢**；**2026-12-15 OCR 框选层同根因再现** | 选区层 `nonactivatingPanel` + 禁 `NSApp.activate`；`acceptsFirstMouse`；设置窗全程不 orderOut / 不 orderBack；`test_screenshotSettingsWindowStealsFront_*` / `test_captureClosesPopups_*` |
 | `island-expanded-form-glass-leak` | 收缩态提示被画成展开态玻璃 | 2 | 鼠标不在岛上时弹出的提示（RAM / 会议 / 久坐 / 已复制等）岛底变玻璃；用户明确「只有鼠标移上去展开才是展开态」 | 展开态 = 指针驱动 ∧ 面板高度高于刘海；`IslandOverlaySession.expandedByPointer`；`test_islandExpandedForm_*` |
+| `focus-timer-standby-side-margins` | 计时待命左右边距不对称 / 不统一 | 2 | 左内边距明显大于右；结束圆钮贴下圆角弦；**2026-12-15 待命壳宽与翼 tip 各写一套 padding，与统一口径不一致** | 待命宽统一走 `NotchGeometry.standbyPanelWidth`（外缘 `contentHorizontal`、贴刘海侧 2pt）；`test_focusTimerStandbySideMargins_trailingClearsCorner` |
 
 ---
 
 ## 已记录问题（全量）
+
+### island-root-frame-lost — 岛整体掉到浮层窗竖向中心
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-15 实机量测发现：全部状态岛都不在屏顶，而在屏顶下 176pt）  
+- **症状:** 任何提示 / 待命都不贴刘海，整条岛悬在屏幕顶部下方约 176pt（浮层窗竖向中心）；区域截图量测报「no island found」  
+- **根因倾向:** 把 `body` 里的壳层抽成 `shellStack` 时丢了外层 `ZStack(alignment: .top) { … }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)`：根视图变成固定尺寸（壳宽 × 壳高），`NSHostingView` 只会把根内容**居中**放进 1438×384 的浮层窗，于是岛落在窗中心  
+- **防护:** `IslandContentView.body` 根必须保留 `.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)` 再 `.ignoresSafeArea()`；**禁止**把根直接返回固定尺寸的壳层；离屏挂载测试钉死「根内容撑满宿主 bounds」  
+- **自动化:** `RegressionCatalogTests.test_islandRoot_fillsOverlayWindowTopAligned`  
+- **日志锚点:** `Island`「窗口占位已更新」（w/h）；`IslandGeometry`「岛尺寸已更新」
 
 ### capsule-idle-empty-black — 空闲仍露出空黑岛 / 外接悬停不显
 
@@ -71,14 +83,15 @@
 - **曾缺口（已补 2026-11-13 / 2026-11-24 / 2026-11-27 / 2026-12-01）:** Preference 未到 / 误报矮框；非拖文件误用大接近区；收起右翼贴边穿透；**选时宽于 lastStable**；**宽矮选时 stable=0 不抬 floor**；**tip 压矮后悬停不恢复**；**媒体展开它页大尺寸残留**；**取消保展开几何外扩（Locked v5）**
 - **日志锚点:** `指针离开保展开区，安排收起`（含 retentionW/H）；`通知结束已恢复展开内容尺寸`；`保展开改用稳定面板尺寸`；`媒体展开已去掉它页残留大面板`；`收起后已同步待命面板尺寸`；`选时：点正计时起钟`
 
-### island-chrome-double-padding — 岛边距叠两层
+### island-chrome-double-padding — 岛边距叠两层 / 壳宽与内容不同源
 
 - **recurring:** true  
-- **occurrences:** 7+（通知卡 / 多 widget 反复翻车；2026-11-10 会前提示 tip 根上再叠 nudge；**2026-11-23 外设满岛 tip 卡内再叠 bareContentLeading**；**同日右翼 fixedSize 欠宽，HStack+.frame 居中，左右外缘空一大截**；**同日网络 tip 翼宽硬编码 104 ≠ 壳层预备 98**；**2026-12-01 多屏后媒体展开黑底死盯 overlay 快照，Preference 已缩高仍留下大块下边空**）  
-- **症状:** 下边距过大，左右离岛边过宽，或 tip 误用展开页大底距；**媒体展开控件下大块空黑**  
-- **根因倾向:** 根视图 `.padding(.vertical/.horizontal)` / HTML `px/py` / 翼 tip `nudgeInward` / **满岛翼卡再叠 `bareContentLeading`** 叠 `IslandChrome`；**右翼不占满 `wingWidth` 导致整条居中**；**内容翼宽与 `preparedWingWidth` 不一致**；或未标 `usesNotchWingChrome` 退回 `contentBottom`；**展开 `bodySize` 优先 `overlayPanelSize` 快照而非 live `viewModel.panelSize`**  
-- **防护:** 左右/底只走 `IslandChrome.insets(for:)`；媒体底=`contentBottom`；展开 hugs 跟 Preference/VM；widget/通知卡根视图只排内容；满岛 tip `liveWingWidth == preparedWingWidth`；`bareContentLeading` 仅 dualFlush bare  
-- **自动化:** `RegressionCatalogTests.test_islandChromeDoublePadding_*`（令牌 + surface inset + `peripheralWingTipOuterInsetIsChromeOnly` + `wingTipCardsMatchPreparedWingWidth` + `expandedBodySizePrefersLiveViewModel`）
+- **occurrences:** 9+（通知卡 / 多 widget 反复翻车；2026-11-10 会前提示 tip 根上再叠 nudge；**2026-11-23 外设满岛 tip 卡内再叠 bareContentLeading**；**同日右翼 fixedSize 欠宽，HStack+.frame 居中，左右外缘空一大截**；**同日网络 tip 翼宽硬编码 104 ≠ 壳层预备 98**；**2026-12-01 多屏后媒体展开黑底死盯 overlay 快照，Preference 已缩高仍留下大块下边空**；**2026-12-15 用户实机发现多数灵动岛左右宽度 / 与刘海间距不对（过大、过小、被遮挡）**；**2026-12-15 实测：翼 tip 行左右不等宽时仍把行居中在壳里 → 宽侧伸进刘海被挡（17 个状态）、窄侧离刘海 11–24pt；外设 tip 重投时面板被强制写回预备宽 → 壳比内容宽 14pt；半岛双翼内容贴外缘 → 离刘海 24pt**）  
+- **症状:** 下边距过大，左右离岛边过宽，或 tip 误用展开页大底距；**媒体展开控件下大块空黑**；**翼 tip / 待命小岛 / 半岛双翼：两侧内容离刘海 0.5–106pt 不等、外缘 7–48pt 不等、终局 / 正计时内容被刘海遮挡或掉出下沿、上下不居中**  
+- **根因倾向:** 根视图 `.padding(.vertical/.horizontal)` / HTML `px/py` / 翼 tip `nudgeInward` / **满岛翼卡再叠 `bareContentLeading`** 叠 `IslandChrome`；**右翼不占满 `wingWidth` 导致整条居中**；**内容翼宽与 `preparedWingWidth` 不一致**；或未标 `usesNotchWingChrome` 退回 `contentBottom`；**展开 `bodySize` 优先 `overlayPanelSize` 快照而非 live `viewModel.panelSize`**；**2026-12-15：① 12 个翼 tip 调用点各写死翼宽 / 额外外垫 / `.frame(maxWidth: .infinity)` 居中；② `IslandController` 每 tick 把实测宽抬回预备双翼宽、终局被下限抬到 433；③ 待命壳宽公式（左右 padding 10/16 等）与内容排布不同源；④ 胶囊态 `standbyPanelWidth` 把刘海侧缝加两次，壳比内容宽 8pt；⑤ 行内中空没对准硬件刘海（壳居中于刘海，行却居中于壳）；⑥ 控制器重投通知时强制写回预备宽，而 Preference 不因内容未变重发，实测宽被覆盖；⑦ 半岛双翼 `islandBareFlushWingContent` 把内容贴外缘**  
+- **防护:** 左右/底只走 `IslandChrome.insets(for:)`；媒体底=`contentBottom`；展开 hugs 跟 Preference/VM；widget/通知卡根视图只排内容；**内容按固有宽贴刘海排布，刘海两侧各 2pt（`IslandChrome.wingTipNotchSideGap`）、外缘 `contentHorizontal`；壳宽统一走 `NotchGeometry.standbyPanelWidth`（与 `IslandNotchWingTipRow` 同源，胶囊态只留一道 `capsuleWingTipCenterGap`）；`IslandExpandedPanelPolicy.wingTipInteractivePanelSize` 恒等（不再抬预备宽）；`bareContentPadding(side:)` 按侧别给外缘 / 贴刘海侧；行须上报左右实测宽（`IslandWingLeftWidthKey` / `IslandWingRightWidthKey`），壳按 `(右 − 左) / 2` 偏移并由 `showsWingTipRowContent` 判据防过期值；可点区同步偏移（`IslandWingAlignment`）；翼 tip 通知重投后重放实测尺寸；半岛双翼内容贴刘海侧**  
+- **自动化:** `RegressionCatalogTests.test_islandChromeDoublePadding_*`（令牌 + surface inset + `peripheralWingTipOuterInsetIsChromeOnly` + `wingTipCardsMatchPreparedWingWidth` + `expandedBodySizePrefersLiveViewModel`）、`test_compactIsland_sharedHeightAndMediaWidth`（待命宽同源 + 胶囊态单缝）、`test_focusTimerStandbySideMargins_trailingClearsCorner`、`test_uiStyleLock_flushWingGeometry` / `test_uiStyleLock_islandChromeContent`  
+- **日志锚点:** `IslandGeometry`「岛尺寸已更新 / 内容实测尺寸」（bodyW/bodyH）；`双槽贴刘海内容已布局`
 
 ### settings-preview-live-data — 设置预览用真数据
 
@@ -285,12 +298,24 @@
 ### screenshot-settings-window-steals-front — 截屏时设置窗抢前台 / 自己关掉 / 点击不截屏
 
 - **recurring:** true  
-- **occurrences:** 3（2026-12-13：① 选区层 `NSApp.activate` 把设置窗带到最前；② `hideSettingsBeforeTeardown` 的 `orderOut` + resume 跳过 `orderBack` → 设置页永久消失；③ `makeKey` 早于 `activate` → 选区层拿不到 key、点击无响应）  
+- **occurrences:** 4（2026-12-13：① 选区层 `NSApp.activate` 把设置窗带到最前；② `hideSettingsBeforeTeardown` 的 `orderOut` + resume 跳过 `orderBack` → 设置页永久消失；③ `makeKey` 早于 `activate` → 选区层拿不到 key、点击无响应；**2026-12-15：OCR 框选层仍是普通 panel + `NSApp.activate`，同一根因在框选文字路径再现，见 `capture-closes-popups`**）  
 - **症状:** 设置窗开着、人在别的 App 时按截屏：设置窗冒到最前抢前台 / 截完设置页自己关掉 / 选区层点了没反应不截屏。**关键规律：切到别的 App 并点击其窗口就不抢，只切换不点击就抢**  
 - **根因:** ① 选区层用普通 `NSPanel`，必须 `NSApp.activate(ignoringOtherApps: true)` 才能收事件 —— activate 让 Ridge 变 frontmost，macOS 随之把 regular 级设置窗提到别的 App 窗口之上（`orderBack` 只在本 App 窗口栈内排序、跨 App 无效，压不回去）；② 撤层前 `hideSettingsBeforeTeardown()` 先 `orderOut`，resume 读到 `visibleBefore=false` 跳过 `orderBack` → 窗口永久隐藏（表现为「设置页自己关掉」）；③ `makeKeyAndOrderFront` 在 `NSApp.activate` **之前**执行，App 非 active 时 makeKey 无效 → `keyWindow=nil`，非 key 窗口首击只激活不响应（表现为「点了不截屏」）。规律解释：点击别的 App 会让其窗口真正持 key 且 z-order 在前，只 Cmd+Tab 切换则窗口仍压在 Ridge 设置窗之下  
 - **防护:** 选区层改 `[.borderless, .nonactivatingPanel]` + **禁止** `NSApp.activate`（拿 key、收鼠标都不需要 App active）；`ScreenshotSelectionView.acceptsFirstMouse` 返回 true（App 非 active 也首击直达）；设置窗**全程不动**——不 `orderOut`、不 `orderBack`；`resumeSettingsAfterOverlay` 只在 Ridge 意外仍 active 时 `deactivate` + 点名激活原 App；删掉 `onWillTeardown` / `hideSettingsBeforeTeardown` 两阶段钩子  
 - **相关代码:** `ScreenshotSelectionController.begin` / `teardownUI` / `ScreenshotSelectionWindow`、`MenuBarController.suspendSettingsForOverlay` / `resumeSettingsAfterOverlay`  
-- **自动化:** `test_screenshotSelectionWindow_neverActivatesApp` 钉死选区层 styleMask 含 `nonactivatingPanel` 且 `begin` 源码不含 `NSApp.activate`；设置窗采集前后 `isVisible` 恒 true
+- **自动化:** `test_screenshotSelectionWindow_neverActivatesApp` 钉死选区层 styleMask 含 `nonactivatingPanel` 且 `begin` 源码不含 `NSApp.activate`；设置窗采集前后 `isVisible` 恒 true；`test_captureClosesPopups_captureNeverDismissesOrActivates` 钉死 OCR / 取色路径同样不 activate
+
+### capture-closes-popups — 采集（截屏 / 录屏 / 框选 / 取色）作用于弹窗时弹窗被关闭
+
+- **recurring:** false（同一根因 `NSApp.activate` 已由 `screenshot-settings-window-steals-front` 锚定）  
+- **occurrences:** 1（2026-12-15 用户报告：想给控制台截图，控制台就关了；弹窗、下拉框这类东西也会关）  
+- **症状:** 从控制中心点「框选 / 取色 / 截屏 / 录屏」磁贴，控制中心面板立刻消失；框选文字时其它 App 的弹窗 / 下拉菜单随宿主失活被系统关闭，采集不到想采的内容  
+- **根因:** ① `ControlCenterActions` 四个采集动作显式 `dismiss` 控制中心；② `OCRSelectionWindow` 是普通 panel，`start()` 里 `NSApp.activate(ignoringOtherApps: true)` 让 Ridge 变 frontmost，其它 App 失活 → 弹窗 / 下拉菜单自动关闭  
+- **防护:** 四类采集动作**不 dismiss** 面板，采集期间 `beginRetainVisibleForCapture` 钉住并挡掉点外关闭；OCR 选区层改 `[.borderless, .nonactivatingPanel]` + `acceptsFirstMouse`，只 `orderFrontRegardless`，key 只交给鼠标所在屏窗口，**禁止** `NSApp.activate`；取色路径同样钉住面板且不 activate  
+- **相关代码:** `ControlCenterActions`、`ScreenRegionOCRController`（`OCRSelectionWindow` / `OCRSelectionView`）、`ShelfCaptureTools`、`ControlCenterPanelController.beginRetainVisibleForCapture` / `endRetainVisibleForCapture`  
+- **自动化:** `ControlCenterPanelTests.test_captureClosesPopups_captureNeverDismissesOrActivates`（源码钉死：四个采集动作无 `dismiss`；OCR / 取色路径无 `NSApp.activate`、含 `nonactivatingPanel` + `acceptsFirstMouse` + retain）
+- **日志锚点:** `ControlCenter`「启动取色 / 启动框选 OCR / 启动截屏 / 启动录屏」；`ShelfCapture`「OCR 框选层已显示」；`Overlay`「全屏覆盖层开始 / 结束」
+- **待实机确认:** 颜色取样器（系统 `NSColorSampler`）本身是否让宿主 App 失活；非 Ridge 前台时选区层 `makeKey` 是否仍会让其它 App 的 popover 因失 key 而关
 
 ### island-expanded-form-glass-leak — 收缩态提示被画成展开态玻璃
 
@@ -302,6 +327,39 @@
 - **相关代码:** `IslandController.syncPointerDrivenExpansion` / `expand` / `collapse`、`IslandOverlaySession`、`IslandContentView.wantsExpandedGlass` / `syncContentShowsExpanded`、`IslandExpandedPanelPolicy.isExpandedSizedPanelHeight`  
 - **自动化:** `test_islandExpandedForm_heightPolicy` / `test_islandExpandedForm_glassRequiresPointerDrivenExpansion`  
 - **日志锚点:** `本屏展开态：指针驱动` / `本屏回落收缩态`；`展开态玻璃切换`；`展开瞬间玻璃诊断`（含 `pointer=`）
+
+### island-collapsed-buttons — 收缩态露出操作按钮 / 展开态原地换按钮不加宽
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-15 用户明确：「任何操作按钮都应该在展开态里边，收缩态不应该有任何按钮」「展开态的表现是宽度增加、高度增加或两者同时增加」）  
+- **症状:** 收缩态就能看到 / 点到操作钮（计时结束钮、`+Nm`、暂停、下载「打开」、会议「入会」、RAM 免打扰 / 进程树、久坐免打扰、截屏模式胶囊、录屏「结束」）；部分状态靠原地 morph 换按钮冒充展开，壳宽高不变  
+- **根因:** ① 各卡片自带 `localHover` / 点按揭示逻辑，按钮可见性不跟统一的岛级悬停信号；② 壳宽公式按「恒定含按钮」预留（倒计时右簇恒为芯片+结束钮、正计时展开丢掉时长），按钮出现 / 消失时壳宽不动；③ 控制器可点区镜像与悬停侧翼宽不同源  
+- **防护:** 统一悬停信号 `\.islandPointerInside` / `\.islandHoverWingSide`（`IslandController.syncPointerInside` 按屏结算 → `IslandContentView` 环境键 → 各卡片只读环境）；按钮全部移到展开态，壳宽公式按 `showsActions` 分流（收缩 = 左环 | 右时长；展开 = 信息簇 + 按钮，壳加宽）；双翼悬停只加宽指针所在侧（`IslandHoverExpandedMetrics.dualWingWidths`），可点区镜像同源  
+- **相关代码:** `IslandController.syncPointerInside` / `pointerOnVisibleShell` / `collapsedStandbyPanelSize`、`IslandContentView`（`IslandHoverStandbyModifier`）、`IslandHoverExpandedMetrics`、`NotchGeometry.focusTimerStandbyWidth` / `focusTimerCountUpStandbyWidth` / `downloadStandbyWidth`、`FocusTimerIslandViews` / `DownloadCompactStandbyView` / `MeetingIslandCardView` / `RAMPressureNoticeCard` / `MoveReminderNoticeCard` / `ScreenCaptureTipIslandView`  
+- **自动化:** `test_compactIsland_sharedHeightAndMediaWidth`（收缩 / 展开待命宽分流）、`test_focusTimerStandbySideMargins_trailingClearsCorner`（收缩态不含 `+Nm` 芯片、展开态必须更宽）、`test_islandHoverRetention_visibleShellHoverFrameStaysTight`  
+- **日志锚点:** `待命展开态：指针落在岛上` / `待命回落收缩态`（含 `shellW` / `shellH` / `mouseX` / `mouseY`）
+
+### island-root-rehost-shell-desync — 根视图原地重投后壳状态与内容脱节
+
+- **recurring:** true  
+- **occurrences:** 2（2026-12-15 会议 tip 收缩态偶发只剩 179pt 空壳、内容被裁；同日待命展开态判据读到旧根上报的过期壳宽 172，指针落在新露出的按钮上被判离岛、按钮被收走）  
+- **症状:** 壳停在旧尺寸 / 内容被裁；或指针明明在可见壳上却判成离岛，展开态来回闪  
+- **根因:** `hostingView.rootView` 原地重投发生在 SwiftUI 更新飞行中：新根的 `body` 可能不再重算（壳停在旧尺寸），旧根的壳驱动又仍在跑并继续把自己那份 `bodySize` 写回共享的 `reportedShellTarget`，覆盖当前值  
+- **防护:** ① 壳状态上报带代数（`IslandOverlaySession.shellGeneration`，每次 `makeRoot` / `rebuildHosting` 自增），代数不符一律丢弃；② 通知在排队但通知页未换入、实测宽 ≤ 刘海宽时跳过占位实测；③ 控制器 20Hz `syncShellRenderHealth`：渲染尺寸 ≠ 目标或上报的 VM 尺寸 ≠ 当前 VM 尺寸且未在动效，连续 8 次（≈0.4s）即 `rebuildHosting` 自愈  
+- **相关代码:** `IslandOverlaySession.makeRoot` / `noteShellState` / `rebuildHosting`、`IslandContentView.reportShellState` / `animateShell` / `handleMeasuredPanelSize`、`IslandController.syncShellRenderHealth` / `syncPointerInside`  
+- **自动化:** `test_islandRootRehost_staleGenerationShellReportIsDropped`（旧代数上报必须丢弃）；壳自检兜底为实机验证（同一序列连跑 3 次未触发重建）  
+- **日志锚点:** `待命展开态：指针落在岛上`（`shellW` / `shellH`）；`内容实测尺寸`（`transient` / `dualFlush`）
+
+### focus-insights-stats-lost-on-restart — 「专注与击键」数据重启即丢
+
+- **recurring:** false  
+- **occurrences:** 1（2026-12-15 用户明确：「APP 重新关闭再打开的话，那这个数据就直接就没了，这个是不应该的」）  
+- **症状:** 重启后「专注与击键」页的应用聚焦驻留排行、每 App 击键 / 切换清零；进行中的专注计时（倒计时 / 正计时 / 加时）直接消失  
+- **根因:** ① `ResourceActivityStore.todayAppStats` 只在内存里累加，落盘 `DiskPayload` 未带这份明细；② `FocusTimerSession` 的运行中会话（`startedAt` / 计划 / 暂停）不落盘，退出即丢  
+- **防护:** ① `DiskPayload` 增 `todayAppStatsDayKey` + `todayAppStats`（同日恢复 + `syncLegacyFocusSeconds()`），退出时 `flushAndPersistNow()`（结算当前焦点段 + 取消延迟写 + 同步落盘），击键监听 `flushToStoreNow()` 同步入库；② 运行中会话落 `focusTimer.runningSession.v1`（状态变更即写、滴答每 5s、退出 `persistNow()`），启动 `restorePersistedSessionIfNeeded()` 按墙钟推进；关闭期间已到点则静默结算入库（结束时刻按计划结束点回填），不补弹终局  
+- **相关代码:** `ResourceActivityStore`（`DiskPayload` / `load` / `persist` / `flushAndPersistNow`）、`ResourceKeystrokeMonitor.flushToStoreNow`、`FocusTimerSession`（`PersistedRunningSession` / `persistRunningSession` / `restorePersistedSessionIfNeeded`）、`AppDelegate.applicationWillTerminate`  
+- **自动化:** 落盘 / 恢复为实机验证（倒计时 24:11 重启后仍在、正计时 01:38 → 02:00、关闭期间到点静默入库、`todayApps=3` 恢复）；occurrences=1 不强制单测  
+- **日志锚点:** `FocusTimer`「恢复倒计时会话 / 恢复正计时会话 / 恢复会话已到点：静默结算入库」（含 `wallDelta`）；`ResourceMonitor`「活动数据已加载」（`todayApps`）
 
 ### island-family-presence — 提示/实况/面板上岛与悬停展开
 
@@ -443,15 +501,15 @@
 - **相关代码:** `OnboardingController`、`IslandController.demoteIslandInteractionIfNeeded`、`AppDelegate`  
 - **自动化:** 不强制（occurrences=1）
 
-### focus-timer-standby-side-margins — 计时待命左右边距不对称
+### focus-timer-standby-side-margins — 计时待命左右边距不对称 / 不统一
 
-- **recurring:** false  
-- **occurrences:** 1（2026-11-24：正计时满岛左环离边过远、右结束钮贴圆角）  
-- **症状:** 左内边距明显大于右；结束圆钮贴下圆角弦  
-- **根因倾向:** 对称 `horizontal=14`；环/勾有字形内白、圆钮实心外缘 + 下圆角裁切，视觉右更贴  
-- **防护:** `focusTimerStandbyLeadingPadding=10`（对齐媒体）、`TrailingPadding=16`；终局右翼回车略收 trailing  
-- **相关代码:** `NotchGeometry.focusTimerStandbyLeadingPadding`、`FocusTimerStandbyView.fullStandbyBody`  
-- **自动化:** 不强制；`test_focusTimerStandbySideMargins_trailingClearsCorner`
+- **recurring:** true  
+- **occurrences:** 2（2026-11-24：正计时满岛左环离边过远、右结束钮贴圆角；**2026-12-15：待命壳宽与翼 tip 各写一套 padding（左 10 / 右 16 等），与统一口径不一致，改为同源公式**）  
+- **症状:** 左内边距明显大于右；结束圆钮贴下圆角弦；待命壳宽与内容排布不同源（岛比内容宽或内容被裁）  
+- **根因倾向:** 对称 `horizontal=14`；环/勾有字形内白、圆钮实心外缘 + 下圆角裁切，视觉右更贴；**壳宽公式与 `IslandNotchWingTipRow` 各自维护**  
+- **防护:** **待命宽统一走 `NotchGeometry.standbyPanelWidth`（外缘 `contentHorizontal`、贴刘海侧 2pt；胶囊态一道 8pt 中缝）**；`focusTimerStandbyWidth` / `focusTimerCountUpStandbyWidth` 按文案固有宽（`IslandTextMetrics`）算左右簇；悬停换内容时岛宽跟内容变  
+- **相关代码:** `NotchGeometry.standbyPanelWidth` / `focusTimer*StandbyWidth`、`FocusTimerStandbyView.fullStandbyBody`、`IslandFlushWingStyle.IslandNotchWingTipRow`  
+- **自动化:** `test_focusTimerStandbySideMargins_trailingClearsCorner`、`test_compactIsland_sharedHeightAndMediaWidth`
 
 ### focus-completed-countup-duration-wrong — 正计时终局时长进位成 1h 12m
 

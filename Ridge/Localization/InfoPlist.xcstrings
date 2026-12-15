@@ -9,6 +9,66 @@
             "state": "translated",
             "value": "Ridge 需要读取日历，以便在灵动岛显示即将开始的会议倒计时，并提供一键入会。日历数据仅在本机处理。"
           }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge needs access to your calendars to show countdowns for upcoming meetings in the Dynamic Island and let you join with one click. Calendar data is processed only on this Mac."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge 需要讀取日曆，以便在動態島顯示即將開始的會議倒數計時，並提供一鍵入會。日曆資料僅在本機處理。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge はカレンダーにアクセスして、間もなく始まる会議のカウントダウンをダイナミックアイランドに表示し、ワンクリックで参加できるようにします。カレンダーのデータはこの Mac 内でのみ処理されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge는 캘린더에 접근하여 곧 시작되는 회의의 카운트다운을 다이나믹 아일랜드에 표시하고 원클릭으로 참여할 수 있게 합니다. 캘린더 데이터는 이 Mac에서만 처리됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge benötigt Zugriff auf deine Kalender, um Countdowns für anstehende Meetings in der Dynamic Island anzuzeigen und die Teilnahme mit einem Klick zu ermöglichen. Kalenderdaten werden nur auf diesem Mac verarbeitet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge a besoin d’accéder à vos calendriers pour afficher le compte à rebours des prochaines réunions dans la Dynamic Island et permettre de les rejoindre en un clic. Les données de calendrier sont traitées uniquement sur ce Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge necesita acceder a tus calendarios para mostrar la cuenta regresiva de las próximas reuniones en la Dynamic Island y permitirte unirte con un clic. Los datos del calendario se procesan solo en este Mac."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Ridge precisa acessar seus calendários para mostrar a contagem regressiva das próximas reuniões na Dynamic Island e permitir entrar com um clique. Os dados do calendário são processados apenas neste Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge нужен доступ к календарям, чтобы показывать обратный отсчёт до предстоящих встреч в Dynamic Island и позволять присоединяться одним нажатием. Данные календаря обрабатываются только на этом Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge ha bisogno di accedere ai tuoi calendari per mostrare il conto alla rovescia delle prossime riunioni nella Dynamic Island e permetterti di partecipare con un clic. I dati del calendario vengono elaborati solo su questo Mac."
+          }
         }
       }
     },
@@ -19,6 +79,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ridge 需要读取日历，以便在灵动岛显示即将开始的会议倒计时，并提供一键入会。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge needs access to your calendars to show countdowns for upcoming meetings in the Dynamic Island and let you join with one click."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge 需要讀取日曆，以便在動態島顯示即將開始的會議倒數計時，並提供一鍵入會。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge はカレンダーにアクセスして、間もなく始まる会議のカウントダウンをダイナミックアイランドに表示し、ワンクリックで参加できるようにします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge는 캘린더에 접근하여 곧 시작되는 회의의 카운트다운을 다이나믹 아일랜드에 표시하고 원클릭으로 참여할 수 있게 합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge benötigt Zugriff auf deine Kalender, um Countdowns für anstehende Meetings in der Dynamic Island anzuzeigen und die Teilnahme mit einem Klick zu ermöglichen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge a besoin d’accéder à vos calendriers pour afficher le compte à rebours des prochaines réunions dans la Dynamic Island et permettre de les rejoindre en un clic."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge necesita acceder a tus calendarios para mostrar la cuenta regresiva de las próximas reuniones en la Dynamic Island y permitirte unirte con un clic."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Ridge precisa acessar seus calendários para mostrar a contagem regressiva das próximas reuniões na Dynamic Island e permitir entrar com um clique."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge нужен доступ к календарям, чтобы показывать обратный отсчёт до предстоящих встреч в Dynamic Island и позволять присоединяться одним нажатием."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge ha bisogno di accedere ai tuoi calendari per mostrare il conto alla rovescia delle prossime riunioni nella Dynamic Island e permetterti di partecipare con un clic."
           }
         }
       }
@@ -31,6 +151,66 @@
             "state": "translated",
             "value": "Ridge 需要屏幕录制权限以通过系统音频接口调节其它 App 的音量；不会录制或保存屏幕画面。"
           }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge needs Screen Recording permission to adjust the volume of other apps through the system audio interface. Your screen is never recorded or saved."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge 需要螢幕錄影權限，以透過系統音訊介面調整其他 App 的音量；不會錄製或儲存螢幕畫面。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge はシステムオーディオインターフェイス経由で他の App の音量を調整するために、画面収録の許可が必要です。画面を収録・保存することはありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge는 시스템 오디오 인터페이스를 통해 다른 App의 음량을 조절하기 위해 화면 녹화 권한이 필요합니다. 화면을 녹화하거나 저장하지 않습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge benötigt die Berechtigung „Bildschirmaufnahme“, um die Lautstärke anderer Apps über die Systemaudioschnittstelle anzupassen. Der Bildschirm wird weder aufgenommen noch gespeichert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge a besoin de l’autorisation d’enregistrement de l’écran pour régler le volume des autres apps via l’interface audio du système. L’écran n’est jamais enregistré ni sauvegardé."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge necesita el permiso de grabación de pantalla para ajustar el volumen de otras apps mediante la interfaz de audio del sistema. Nunca se graba ni se guarda la pantalla."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Ridge precisa da permissão de gravação de tela para ajustar o volume de outros apps pela interface de áudio do sistema. A tela nunca é gravada nem salva."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge требуется разрешение на запись экрана, чтобы регулировать громкость других приложений через системный аудиоинтерфейс. Экран не записывается и не сохраняется."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge ha bisogno dell’autorizzazione per la registrazione schermo per regolare il volume delle altre app tramite l’interfaccia audio di sistema. Lo schermo non viene mai registrato né salvato."
+          }
         }
       }
     },
@@ -41,6 +221,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ridge 需要蓝牙权限以读取附近 iPhone / iPad、已连接耳机与键鼠等设备的电量，并在控制台中显示。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge needs Bluetooth permission to read the battery level of nearby iPhone and iPad devices, connected headphones, keyboards and mice, and show them in Control Center."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge 需要藍牙權限，以讀取附近 iPhone / iPad、已連接耳機與鍵盤滑鼠等裝置的電量，並在控制中心中顯示。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge は近くの iPhone / iPad、接続中のヘッドホンやキーボード、マウスなどのバッテリー残量を読み取り、コントロールセンターに表示するために、Bluetooth の許可が必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge는 가까운 iPhone / iPad, 연결된 헤드폰과 키보드·마우스 등의 배터리 잔량을 읽어 제어 센터에 표시하기 위해 Bluetooth 권한이 필요합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge benötigt die Bluetooth-Berechtigung, um den Akkustand von iPhone und iPad in der Nähe sowie von verbundenen Kopfhörern, Tastaturen und Mäusen zu lesen und im Kontrollzentrum anzuzeigen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge a besoin de l’autorisation Bluetooth pour lire le niveau de batterie des iPhone et iPad à proximité, des écouteurs, claviers et souris connectés, et les afficher dans le Centre de contrôle."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge necesita el permiso de Bluetooth para leer el nivel de batería de los iPhone y iPad cercanos, así como de auriculares, teclados y ratones conectados, y mostrarlos en el Centro de control."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Ridge precisa da permissão de Bluetooth para ler o nível de bateria de iPhones e iPads próximos, além de fones, teclados e mouses conectados, e exibi-los na Central de Controle."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge требуется разрешение на Bluetooth, чтобы считывать заряд аккумуляторов ближайших iPhone и iPad, подключённых наушников, клавиатур и мышей и показывать их в Пункте управления."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge ha bisogno dell’autorizzazione Bluetooth per leggere il livello della batteria di iPhone e iPad vicini, di cuffie, tastiere e mouse collegati, e mostrarli nel Centro di controllo."
           }
         }
       }
@@ -53,6 +293,66 @@
             "state": "translated",
             "value": "Ridge 需要控制「系统设置」以打开蓝牙面板，便于管理外设连接。"
           }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge needs to control System Settings to open the Bluetooth pane, so you can manage accessory connections."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge 需要控制「系統設定」以開啟藍牙面板，方便管理外接裝置連線。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge は周辺機器の接続を管理するために、「システム設定」を操作して Bluetooth パネルを開く必要があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge는 주변 기기 연결을 관리할 수 있도록 “시스템 설정”을 제어하여 Bluetooth 패널을 열어야 합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge muss die Systemeinstellungen steuern, um den Bluetooth-Bereich zu öffnen und so Zubehörverbindungen zu verwalten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge doit contrôler les Réglages Système pour ouvrir la sous-fenêtre Bluetooth et faciliter la gestion des connexions d’accessoires."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge necesita controlar Configuración del Sistema para abrir el panel de Bluetooth y facilitar la gestión de las conexiones de accesorios."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Ridge precisa controlar os Ajustes do Sistema para abrir o painel de Bluetooth e facilitar o gerenciamento das conexões de acessórios."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge необходимо управлять «Системными настройками», чтобы открывать панель Bluetooth и управлять подключениями аксессуаров."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge deve controllare Impostazioni di Sistema per aprire il pannello Bluetooth e gestire le connessioni degli accessori."
+          }
         }
       }
     },
@@ -64,6 +364,66 @@
             "state": "translated",
             "value": "Ridge 需要定位权限以读取当前 Wi‑Fi 名称并显示在灵动岛提示中；不会用于追踪位置。"
           }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge needs Location permission to read the current Wi‑Fi network name and show it in Dynamic Island alerts. Your location is never tracked."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge 需要定位權限，以讀取目前 Wi‑Fi 名稱並顯示在動態島提示中；不會用於追蹤位置。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge は現在の Wi‑Fi 名を読み取り、ダイナミックアイランドの通知に表示するために、位置情報の許可が必要です。位置の追跡には使用しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge는 현재 Wi‑Fi 이름을 읽어 다이나믹 아일랜드 알림에 표시하기 위해 위치 권한이 필요합니다. 위치를 추적하는 데 사용하지 않습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge benötigt die Standortberechtigung, um den Namen des aktuellen WLAN zu lesen und in Hinweisen der Dynamic Island anzuzeigen. Dein Standort wird nicht nachverfolgt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge a besoin de l’autorisation de localisation pour lire le nom du réseau Wi‑Fi actuel et l’afficher dans les alertes de la Dynamic Island. Votre position n’est jamais suivie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge necesita el permiso de ubicación para leer el nombre de la red Wi‑Fi actual y mostrarlo en los avisos de la Dynamic Island. Nunca se rastrea tu ubicación."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Ridge precisa da permissão de localização para ler o nome da rede Wi‑Fi atual e exibi-lo nos alertas da Dynamic Island. Sua localização nunca é rastreada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge требуется разрешение на определение местоположения, чтобы считывать имя текущей сети Wi‑Fi и показывать его в уведомлениях Dynamic Island. Ваше местоположение не отслеживается."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge ha bisogno dell’autorizzazione per la posizione per leggere il nome della rete Wi‑Fi attuale e mostrarlo negli avvisi della Dynamic Island. La tua posizione non viene mai tracciata."
+          }
         }
       }
     },
@@ -74,6 +434,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ridge 需要定位权限以读取当前 Wi‑Fi 名称并显示在灵动岛提示中；不会用于追踪位置。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge needs Location permission to read the current Wi‑Fi network name and show it in Dynamic Island alerts. Your location is never tracked."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge 需要定位權限，以讀取目前 Wi‑Fi 名稱並顯示在動態島提示中；不會用於追蹤位置。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge は現在の Wi‑Fi 名を読み取り、ダイナミックアイランドの通知に表示するために、位置情報の許可が必要です。位置の追跡には使用しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge는 현재 Wi‑Fi 이름을 읽어 다이나믹 아일랜드 알림에 표시하기 위해 위치 권한이 필요합니다. 위치를 추적하는 데 사용하지 않습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge benötigt die Standortberechtigung, um den Namen des aktuellen WLAN zu lesen und in Hinweisen der Dynamic Island anzuzeigen. Dein Standort wird nicht nachverfolgt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge a besoin de l’autorisation de localisation pour lire le nom du réseau Wi‑Fi actuel et l’afficher dans les alertes de la Dynamic Island. Votre position n’est jamais suivie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge necesita el permiso de ubicación para leer el nombre de la red Wi‑Fi actual y mostrarlo en los avisos de la Dynamic Island. Nunca se rastrea tu ubicación."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Ridge precisa da permissão de localização para ler o nome da rede Wi‑Fi atual e exibi-lo nos alertas da Dynamic Island. Sua localização nunca é rastreada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge требуется разрешение на определение местоположения, чтобы считывать имя текущей сети Wi‑Fi и показывать его в уведомлениях Dynamic Island. Ваше местоположение не отслеживается."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridge ha bisogno dell’autorizzazione per la posizione per leggere il nome della rete Wi‑Fi attuale e mostrarlo negli avvisi della Dynamic Island. La tua posizione non viene mai tracciata."
           }
         }
       }

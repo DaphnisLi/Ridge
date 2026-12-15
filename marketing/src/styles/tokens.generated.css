@@ -8,26 +8,76 @@
   --ridge-accent-fg: rgba(0,0,0,0.85);
 
   --ridge-content-h: 7px;
-  --ridge-wing: 98px;
-  --ridge-dual-wing: 120px;
-  --ridge-underlap: 16px;
+  --ridge-dual-wing: 100px;
   --ridge-orb: 32px;
   --ridge-orb-gap: 2px;
+  --ridge-wing-gap: 2px;
+  --ridge-capsule-wing-gap: 8px;
+  --ridge-flush-radius: 14px;
+  --ridge-flush-icon-gap: 8px;
 
   --ridge-capsule-top-gap: 4px;
   --ridge-capsule-gap: 2px;
+  --ridge-capsule-h: 36px;
+  --ridge-capsule-inset: 16px;
+  --ridge-capsule-radius: 28px;
 
   --ridge-notch-w: 172px;
   --ridge-notch-h: 32px;
+  --ridge-radius: 18px;
 
-  --ridge-media-compact-w: 380px;
-  --ridge-media-content-w: 320px;
-  --ridge-media-min-h: 152px;
-  --ridge-media-top: 4px;
+  --ridge-standby-gap: 8px;
+  --ridge-chip-pad: 10px;
+  --ridge-control: 26px;
+  --ridge-control-symbol: 9px;
+  --ridge-focus-ring: 22px;
+  --ridge-focus-ring-line: 2.5px;
 
-  --ridge-expand-ms: 540ms;
-  --ridge-morph-ms: 740ms;
+  --ridge-expand-ms: 450ms;
+  --ridge-collapse-ms: 300ms;
+  --ridge-morph-ms: 700ms;
   --ridge-fade-ms: 320ms;
-  --ridge-expand-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ridge-expand-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ridge-width-ease: cubic-bezier(0.2, 0.9, 0.32, 1.08);
   --ridge-morph-ease: cubic-bezier(0.33, 1, 0.32, 1);
+
+  --ridge-media-content-w: 300px;
+  --ridge-media-bottom: 2px;
+  --ridge-media-art: 52px;
+  --ridge-media-art-compact: 22px;
+  --ridge-media-block-h: 30px;
+  --ridge-media-notch-gap: 8px;
+  --ridge-media-title-gap: 3px;
+  --ridge-media-stack: 6px;
+  --ridge-media-progress-gap: 0px;
+  --ridge-media-track-h: 10px;
+  --ridge-media-progress-h: 14px;
+  --ridge-media-time-gap: 8px;
+  --ridge-media-transport: 64px;
+  --ridge-media-skip: 50px;
+  --ridge-media-corner: 42px;
+  --ridge-media-cluster: 8px;
+  --ridge-media-title-size: 13px;
+  --ridge-media-artist-size: 11px;
+
+  --ridge-eq-compact-bar-w: 1.8px;
+  --ridge-eq-compact-gap: 1.8px;
+  --ridge-eq-compact-h: 14px;
+  --ridge-eq-expanded-bar-w: 2px;
+  --ridge-eq-expanded-gap: 2px;
+  --ridge-eq-expanded-h: 22px;
+
+  --ridge-dl-icon: 14px;
+  --ridge-dl-gap: 8px;
+  --ridge-dl-slot: 56px;
+  --ridge-dl-bar-h: 4.800000000000001px;
+  --ridge-dl-badge-pad: 10px;
+  --ridge-dl-badge-gap: 4px;
+  --ridge-dl-chip-pad: 4px;
+
+  --ridge-pill-fill: 0.18;
+  --ridge-keycap-fg: 0.45;
+  --ridge-keycap-fill: 0.06;
+  --ridge-keycap-stroke: 0.12;
+  --ridge-keycap-radius: 4px;
 }

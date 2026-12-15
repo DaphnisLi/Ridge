@@ -28,62 +28,166 @@ struct NotchGeometry: Equatable {
     static let compactHeightExtra: CGFloat = 0
     /// 半岛收起相对刘海再加高（0 = 齐平；PRODUCT）。
     static let compactPeninsulaHeightExtra: CGFloat = 0
-    /// 番茄倒计时收起待命（+5m 档）最小宽度（含左右内边距、进度环、暂停/结束，躲开下圆角裁切）。
-    static let focusTimerCompactWidth: CGFloat = 360
-    static var focusTimerCompactHeight: CGFloat { compactIslandHeight }
-    /// 待命左内边距：与媒体收起 `padding(.horizontal, 10)` 对齐，避免左环离边过远。
-    static let focusTimerStandbyLeadingPadding: CGFloat = 10
-    /// 待命右内边距：略大于左，躲开下圆角弦 + 结束圆钮实心外缘（曾对称 14 仍显右贴边）。
-    static let focusTimerStandbyTrailingPadding: CGFloat = 16
-    /// 兼容旧名：取左右较大值，避免其它调用方低估右缘余量。
-    static var focusTimerStandbyHorizontalPadding: CGFloat { focusTimerStandbyTrailingPadding }
-    /// 正计时待命基准宽：不再复用倒计时待命宽（360）。
-    /// 正计时只有「左环 / 右时长」，悬停才把时长换成暂停 + 结束；
-    /// 宽度 = 刘海 + 两翼各自所需，避免刘海两侧留大片黑边。
+    /// 收起待命统一口径：壳宽 = 外边距×2 + 左内容 + 间距 + 中空（刘海）+ 间距 + 右内容。
+    /// 与 `IslandNotchWingTipRow` 贴内容排布同源：左右内容按固有宽贴刘海侧，间距 2pt。
+    static func standbyPanelWidth(
+        left: CGFloat,
+        right: CGFloat,
+        notchWidth: CGFloat,
+        isCapsulePresentation: Bool = false
+    ) -> CGFloat {
+        let clear = IslandChrome.wingTipCenterClearWidth(
+            notchWidth: notchWidth,
+            isCapsulePresentation: isCapsulePresentation
+        )
+        // 与 `IslandNotchWingTipRow.centerSpacer` 同构：刘海态两侧各 2pt；胶囊态只留一道中缝。
+        let centerTotal = clear > 0.5
+            ? clear + IslandChrome.wingTipNotchSideGap * 2
+            : IslandChrome.capsuleWingTipCenterGap
+        return pixelAlign(left + right + centerTotal + IslandChrome.contentHorizontal * 2)
+    }
+
+    /// 倒计时 / 加时待命宽：收缩 = 左环 | 右时长；展开（指针在岛上）= 左环 + 时长 | 右 `+Nm` 芯片 + 结束钮。
+    /// 两侧内容贴刘海 2pt；按钮只在展开态出现，壳随内容加宽。
+    static func focusTimerStandbyWidth(
+        remainingSeconds: Int,
+        extendStepMinutes: Int,
+        notchWidth: CGFloat,
+        showsActions: Bool = false,
+        isCapsulePresentation: Bool = false
+    ) -> CGFloat {
+        let clock = IslandTextMetrics.width(
+            of: FocusTimerFormatting.clock(remainingSeconds),
+            fontSize: 15,
+            weight: .semibold,
+            design: .monospaced
+        )
+        let ring = FocusTimerCompactMetrics.progressRingDiameter
+        let left = showsActions ? ring + focusTimerStandbyClusterSpacing + clock : ring
+        let right: CGFloat = {
+            guard showsActions else { return clock }
+            let chip = focusTimerExtendChipWidth(minutes: extendStepMinutes)
+            return chip + focusTimerStandbyClusterSpacing + IslandStandbyControlChrome.visualDiameter
+        }()
+        return standbyPanelWidth(
+            left: left,
+            right: right,
+            notchWidth: notchWidth,
+            isCapsulePresentation: isCapsulePresentation
+        )
+    }
+
+    /// 待命簇内间距（环↔时长、芯片↔结束钮）。
+    static let focusTimerStandbyClusterSpacing: CGFloat = 8
+    /// 顺延芯片左右内边距（`FocusTimerStandbyExtendButton`）。
+    static let focusTimerStandbyChipHorizontalPadding: CGFloat = 10
+
+    /// 顺延芯片宽（`+Nm` 文案 + 左右内边距）；壳宽公式与按钮排布同源。
+    static func focusTimerExtendChipWidth(minutes: Int) -> CGFloat {
+        IslandTextMetrics.width(
+            of: L10n.FocusTimer.extendChip(minutes),
+            fontSize: 12,
+            weight: .semibold,
+            design: .monospaced
+        ) + focusTimerStandbyChipHorizontalPadding * 2
+    }
+
+    /// 正计时待命宽：收缩 = 左环 | 右时长；展开（指针在岛上）= 左环 + 时长 + 暂停 | 右结束钮。
+    /// 展开态保留时长信息，按钮追加在信息簇外侧，岛宽跟内容变。
     static func focusTimerCountUpStandbyWidth(
         elapsedSeconds: Int,
-        notchWidth: CGFloat
+        notchWidth: CGFloat,
+        showsActions: Bool = false,
+        isCapsulePresentation: Bool = false
     ) -> CGFloat {
-        let clock = focusTimerCountUpClockMinWidth(elapsedSeconds: elapsedSeconds)
-        let sideNeed = max(
-            // 左翼：留白 + 进度环 + 间距 + 悬停暂停钮
-            focusTimerStandbyLeadingPadding
-                + FocusTimerCompactMetrics.progressRingDiameter
-                + 10
-                + IslandStandbyControlChrome.visualDiameter,
-            // 右翼：时长列 + 右留白（悬停换成结束钮更窄，不另算）
-            focusTimerStandbyTrailingPadding + clock
+        let ring = FocusTimerCompactMetrics.progressRingDiameter
+        let control = IslandStandbyControlChrome.visualDiameter
+        let clock = IslandTextMetrics.width(
+            of: FocusTimerFormatting.countUpClock(elapsedSeconds),
+            fontSize: 15,
+            weight: .semibold,
+            design: .monospaced
         )
-        return notchWidth + sideNeed * 2
+        let left: CGFloat = showsActions
+            ? ring + focusTimerStandbyClusterSpacing + clock + focusTimerCountUpActionSpacing + control
+            : ring
+        let right: CGFloat = showsActions ? control : clock
+        return standbyPanelWidth(
+            left: left,
+            right: right,
+            notchWidth: notchWidth,
+            isCapsulePresentation: isCapsulePresentation
+        )
     }
-    /// 正计时分秒文案最小占位（15pt mono `00:00`）。
-    static let focusTimerCountUpClockMinWidthMMSS: CGFloat = 52
-    /// 正计时时分秒文案最小占位（`00:00:00`）。
-    static let focusTimerCountUpClockMinWidthHHMMSS: CGFloat = 88
 
-    /// 待命岛宽随顺延芯片变：`+10m` / `+15m` 比 `+5m` 多一位数字，加宽避免右簇被裁。
-    static func focusTimerStandbyWidth(extendStepMinutes: Int) -> CGFloat {
-        let extraDigits = max(0, String(max(extendStepMinutes, 0)).count - 1)
-        return focusTimerCompactWidth + CGFloat(extraDigits) * 24
+    /// 正计时悬停：环 ↔ 暂停钮间距。
+    static let focusTimerCountUpActionSpacing: CGFloat = 10
+
+    /// 播放收起：左封面 | 右律动。
+    static func mediaCompactPanelWidth(notchWidth: CGFloat, isCapsulePresentation: Bool = false) -> CGFloat {
+        standbyPanelWidth(
+            left: MediaCompactStandbyMetrics.artworkSide,
+            right: MediaRhythmEqualizerMetrics.compactFrameWidth,
+            notchWidth: notchWidth,
+            isCapsulePresentation: isCapsulePresentation
+        )
     }
 
-    /// 正计时左侧时钟列最小宽：分秒档 / 时分秒档。
-    static func focusTimerCountUpClockMinWidth(elapsedSeconds: Int) -> CGFloat {
-        FocusTimerFormatting.countUpShowsHours(elapsedSeconds)
-            ? focusTimerCountUpClockMinWidthHHMMSS
-            : focusTimerCountUpClockMinWidthMMSS
+    /// 播放收起胶囊态宽（无刘海：封面 + 中缝 + 律动 + 外边距）。
+    static var mediaCompactWidth: CGFloat {
+        mediaCompactPanelWidth(notchWidth: 0, isCapsulePresentation: true)
     }
-    /// 正在播放收起地板宽（仅封面+律动；胶囊态直接用此宽）。
-    static let mediaCompactWidth: CGFloat = 88
-    /// 刘海屏左右各留一翼放下封面 / 律动（总宽 = 刘海 + 2×本值）。
-    static let mediaCompactSideExtra: CGFloat = 34
-    static var mediaCompactHeight: CGFloat { compactIslandHeight }
-    /// 下载收起待命宽（文件名+进度，仍用旧档，勿与音乐窄岛混用）。
-    static let downloadCompactWidth: CGFloat = 380
 
-    /// 播放收起面板宽：胶囊用地板；刘海屏 = 硬件宽 + 两侧翼。
-    static func mediaCompactPanelWidth(notchWidth: CGFloat) -> CGFloat {
-        max(mediaCompactWidth, notchWidth + mediaCompactSideExtra * 2)
+    /// 下载收起待命：进行中 = 左图标 + 标签 | 右进度条 + 百分比；
+    /// 完成：收缩 = 左标签 | 右绿勾；展开（指针在岛上）= 左标签 | 右「打开」。
+    static func downloadStandbyWidth(
+        phase: DownloadIslandPhase,
+        showsOpenShortcutChip: Bool,
+        shortcutLabel: String,
+        notchWidth: CGFloat,
+        showsOpenActions: Bool = false,
+        isCapsulePresentation: Bool = false
+    ) -> CGFloat {
+        let label = IslandTextMetrics.width(
+            of: phase == .completed
+                ? L10n.DownloadComplete.doneBadge
+                : L10n.DownloadComplete.downloadingLabel,
+            fontSize: 13,
+            weight: .semibold
+        )
+        let left: CGFloat = {
+            if phase == .completed {
+                // 完成态左簇只留标签；状态绿勾放右簇（收缩态）→ 「打开」钮（展开态）。
+                return label
+            }
+            return DownloadCompactStandbyMetrics.iconSide
+                + IslandFlushWingStyle.iconLabelSpacing
+                + label
+        }()
+        let right: CGFloat = {
+            switch phase {
+            case .downloading:
+                // 进度条槽定宽 + 间距 + 百分比（定宽按「100」占位，避免进位时岛宽跳）。
+                return DownloadCompactStandbyMetrics.progressBarSlotWidth
+                    + DownloadCompactStandbyMetrics.trailingClusterSpacing
+                    + DownloadCompactStandbyMetrics.percentLabelWidth
+            case .completed:
+                guard showsOpenActions else {
+                    return DownloadCompactStandbyMetrics.doneGlyphSide
+                }
+                // 真岛用 AppKit 按钮（`DownloadOpenNSButton.intrinsicContentSize` 同口径）。
+                return DownloadCompactStandbyMetrics.openBadgeWidth(
+                    showsShortcutChip: showsOpenShortcutChip,
+                    shortcutLabel: shortcutLabel
+                )
+            }
+        }()
+        return standbyPanelWidth(
+            left: left,
+            right: right,
+            notchWidth: notchWidth,
+            isCapsulePresentation: isCapsulePresentation
+        )
     }
 
     /// 全岛收起面板高：刘海高 + `compactHeightExtra`。
@@ -270,6 +374,10 @@ struct NotchGeometry: Equatable {
 enum NotchGeometryResolver {
     /// 从 `auxiliaryTopLeft/RightArea` 推算真实刘海宽度；无刘海则返回 nil。
     static func resolve(screen: NSScreen) -> NotchGeometry? {
+        #if DEBUG
+        // 调试：强制按「无硬件刘海」走胶囊态（实机核对胶囊布局用）。
+        if IslandDebugOverrides.forcesCapsulePresentation { return nil }
+        #endif
         let displayID = screen.displayID
         let frame = screen.frame
         let topInset = screen.safeAreaInsets.top

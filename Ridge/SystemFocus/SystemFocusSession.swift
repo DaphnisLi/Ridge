@@ -176,7 +176,7 @@ final class SystemFocusSession: ObservableObject {
 
     private static func timeString(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Locale.current
         f.dateFormat = "HH:mm"
         return f.string(from: date)
     }

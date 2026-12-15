@@ -36,15 +36,11 @@ struct ColorPickTipIslandView: View {
 
     var body: some View {
         IslandNotchWingTipRow(
-            wingWidth: wingWidth,
             centerClearWidth: IslandChrome.wingTipCenterClearWidth(
                 notchWidth: notchWidth,
                 isCapsulePresentation: usesCapsulePresentation
             ),
-            height: barHeight,
-            totalWidth: totalWidth,
-            leftAlignment: .leading,
-            rightAlignment: .trailing
+            height: barHeight
         ) {
             leftCluster
         } right: {
@@ -80,7 +76,6 @@ struct ColorPickTipIslandView: View {
                 .foregroundStyle(Color.white.opacity(0.95))
                 .lineLimit(1)
         }
-        .padding(.leading, 1)
     }
 
     // MARK: - Right

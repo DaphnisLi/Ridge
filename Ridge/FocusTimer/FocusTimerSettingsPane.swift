@@ -562,7 +562,7 @@ struct FocusTimerWidgetConfigSection: View {
 
     private func timeRange(_ record: FocusTimerRecord) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Locale.current
         f.dateFormat = "HH:mm"
         return "\(f.string(from: record.startedAt)) - \(f.string(from: record.endedAt))"
     }

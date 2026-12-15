@@ -140,6 +140,22 @@ enum IslandExpandedPanelPolicy {
         )
     }
 
+    /// 待命 / tip 展开态判据的壳外扩（pt）：只吃 2pt 边缘抖动，不沿用保展开区的大外扩。
+    static let visibleShellHoverPad: CGFloat = 2
+
+    /// 待命 / tip 展开态判据的可见壳矩形（PRODUCT §2.1「按钮只属于展开态」）。
+    /// 尺寸取内容层上报的壳目标尺寸，**不吃**保展开稳定面板 `max(stable, panel, floor)` 与翼 tip 预备宽——
+    /// 那两处会把热区抬得比 32pt 高的 tip 大出 100pt+，指针在岛下方也会被判成「落在岛上」而凭空出按钮。
+    static func visibleShellHoverFrame(
+        shellSize: CGSize,
+        horizontalOffset: CGFloat,
+        geometry: NotchGeometry
+    ) -> CGRect {
+        geometry
+            .panelFrameOnScreen(size: shellSize, horizontalOffset: horizontalOffset)
+            .insetBy(dx: -visibleShellHoverPad, dy: -visibleShellHoverPad)
+    }
+
     static func shouldExpandCollapsedForMediaCompact(
         notchHover: Bool,
         pointerOverCompactPanel: Bool,
@@ -327,6 +343,8 @@ enum IslandExpandedPanelPolicy {
         )
     }
 
+    /// 翼 tip 可点框：内容贴排后壳宽 = 内容宽（Preference 上报），不再抬回预备双翼宽。
+    /// 保留入口以免调用方误以为「翼 tip 需要额外抬宽」。
     static func wingTipInteractivePanelSize(
         current: CGSize,
         notchWidth: CGFloat,
@@ -336,27 +354,7 @@ enum IslandExpandedPanelPolicy {
         focusCompletedFlush: Bool = false,
         isCapsulePresentation: Bool = false
     ) -> CGSize {
-        guard usesNotchWingChrome else { return current }
-        let prepared: CGSize = {
-            if focusCompletedFlush {
-                let centerBump = isCapsulePresentation ? 0 : FocusTimerContentSize.completedCenterExtra
-                return IslandChrome.preparedFocusCompletedPanelSize(
-                    notchWidth: notchWidth + centerBump,
-                    notchHeight: notchHeight,
-                    isCapsulePresentation: isCapsulePresentation
-                )
-            }
-            return IslandChrome.preparedWingTipPanelSize(
-                notchWidth: notchWidth,
-                notchHeight: notchHeight,
-                wingWidth: wingWidth,
-                isCapsulePresentation: isCapsulePresentation
-            )
-        }()
-        return CGSize(
-            width: max(current.width, prepared.width),
-            height: max(current.height, prepared.height)
-        )
+        current
     }
 
     static func shouldForceStickyNoticeExpand(

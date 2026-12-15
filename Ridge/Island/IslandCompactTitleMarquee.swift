@@ -4,8 +4,10 @@ import SwiftUI
 struct IslandCompactTitleMarquee: View {
     let text: String
     var animated: Bool = true
-    /// 真正露出来的宽度（图标已扣除）。
-    var visibleWidth: CGFloat
+    /// 固定可视宽（半岛等由容器给定）；`<= 0` = 贴内容：按文案固有宽排布，上限 `hugMaxWidth`。
+    var visibleWidth: CGFloat = 0
+    /// 贴内容模式的最大可视宽：超长文案转轮播，不把岛撑得过宽。
+    var hugMaxWidth: CGFloat = 120
     var fontSize: CGFloat = 12
     var fontWeight: Font.Weight = .semibold
     var fontDesign: Font.Design = .default
@@ -25,7 +27,18 @@ struct IslandCompactTitleMarquee: View {
     @State private var textWidth: CGFloat = 0
     @State private var didLogMarquee = false
 
-    private var boxWidth: CGFloat { max(0, visibleWidth) }
+    private var boxWidth: CGFloat {
+        guard visibleWidth > 0 else {
+            return IslandTextMetrics.hugWidth(
+                text,
+                fontSize: fontSize,
+                weight: fontWeight,
+                design: fontDesign,
+                cap: hugMaxWidth
+            )
+        }
+        return max(0, visibleWidth)
+    }
 
     private var needsMarquee: Bool {
         animated && textWidth > 0 && boxWidth > 0 && textWidth > boxWidth + 1

@@ -202,12 +202,8 @@ struct NetworkLinkNoticeCard: View {
 
     private var fullWingBody: some View {
         IslandNotchWingTipRow(
-            wingWidth: wingWidth,
             centerClearWidth: centerClearWidth,
-            height: barHeight,
-            totalWidth: totalWidth,
-            leftAlignment: .leading,
-            rightAlignment: .trailing
+            height: barHeight
         ) {
             leftCluster
         } right: {
@@ -237,7 +233,7 @@ struct NetworkLinkNoticeCard: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         if bareWingContent {
-            row.islandBareFlushWingContent()
+            row.islandBareFlushWingContent(side: flushSide ?? .trailing)
         } else {
             row
         }
@@ -251,14 +247,13 @@ struct NetworkLinkNoticeCard: View {
             IslandCompactTitleMarquee(
                 text: notice.title,
                 animated: true,
-                visibleWidth: titleBudget,
+                hugMaxWidth: Self.liveTitleCap,
                 fontSize: compact ? 12 : 13,
                 fontWeight: .semibold,
                 foreground: titleColor,
                 logTag: "NetworkLink"
             )
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -289,8 +284,12 @@ struct NetworkLinkNoticeCard: View {
             }
             NetworkLinkStatusDot(color: dotColor)
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
+}
+
+/// 满岛翼 tip 名称轮播上限：超长 SSID / VPN 名转轮播，不把岛撑得过宽。
+private extension NetworkLinkNoticeCard {
+    static let liveTitleCap: CGFloat = 96
 }
 
 /// 稿面有线图标：`< ··· >`（SF Symbol 无对应字形，自绘）。

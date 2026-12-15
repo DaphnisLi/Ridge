@@ -105,7 +105,10 @@ enum IslandChrome {
     }
 
     /// 翼 tip / 半岛内容相对刘海左右缘的空隙（PRODUCT：翼内 padding，勿贴死硬件圆角）。
-    static let wingTipNotchSideGap: CGFloat = 1
+    static let wingTipNotchSideGap: CGFloat = 2
+
+    /// 胶囊态翼 tip 左右内容之间的中缝（无刘海，两簇并成一颗时用；比双翼半岛中缝宽，避免同壳内两簇贴死）。
+    static let capsuleWingTipCenterGap: CGFloat = 16
 
     /// 翼 tip / 终局满岛中空：内置=刘海宽；外接胶囊单 tip=0（左右翼并成一颗居中）。
     /// 内容与刘海的 1pt 缝由 `IslandNotchWingTipRow` / `IslandDualNotchWingRow` 翼内 padding 承担，勿再把中空抬宽。
@@ -176,9 +179,11 @@ enum IslandChrome {
     /// 双槽右侧内容宽（圆岛或与左翼同宽的 flush）。
     /// 内置：「已复制」圆岛与刘海外缘留 `notchRightOrbGap`；外接胶囊中缝已由 `dualWingCenterGap` 承担，右槽只计 Ø。
     /// 非圆岛右侧与左翼同宽（音乐标准），禁止再用窄胶囊 112 造成左右不对称。
+    /// `trailingWingWidth`：右翼悬停展开（出按钮）时的翼宽覆盖；nil = 与左翼同宽。
     static func dualFlushRightSideWidth(
         rightIsOrb: Bool,
         wingWidth: CGFloat = dualFlushLeftWingWidth,
+        trailingWingWidth: CGFloat? = nil,
         isCapsulePresentation: Bool = false
     ) -> CGFloat {
         if rightIsOrb {
@@ -187,7 +192,7 @@ enum IslandChrome {
             }
             return notchRightOrbGap + notchRightOrbDiameter
         }
-        return wingWidth
+        return trailingWingWidth ?? wingWidth
     }
 
     /// 双槽贴刘海：高=半岛刘海齐平；右为「已复制」圆岛时左宽右窄，勿整条黑底包住圆岛。
@@ -198,6 +203,7 @@ enum IslandChrome {
         notchHeight: CGFloat,
         rightIsOrb: Bool = false,
         wingWidth: CGFloat = dualFlushLeftWingWidth,
+        trailingWingWidth: CGFloat? = nil,
         isCapsulePresentation: Bool = false
     ) -> CGSize {
         let height = NotchGeometry.compactPeninsulaPanelHeight(notchHeight: notchHeight)
@@ -209,6 +215,7 @@ enum IslandChrome {
         let width = wingWidth + center + dualFlushRightSideWidth(
             rightIsOrb: rightIsOrb,
             wingWidth: wingWidth,
+            trailingWingWidth: trailingWingWidth,
             isCapsulePresentation: isCapsulePresentation
         )
         return CGSize(width: width, height: height)
@@ -232,12 +239,14 @@ enum IslandChrome {
     static func dualFlushHorizontalOffsetX(
         rightIsOrb: Bool,
         wingWidth: CGFloat = dualFlushLeftWingWidth,
+        trailingWingWidth: CGFloat? = nil,
         isCapsulePresentation: Bool = false
     ) -> CGFloat {
         (
             dualFlushRightSideWidth(
                 rightIsOrb: rightIsOrb,
                 wingWidth: wingWidth,
+                trailingWingWidth: trailingWingWidth,
                 isCapsulePresentation: isCapsulePresentation
             ) - wingWidth
         ) / 2
@@ -323,6 +332,26 @@ struct IslandPanelSizeKey: PreferenceKey {
     }
 }
 
+/// 翼排布左 / 右内容实测宽（`IslandNotchWingTipRow` 上报）：
+/// 壳据此水平偏移 `(右 − 左) / 2`，让行内中空正对硬件刘海（只居中会让宽侧伸进刘海被挡）。
+struct IslandWingLeftWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0.5 { value = next }
+    }
+}
+
+struct IslandWingRightWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0.5 { value = next }
+    }
+}
+
 extension View {
     /// 把自身布局尺寸上报给岛壳（用于自适应面板）。
     func reportIslandPanelSize() -> some View {
@@ -395,6 +424,16 @@ private struct IslandUsesCapsulePresentationKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+/// 指针是否落在本屏岛壳上（收缩待命 / 程序展开 tip 皆算）→ 展开态唯一入口。
+private struct IslandPointerInsideKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+/// 双翼半岛：指针落在哪一侧（该侧加宽出钮）；未落在任一侧为 nil。
+private struct IslandHoverWingSideKey: EnvironmentKey {
+    static let defaultValue: IslandFlushWingStyle.Side? = nil
+}
+
 /// 库卡预览翼行宽：只由 `SettingsIslandPreviewWidth.libraryPreviewContentWidth` 注入（203 − 左右留白）。
 /// 设置后翼行/下载全岛按此宽重算中空 —— **只收宽，字号与高度不变**，避免整体缩放把岛压扁。
 private struct IslandLibraryRowWidthKey: EnvironmentKey {
@@ -416,6 +455,18 @@ extension EnvironmentValues {
     var islandUsesCapsulePresentation: Bool {
         get { self[IslandUsesCapsulePresentationKey.self] }
         set { self[IslandUsesCapsulePresentationKey.self] = newValue }
+    }
+
+    /// 指针是否落在本屏岛壳上：待命小岛 / tip 的展开态判据（按钮只在展开态出现）。
+    var islandPointerInside: Bool {
+        get { self[IslandPointerInsideKey.self] }
+        set { self[IslandPointerInsideKey.self] = newValue }
+    }
+
+    /// 双翼半岛：指针所在侧（该侧翼加宽并露出操作按钮）。
+    var islandHoverWingSide: IslandFlushWingStyle.Side? {
+        get { self[IslandHoverWingSideKey.self] }
+        set { self[IslandHoverWingSideKey.self] = newValue }
     }
 
     /// 库卡预览翼行宽（`nil` = 真岛 / 详情页，按刘海算中空）。

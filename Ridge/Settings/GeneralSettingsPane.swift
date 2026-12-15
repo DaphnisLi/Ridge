@@ -7,6 +7,7 @@ import SwiftUI
 struct GeneralSettingsPane: View {
     @ObservedObject private var loginItem = LoginItemService.shared
     @ObservedObject private var calendar = MeetingCalendarService.shared
+    @ObservedObject private var language = AppLanguageStore.shared
 
     @State private var screenCaptureOK = CGPreflightScreenCaptureAccess()
     @State private var inputOK = ResourceKeystrokeMonitor.shared.hasInputMonitoringAccess
@@ -31,6 +32,7 @@ struct GeneralSettingsPane: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SettingsChrome.Spacing.stack) {
                 launchCard
+                languageCard
                 permissionsCard
             }
             .padding(.horizontal, SettingsChrome.Spacing.pageHorizontal)
@@ -108,6 +110,82 @@ struct GeneralSettingsPane: View {
                             .foregroundStyle(SettingsChrome.error)
                             .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
                             .padding(.bottom, 10)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Language
+
+    private var languageCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.General.languageSection)
+                .font(SettingsChrome.Font.caption)
+                .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                .textCase(.uppercase)
+                .padding(.horizontal, 4)
+
+            SettingsCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .center, spacing: 12) {
+                        Image(systemName: "globe")
+                            .font(SettingsChrome.Font.iconTile)
+                            .foregroundStyle(SettingsChrome.primary)
+                            .frame(width: 32, height: 32)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(SettingsChrome.surfaceContainer)
+                            )
+                            .accessibilityHidden(true)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.General.languageTitle)
+                                .font(SettingsChrome.Font.sectionTitle)
+                                .foregroundStyle(SettingsChrome.onSurface)
+                            Text(
+                                language.needsRestart
+                                    ? L10n.General.languageRestartHint
+                                    : L10n.General.languageSubtitle
+                            )
+                            .font(SettingsChrome.Font.caption)
+                            .foregroundStyle(SettingsChrome.onSurfaceVariant)
+                        }
+
+                        Spacer(minLength: 8)
+
+                        Picker(
+                            "",
+                            selection: Binding(
+                                get: { language.selection },
+                                set: { language.select($0) }
+                            )
+                        ) {
+                            ForEach(AppLanguage.allCases) { item in
+                                Text(item == .system ? L10n.General.languageFollowSystem : item.nativeName)
+                                    .tag(item)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                        .accessibilityLabel(L10n.General.languageTitle)
+                    }
+                    .padding(SettingsChrome.Spacing.cardPadding)
+
+                    if language.needsRestart {
+                        SettingsHairline()
+                        HStack {
+                            Spacer(minLength: 0)
+                            Button(L10n.General.languageRestartNow) {
+                                language.relaunch()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                            .tint(SettingsChrome.primary)
+                        }
+                        .padding(.horizontal, SettingsChrome.Spacing.cardPadding)
+                        .padding(.vertical, 10)
                     }
                 }
             }

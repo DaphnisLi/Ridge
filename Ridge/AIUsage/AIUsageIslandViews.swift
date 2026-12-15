@@ -75,35 +75,17 @@ struct AIUsageIslandCardView: View {
     }
 
     private var fullWingBody: some View {
-        Group {
-            if usesCapsulePresentation {
-                // 无刘海：同尺寸成簇居中。
-                HStack(alignment: .center, spacing: Self.capsuleClusterSpacing) {
-                    providerIcon
-                    remainingRing
-                }
-                .padding(.horizontal, Self.capsuleHorizontalPad)
-                .frame(height: barHeight)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            } else {
-                // 有刘海：左右分翼 + 刘海侧 1pt；禁再把左翼吃进刘海宽（曾 notch*0.28 贴死）。
-                IslandNotchWingTipRow(
-                    wingWidth: wingWidth,
-                    centerClearWidth: IslandChrome.wingTipCenterClearWidth(
-                        notchWidth: notchWidth,
-                        isCapsulePresentation: false
-                    ),
-                    height: barHeight,
-                    totalWidth: totalWidth,
-                    // 库卡/详情预览：贴满翼外缘（chrome 已给 10pt），与其它 tip 一致；真岛仍居中成簇。
-                    leftAlignment: compact ? .leading : .center,
-                    rightAlignment: compact ? .trailing : .center
-                ) {
-                    providerIcon
-                } right: {
-                    remainingRing
-                }
-            }
+        // 内容贴刘海侧（2pt）排布；胶囊态并成一颗，中缝 8pt。
+        IslandNotchWingTipRow(
+            centerClearWidth: IslandChrome.wingTipCenterClearWidth(
+                notchWidth: notchWidth,
+                isCapsulePresentation: usesCapsulePresentation
+            ),
+            height: barHeight
+        ) {
+            providerIcon
+        } right: {
+            remainingRing
         }
     }
 
@@ -115,7 +97,7 @@ struct AIUsageIslandCardView: View {
             Spacer(minLength: 0)
         }
         if bareWingContent {
-            return AnyView(row.islandBareFlushWingContent())
+            return AnyView(row.islandBareFlushWingContent(side: flushSide ?? .trailing))
         }
         return AnyView(IslandFlushWingCapsule(side: side) { row })
     }

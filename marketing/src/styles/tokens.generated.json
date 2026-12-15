@@ -1,29 +1,4 @@
 {
-  "chrome": {
-    "contentHorizontal": 7,
-    "preparedWingWidth": 98,
-    "dualFlushLeftWingWidth": 120,
-    "dualFlushNotchUnderlap": 16,
-    "notchRightOrbDiameter": 32,
-    "notchRightOrbGap": 2
-  },
-  "capsule": {
-    "topGap": 4,
-    "dualWingCenterGap": 2
-  },
-  "motion": {
-    "expandResponseAt1x": 0.54,
-    "expandDamping": 0.94,
-    "morphResponseAt1x": 0.74,
-    "morphDamping": 0.98,
-    "contentFadeAt1x": 0.32
-  },
-  "media": {
-    "compactWidth": 380,
-    "contentWidth": 320,
-    "minContentHeight": 152,
-    "topInset": 4
-  },
   "theme": {
     "fill": "#000000",
     "title": "rgba(255,255,255,0.9)",
@@ -32,8 +7,132 @@
     "accentFill": "rgba(255,255,255,0.92)",
     "accentForeground": "rgba(0,0,0,0.85)"
   },
+  "chrome": {
+    "contentHorizontal": 7,
+    "dualFlushLeftWingWidth": 100,
+    "notchRightOrbDiameter": 32,
+    "notchRightOrbGap": 2,
+    "wingTipNotchSideGap": 2,
+    "capsuleWingTipCenterGap": 8,
+    "outerBottomRadius": 14,
+    "iconLabelSpacing": 8
+  },
+  "capsule": {
+    "topGap": 4,
+    "dualWingCenterGap": 2,
+    "syntheticNotchHeight": 36,
+    "expandedContentInset": 16,
+    "cornerRadiusFloor": 28
+  },
   "geometry": {
     "notchWidth": 172,
-    "notchHeight": 32
+    "notchHeight": 32,
+    "bottomCornerRadius": 18
+  },
+  "standby": {
+    "focusTimerStandbyClusterSpacing": 8,
+    "focusTimerStandbyChipHorizontalPadding": 10,
+    "visualDiameter": 26,
+    "symbolPointSize": 9,
+    "progressRingDiameter": 22,
+    "progressRingLineWidth": 2.5
+  },
+  "motion": {
+    "expandDurationAt1x": 0.45,
+    "collapseDurationAt1x": 0.3,
+    "morphResponseAt1x": 0.7,
+    "morphDamping": 1,
+    "contentFadeAt1x": 0.32,
+    "expandWidthCurveX1": 0.2,
+    "expandWidthCurveY1": 0.9,
+    "expandWidthCurveX2": 0.32,
+    "expandWidthCurveY2": 1.08,
+    "expandHeightCurveX1": 0.4,
+    "expandHeightCurveY1": 0,
+    "expandHeightCurveX2": 0.2,
+    "expandHeightCurveY2": 1
+  },
+  "media": {
+    "contentWidth": 300,
+    "bottomInset": 2,
+    "artworkSide": 52,
+    "compactArtworkSide": 22,
+    "titleArtistBlockHeight": 30,
+    "notchSideGap": 8,
+    "notchTitleTopGap": 3,
+    "stackSpacing": 6,
+    "progressToTransportSpacing": 0,
+    "progressTrackHeight": 10,
+    "progressHitHeight": 14,
+    "progressTimeSpacing": 8,
+    "transportDiameter": 64,
+    "skipDiameter": 50,
+    "cornerControlDiameter": 42,
+    "transportClusterSpacing": 8,
+    "titleFontSize": 13,
+    "artistFontSize": 11
+  },
+  "equalizer": {
+    "compactBarCount": 5,
+    "compactBarWidth": 1.8,
+    "compactBarSpacing": 1.8,
+    "compactIdleHeight": 5,
+    "compactMaxHeight": 14,
+    "compactFrameHeight": 14,
+    "expandedBarCount": 7,
+    "expandedBarWidth": 2,
+    "expandedBarSpacing": 2,
+    "expandedIdleHeight": 7,
+    "expandedMaxHeight": 22,
+    "expandedFrameHeight": 22,
+    "compactPlayingEnvelope": [
+      0.35,
+      0.62,
+      1,
+      0.62,
+      0.35
+    ],
+    "compactPeriods": [
+      0.72,
+      0.48,
+      0.4,
+      0.52,
+      0.68
+    ],
+    "expandedPlayingEnvelope": [
+      0.32,
+      0.52,
+      0.78,
+      1,
+      0.78,
+      0.52,
+      0.32
+    ],
+    "expandedPeriods": [
+      0.72,
+      0.48,
+      0.9,
+      0.4,
+      0.85,
+      0.52,
+      0.68
+    ]
+  },
+  "download": {
+    "iconSide": 14,
+    "trailingClusterSpacing": 8,
+    "progressBarSlotWidth": 56,
+    "openBadgeHorizontalPadding": 10,
+    "openBadgeShortcutHorizontalPadding": 4,
+    "openBadgeSpacing": 4,
+    "progressBarHeight": 6,
+    "progressBarScale": 0.8
+  },
+  "capture": {
+    "pillActiveFill": 0.18,
+    "tabKeycapForeground": 0.45,
+    "tabKeycapFill": 0.06,
+    "tabKeycapStroke": 0.12,
+    "tabKeycapRadius": 4
   }
 }

@@ -49,6 +49,7 @@ enum L10n {
         static var focusInsights: String { tr("settings.section.focus_insights", "专注与击键") }
         static var general: String { tr("settings.section.general", "通用设置") }
         static var about: String { tr("settings.section.about", "关于与支持") }
+        static var purchase: String { tr("settings.section.purchase", "购买与许可") }
         static var sidebarFeatures: String { tr("settings.sidebar.features", "功能") }
         static var sidebarPreferences: String { tr("settings.sidebar.preferences", "设置") }
 
@@ -211,6 +212,26 @@ enum L10n {
             tr("general.auto_check_updates_subtitle", "有新版本时提示；官网分发版使用 Sparkle")
         }
         static var checkForUpdatesNow: String { tr("general.check_for_updates_now", "立即检查更新") }
+        static var languageSection: String { tr("general.language_section", "界面语言") }
+        static var languageTitle: String { tr("general.language_title", "语言") }
+        static var languageSubtitle: String { tr("general.language_subtitle", "默认跟随系统语言") }
+        static var languageFollowSystem: String { tr("general.language_follow_system", "跟随系统") }
+        static var languageRestartHint: String { tr("general.language_restart_hint", "重启 Ridge 后生效") }
+        static var languageRestartNow: String { tr("general.language_restart_now", "立即重启") }
+    }
+
+    enum Purchase {
+        static var planTitle: String { tr("purchase.plan_title", "Ridge 完整版") }
+        static var oneTime: String { tr("purchase.one_time", "一次购买，永久使用") }
+        static var benefitsTitle: String { tr("purchase.benefits_title", "包含权益") }
+        static var benefitFeatures: String { tr("purchase.benefit_features", "现有全部功能") }
+        static var benefitUpdates: String { tr("purchase.benefit_updates", "后续版本更新") }
+        static var statusTitle: String { tr("purchase.status_title", "许可状态") }
+        static var statusPurchased: String { tr("purchase.status_purchased", "已购买") }
+        static var statusNotPurchased: String { tr("purchase.status_not_purchased", "未购买") }
+        static var buyButton: String { tr("purchase.buy_button", "立即购买") }
+        static var restoreButton: String { tr("purchase.restore_button", "恢复购买") }
+        static var notConnected: String { tr("purchase.not_connected", "支付接口尚未接入") }
     }
 
     enum About {
@@ -2677,7 +2698,7 @@ enum L10n {
         static var focusTickNow: String { tr("resource_monitor.focus_tick_now", "现在") }
         static func focusClock(_ date: Date) -> String {
             let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
+            f.locale = Locale.current
             f.dateFormat = "HH:mm"
             return f.string(from: date)
         }
@@ -3430,6 +3451,9 @@ enum L10n {
         }
         static func statusPanelOpened(_ title: String) -> String {
             String(format: tr("test_lab.status.panel_opened_format", "面板：已打开 %@"), title)
+        }
+        static func statusCaptureGuideTip(_ tag: String) -> String {
+            String(format: tr("test_lab.status.capture_guide_tip_format", "采集引导 tip：%@"), tag)
         }
         static var statusMediaStandby: String { tr("test_lab.status.media_standby", "媒体：假播放待命（收起）") }
         static var statusMediaExpanded: String { tr("test_lab.status.media_expanded", "媒体：假播放展开") }

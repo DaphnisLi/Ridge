@@ -392,7 +392,7 @@ struct FocusTimerTitleBackfillCard: View {
 
     private var timeRangeText: String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Locale.current
         f.dateFormat = "HH:mm"
         return L10n.FocusTimer.timeRange(
             f.string(from: record.startedAt),
@@ -403,7 +403,7 @@ struct FocusTimerTitleBackfillCard: View {
     /// 看板二行：HH:mm - HH:mm（与具名行一致）。
     private var shortTimeRangeText: String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Locale.current
         f.dateFormat = "HH:mm"
         return "\(f.string(from: record.startedAt)) - \(f.string(from: record.endedAt))"
     }

@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         island.start()
         menuBar.start(island: island)
+        // 恢复上次退出时仍在进行的专注会话（按墙钟推进；已到点则静默结算入库）。
+        FocusTimerSession.shared.restorePersistedSessionIfNeeded()
         // Now Playing 无 TCC；日历 / 混音等有权限需求的会话按小组件开关再 start。
         NowPlayingService.shared.start()
         if WidgetSettings.shared.isEnabled("builtin.meeting") {
@@ -66,6 +68,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             Self.consumeDebugOpenSettingsRequest()
             Self.consumeDebugControlCenterRequest()
+        }
+        // 调试动作轮询：脚本写 `ridge.debug.testLabAction` → 按名触发测试台，免逐个点按钮。
+        Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in
+            MainActor.assumeIsolated { Self.consumeDebugTestLabAction() }
         }
         #endif
     }
@@ -111,6 +117,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ControlCenterPanelController.shared.presentBottomSheet(sheet)
         }
     }
+
+    /// 读并清除 `ridge.debug.testLabAction`：按名触发测试台动作（脚本逐态上岛量测用）。
+    private static func consumeDebugTestLabAction() {
+        let defaults = UserDefaults.standard
+        guard let action = defaults.string(forKey: IslandDebugOverrides.testLabActionKey),
+              !action.isEmpty
+        else { return }
+        defaults.removeObject(forKey: IslandDebugOverrides.testLabActionKey)
+        IslandTestHarness.shared.run(named: action)
+    }
     #endif
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -127,7 +143,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if WidgetSettings.shared.isEnabled("builtin.moveReminder") {
             MoveReminderSession.shared.stop()
         }
+        // 退出前把运行中专注会话、当前焦点段与待写击键一并落盘（重启不丢）。
+        FocusTimerSession.shared.persistNow()
         ResourceMonitorSession.shared.stop()
+        ResourceActivityStore.shared.flushAndPersistNow()
         SoundSession.shared.stop()
         NowPlayingService.shared.stop()
         MeetingCalendarService.shared.stop()

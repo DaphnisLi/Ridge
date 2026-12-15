@@ -26,6 +26,10 @@ enum RecurringRegressionManifest {
             ]
         ),
         Entry(
+            id: "island-root-rehost-shell-desync",
+            testNamePrefixes: ["test_islandRootRehost_"]
+        ),
+        Entry(
             id: "media-compact-not-resident",
             testNamePrefixes: [
                 "test_mediaCompactNotResident_",
@@ -164,6 +168,12 @@ enum RecurringRegressionManifest {
             id: "island-expanded-form-glass-leak",
             testNamePrefixes: [
                 "test_islandExpandedForm_"
+            ]
+        ),
+        Entry(
+            id: "focus-timer-standby-side-margins",
+            testNamePrefixes: [
+                "test_focusTimerStandbySideMargins_"
             ]
         )
     ]

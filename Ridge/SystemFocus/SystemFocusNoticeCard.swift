@@ -182,12 +182,8 @@ struct SystemFocusNoticeCard: View {
 
     private var fullWingBody: some View {
         IslandNotchWingTipRow(
-            wingWidth: wingWidth,
             centerClearWidth: centerClearWidth,
-            height: barHeight,
-            totalWidth: totalWidth,
-            leftAlignment: .leading,
-            rightAlignment: .trailing
+            height: barHeight
         ) {
             leftCluster
         } right: {
@@ -230,7 +226,7 @@ struct SystemFocusNoticeCard: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         if bareWingContent {
-            row.islandBareFlushWingContent()
+            row.islandBareFlushWingContent(side: flushSide ?? .trailing)
         } else {
             row
         }
@@ -244,14 +240,13 @@ struct SystemFocusNoticeCard: View {
             IslandCompactTitleMarquee(
                 text: notice.name,
                 animated: true,
-                visibleWidth: titleBudget,
+                hugMaxWidth: Self.liveTitleCap,
                 fontSize: compact ? 12 : 13,
                 fontWeight: titleWeight,
                 foreground: titleColor,
                 logTag: "SystemFocus"
             )
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var leadIcon: some View {
@@ -274,11 +269,10 @@ struct SystemFocusNoticeCard: View {
 
     private var rightCluster: some View {
         let indicator: CGFloat = 10
-        let detailBudget = max(0, wingWidth - indicator - 8)
         return HStack(spacing: 6) {
             IslandCompactTitleMarquee(
                 text: notice.detail,
-                visibleWidth: detailBudget,
+                hugMaxWidth: Self.liveTitleCap,
                 fontSize: compact ? 11 : 12,
                 fontWeight: .semibold,
                 foreground: detailColor,
@@ -290,8 +284,12 @@ struct SystemFocusNoticeCard: View {
                 .frame(width: indicator, height: indicator)
                 .layoutPriority(1)
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
+}
+
+/// 满岛翼 tip 名称 / 详情轮播上限：超长文案转轮播，不把岛撑得过宽。
+private extension SystemFocusNoticeCard {
+    static let liveTitleCap: CGFloat = 96
 }
 
 /// 方案 03：开启=模式色实心微光点；关闭=浅灰空心细环。

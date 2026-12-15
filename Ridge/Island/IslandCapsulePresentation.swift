@@ -44,6 +44,14 @@ enum IslandCapsulePresentation {
         LockedInvariants.Capsule.isActive(hasHardwareNotch: hasHardwareNotch)
     }
 
+    /// 胶囊顶距；调试可覆盖（把胶囊挪到真刘海下方便于目测）。
+    private static var resolvedTopGap: CGFloat {
+        #if DEBUG
+        if let override = IslandDebugOverrides.capsuleTopGapOverride { return override }
+        #endif
+        return topGap
+    }
+
     /// 悬停 / 可点判定用的热区（胶囊略外扩；刘海原样）。
     static func hoverNotchFrame(for geometry: NotchGeometry) -> CGRect {
         let frame = geometry.notchFrame
@@ -102,9 +110,10 @@ enum IslandCapsulePresentation {
     ) -> NotchGeometry {
         let height = syntheticNotchHeight
         let width = min(syntheticNotchWidth, max(80, screenFrame.width - 80))
+        let gap = resolvedTopGap
         let notchFrame = CGRect(
             x: screenFrame.midX - width / 2,
-            y: screenFrame.maxY - topGap - height,
+            y: screenFrame.maxY - gap - height,
             width: width,
             height: height
         )
@@ -113,7 +122,7 @@ enum IslandCapsulePresentation {
             screenFrame: screenFrame,
             notchFrame: notchFrame,
             hasNotch: false,
-            topGap: topGap
+            topGap: gap
         )
     }
 }

@@ -130,7 +130,10 @@ struct MeetingIslandCardView: View {
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
-    @State private var isHovering = false
+    /// 指针是否落在本屏岛上（展开态唯一入口）。
+    @Environment(\.islandPointerInside) private var pointerInside
+    /// 双翼半岛：指针所在侧。
+    @Environment(\.islandHoverWingSide) private var hoverWingSide
 
     private var urgency: MeetingLeadUrgency {
         MeetingLeadUrgency.resolve(secondsToStart: secondsToStart)
@@ -149,6 +152,9 @@ struct MeetingIslandCardView: View {
     /// 真岛满岛翼宽；须与 `IslandChrome.preparedMeetingWingWidth` 同值（自动化锁）。
     static let liveWingWidth: CGFloat = IslandChrome.preparedMeetingWingWidth
 
+    /// 满岛会议名轮播上限：超长会议名转轮播，不把岛撑得过宽。
+    static let liveTitleCap: CGFloat = 96
+
     /// 左右翼等宽，决定整岛宽度；库卡翼行由 chrome 定 183（90×2+3），留白才与其它 tip 一致。
     private var wingWidth: CGFloat { compact ? 90 : Self.liveWingWidth }
 
@@ -160,34 +166,29 @@ struct MeetingIslandCardView: View {
         )
     }
 
-    /// 半块 flush：悬停（或授权）morph「入会」。
+    /// 半块 flush：指针落在本翼 → 外缘追加「入会 / 授权」（该翼加宽）。
     private var showsFlushJoinMorph: Bool {
-        flushSide != nil && (showAuth || (showJoin && isHovering))
+        flushSide != nil
+            && hoverWingSide == flushSide
+            && (showAuth || showJoin)
     }
 
-    /// 满岛：悬停岛面后右翼会议名 → 入会/授权（PRODUCT §5.1）。
+    /// 满岛：指针落在岛上 → 右翼会议名 + 入会 / 授权（壳随内容加宽）。
     private var showsFullJoinMorph: Bool {
-        flushSide == nil && (showAuth || (showJoin && isHovering))
+        flushSide == nil && pointerInside && (showAuth || showJoin)
+    }
+
+    /// 满岛是否处于展开态（指针在岛上）：左翼换视频图标 + 倒计时，右翼出会议名。
+    private var showsFullExpanded: Bool {
+        flushSide == nil && pointerInside
     }
 
     var body: some View {
         Group {
             if let flushSide {
                 flushCapsule(side: flushSide)
-                    .onHover { hovering in
-                        isHovering = hovering
-                    }
             } else {
                 fullWingBody
-                    .onHover { hovering in
-                        if isHovering != hovering {
-                            isHovering = hovering
-                            AppLog.debug("Meeting", "满岛会议悬停", [
-                                "hover": hovering,
-                                "morph": showsFullJoinMorph
-                            ])
-                        }
-                    }
             }
         }
         .accessibilityElement(children: .contain)
@@ -195,56 +196,47 @@ struct MeetingIslandCardView: View {
     }
 
     private var fullWingBody: some View {
-        // idle：日历图标（带日期）+ 时钟 | 倒计时（图片样式）
-        // hover：video.fill + 倒计时 | 会议名/入会（现在的样式）
+        // 收缩：日历图标（带日期）+ 时钟 | 倒计时（无任何按钮）。
+        // 展开（指针在岛上）：video.fill + 倒计时 | 会议名 + 入会 / 授权（壳随内容加宽）。
         IslandNotchWingTipRow(
-            wingWidth: wingWidth,
             centerClearWidth: IslandChrome.wingTipCenterClearWidth(
                 notchWidth: notchWidth,
                 isCapsulePresentation: usesCapsulePresentation
             ),
-            height: barHeight,
-            totalWidth: totalWidth,
-            leftAlignment: .leading,
-            rightAlignment: compact ? .trailing : .center
+            height: barHeight
         ) {
             Group {
-                if isHovering { hoverLeftCluster } else { idleLeftCluster }
+                if showsFullExpanded { hoverLeftCluster } else { idleLeftCluster }
             }
         } right: {
             Group {
-                if isHovering { rightCluster } else { idleRightCluster }
+                if showsFullExpanded { rightCluster } else { idleRightCluster }
             }
         }
         .contentShape(Rectangle())
-        .animation(.easeOut(duration: 0.18), value: isHovering)
+        .animation(.easeOut(duration: 0.18), value: showsFullExpanded)
         .animation(.easeOut(duration: 0.18), value: showsFullJoinMorph)
     }
 
-    /// 双槽半块专用：外图标 | 倒计时；悬停 morph「入会」。不得影响满岛。
+    /// 双槽半块专用：外图标 | 倒计时；指针落在本翼 → 信息簇外缘追加「入会 / 授权」并加宽该翼。
     private func flushCapsule(side: IslandFlushWingStyle.Side) -> some View {
         let shape = IslandFlushWingStyle.capsuleShape(side: side)
         let spacer = bareWingContent
             ? IslandFlushWingStyle.bareContentSpacerMin
             : CGFloat(4)
         let flushTint = urgency.flushAccent
-        let idleRow = HStack(spacing: 0) {
-            HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
-                // 三档统一 video.fill；充裕半岛仍用 info 蓝。
-                Image(systemName: urgency.flushSymbolName)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(flushTint)
-                    .symbolRenderingMode(.monochrome)
-                Text(Self.countdownText(secondsToStart: secondsToStart))
-                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(urgency.timerColor)
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
-            Spacer(minLength: spacer)
+        let idleCluster = HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
+            // 三档统一 video.fill；充裕半岛仍用 info 蓝。
+            Image(systemName: urgency.flushSymbolName)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(flushTint)
+                .symbolRenderingMode(.monochrome)
+            Text(Self.countdownText(secondsToStart: secondsToStart))
+                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .foregroundStyle(urgency.timerColor)
+                .monospacedDigit()
+                .lineLimit(1)
         }
-        .opacity(showsFlushJoinMorph ? 0 : 1)
-        .scaleEffect(showsFlushJoinMorph ? 0.95 : 1)
 
         let joinRow = HStack(spacing: 4) {
             Text(showAuth ? L10n.Common.authorize : urgency.joinTitle)
@@ -253,17 +245,31 @@ struct MeetingIslandCardView: View {
                 .font(.system(size: 12, weight: .semibold))
         }
         .foregroundStyle(Color.white)
+
+        let row = HStack(spacing: 0) {
+            if showsFlushJoinMorph, side == .leading {
+                joinRow
+                    .padding(.trailing, IslandHoverExpandedMetrics.actionsSpacing)
+            }
+            idleCluster
+            if showsFlushJoinMorph {
+                if side == .trailing {
+                    joinRow
+                        .padding(.leading, IslandHoverExpandedMetrics.actionsSpacing)
+                }
+            } else if !bareWingContent {
+                // 真岛 bare：尾部不留占位，簇才贴得到刘海侧 2pt（`islandBareFlushWingContent` 按侧对齐）；
+                // 样张（非 bare）保留尾部占位，簇贴外缘。
+                Spacer(minLength: spacer)
+            }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .opacity(showsFlushJoinMorph ? 1 : 0)
-        .scaleEffect(showsFlushJoinMorph ? 1 : 0.95)
 
         let stack = ZStack {
             if bareWingContent {
-                idleRow.islandBareFlushWingContent()
-                joinRow
+                row.islandBareFlushWingContent(side: side)
             } else {
-                idleRow.padding(.horizontal, IslandFlushWingStyle.horizontalPadding)
-                joinRow
+                row.padding(.horizontal, IslandFlushWingStyle.horizontalPadding)
             }
         }
 
@@ -277,15 +283,10 @@ struct MeetingIslandCardView: View {
         }
 
         if bareWingContent {
-            // 壳层已铺黑底；morph 时在本翼叠入会色，勿再套固定宽黑胶囊。
+            // 壳层已铺黑底；只出内容。
             return AnyView(
                 stack
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background {
-                        if showsFlushJoinMorph {
-                            urgency.joinMorphBackground
-                        }
-                    }
                     .animation(.easeOut(duration: 0.18), value: showsFlushJoinMorph)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: tap)
@@ -294,9 +295,7 @@ struct MeetingIslandCardView: View {
         return AnyView(
             stack
                 .frame(width: IslandFlushWingStyle.width, height: IslandFlushWingStyle.height)
-                .background(
-                    shape.fill(showsFlushJoinMorph ? urgency.joinMorphBackground : Color.black)
-                )
+                .background(shape.fill(Color.black))
                 .clipShape(shape)
                 .animation(.easeOut(duration: 0.18), value: showsFlushJoinMorph)
                 .contentShape(shape)
@@ -323,7 +322,6 @@ struct MeetingIslandCardView: View {
                 .font(.system(size: compact ? 10 : 11, weight: .semibold))
                 .foregroundStyle(urgency.accent)
         }
-        .padding(.leading, compact ? 0 : 2)
     }
 
     /// 日历图标：SF `calendar` + 叠中央日期数字（有 startDate 才叠）。
@@ -371,44 +369,35 @@ struct MeetingIslandCardView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .monospacedDigit()
-                // 勿 fixedSize：会画进刘海侧 1pt 空位（IslandNotchWingTipRow 已 clipped，仍会显得贴死）。
+                // 贴内容排布：行按固有宽留刘海侧 2pt，勿 fixedSize 画进空位。
         }
-        .padding(.leading, compact ? 0 : 2)
     }
 
-    // MARK: - Right（满岛：会议名滚动 ↔ 悬停入会居中）
+    // MARK: - Right（满岛展开态：会议名 + 入会 / 授权）
 
+    /// 展开态右翼：会议名（超长转轮播）+ 入会 / 授权钮并列（壳随内容加宽，信息不被按钮挤掉）。
     private var rightCluster: some View {
-        // 翼宽内再扣刘海侧 1pt，避免会议名起笔贴死刘海。
-        let titleBudget = max(0, wingWidth - 4 - IslandChrome.wingTipNotchSideGap)
-        return ZStack {
-            Group {
-                if compact {
-                    // 库卡样张是静态文案：直接贴右翼外缘（轮播窗会把文字钉在左侧，留白看着比别人大）。
-                    Text(title)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.92))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                } else {
-                    IslandCompactTitleMarquee(
-                        text: title,
-                        animated: !showsFullJoinMorph,
-                        visibleWidth: titleBudget,
-                        fontSize: 11,
-                        fontWeight: .medium,
-                        foreground: Color.white.opacity(0.92),
-                        logTag: "Meeting"
-                    )
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+        // 右簇贴刘海侧（leading）；会议名按固有宽贴内容。
+        return HStack(spacing: IslandHoverExpandedMetrics.actionsSpacing) {
+            if compact {
+                Text(title)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.92))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            } else {
+                IslandCompactTitleMarquee(
+                    text: title,
+                    animated: true,
+                    hugMaxWidth: Self.liveTitleCap,
+                    fontSize: 11,
+                    fontWeight: .medium,
+                    foreground: Color.white.opacity(0.92),
+                    logTag: "Meeting"
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .opacity(showsFullJoinMorph ? 0 : 1)
-            .scaleEffect(showsFullJoinMorph ? 0.95 : 1)
-            .allowsHitTesting(!showsFullJoinMorph)
-
-            Group {
+            if showsFullJoinMorph {
                 if showAuth {
                     actionPill(
                         title: L10n.Common.authorize,
@@ -432,9 +421,6 @@ struct MeetingIslandCardView: View {
                     .accessibilityLabel(L10n.Meeting.joinA11y)
                 }
             }
-            .opacity(showsFullJoinMorph ? 1 : 0)
-            .scaleEffect(showsFullJoinMorph ? 1 : 0.95)
-            .allowsHitTesting(showsFullJoinMorph)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
