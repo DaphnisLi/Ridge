@@ -307,16 +307,16 @@ struct MeetingIslandCardView: View {
 
     // MARK: - 会议图标（SF Symbol: calendar.badge.clock，分层染色）
 
-    /// `calendar.badge.clock` 在 SF Symbol 里分两层：
-    /// - primary：日历方块主体（保持系统默认渲染色，不额外染色）
-    /// - secondary：右下角 badge 圆圈 + 里面的小时钟 → 纯白色
-    /// 只有计时 badge 是白色，日历主体不带颜色。
+    /// `calendar.badge.clock` palette 只有两层（实测）：
+    /// - palette 第 1 色 → 右下角时钟 badge（圆盘）
+    /// - palette 第 2 色 → 日历方块主体
+    /// 配色对齐设计稿第二变体：时钟 badge 纯白，日历主体灰色（palette 第 1 色 → badge，第 2 色 → 日历）。
     private var meetingAppIcon: some View {
         let size: CGFloat = compact ? 15 : 16
         let symbolSize: CGFloat = compact ? 13 : 14
         return Image(systemName: "calendar.badge.clock")
             .symbolRenderingMode(.palette)
-            .foregroundStyle(.primary, .white)
+            .foregroundStyle(.white, Color(white: 0.58))
             .font(.system(size: symbolSize, weight: .semibold))
             .frame(width: size, height: size)
             .layoutPriority(1)

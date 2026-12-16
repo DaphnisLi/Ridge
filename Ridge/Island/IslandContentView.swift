@@ -1434,7 +1434,10 @@ private struct IslandBody: View {
                 // 通知页（meetingLead + media 的 dual flush 等半岛场景）：
                 // 由 IslandNoticeWidget 通过 WidgetHostView 处理，禁止 showsMediaCompactStandby
                 // 路径画一份全岛 MediaCompactStandbyView 盖在右翼 meeting 上。
+                // 与 isExpanded 分支保持同一水平边距（翼 tip 7pt；dualFlush / 圆岛为 0），
+                // 否则两分支实测宽差 14pt（充裕/警戒态会退到本分支、内容贴死壳边缘）。
                 WidgetHostView(runtime: runtime)
+                    .padding(.horizontal, contentHorizontalInset)
                     .fixedSize(horizontal: true, vertical: true)
             } else if showsMediaCompactStandby, let snap = nowPlaying.snapshot {
                 let remaining = max(0, snap.duration - snap.elapsed)
