@@ -89,7 +89,10 @@ struct IslandNoticeSlots: Equatable {
     }
 
     var anyKeepsExpandedWithoutHover: Bool {
-        (primary?.keepsExpandedWithoutHover == true)
+        // 半岛（dual）：左右各一个小面板就是默认收起态，不允许任何 tip 钉住展开。
+        // 全岛才有钉住展开的可能（外设接入/本机电量等大面板）。
+        if case .dual = resolvedLayout { return false }
+        return (primary?.keepsExpandedWithoutHover == true)
             || (secondary?.keepsExpandedWithoutHover == true)
     }
 

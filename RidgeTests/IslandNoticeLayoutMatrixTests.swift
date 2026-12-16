@@ -156,7 +156,14 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
                                         case 1:
                                             expected = LockedInvariants.LayoutMatrix.soloLayout(for: sides[0])
                                         default:
-                                            expected = .dual(left: sides[0], right: sides[1])
+                                            let l = sides[0]
+                                            let r = sides[1]
+                                            // 会议 + 音乐：固定 media 左 meeting 右（与 LayoutMatrix.resolvedLayout 同口径）。
+                                            if case (.notice, .media) = (l, r) {
+                                                expected = .dual(left: r, right: l)
+                                            } else {
+                                                expected = .dual(left: l, right: r)
+                                            }
                                         }
                                     }
                                     list.append(
@@ -542,16 +549,16 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         XCTAssertEqual(withMove.secondary?.id, move.id)
     }
 
-    // MARK: - 5. 会议+音乐并排 + 三常驻与 D
+    // MARK: - 5. 会议+音乐并排（media 左 meeting 右） + 三常驻与 D
 
     func test_islandNoticeLayoutMatrix_meetingCoversMediaAndTripleResidents() {
-        // 会议 + 播放 → 左会议右音乐
+        // 会议 + 播放 → 左音乐右会议
         var meetingMedia = IslandNoticeSlots(mediaResident: true)
         meetingMedia = IslandNoticeSlotPolicy.applying(incoming: meeting, to: meetingMedia)!
         XCTAssertTrue(meetingMedia.mediaResident)
         XCTAssertEqual(
             meetingMedia.resolvedLayout,
-            .dual(left: .notice(meeting), right: .media)
+            .dual(left: .media, right: .notice(meeting))
         )
 
         // 会议 + 播放 + 专注 → 左会议右计时（音乐等）
@@ -672,8 +679,8 @@ final class IslandNoticeLayoutMatrixTests: XCTestCase {
         meetingOverMedia = IslandNoticeSlotPolicy.applying(incoming: meeting, to: meetingOverMedia)!
         XCTAssertEqual(
             meetingOverMedia.resolvedLayout,
-            .dual(left: .notice(meeting), right: .media),
-            "会议+音乐并排"
+            .dual(left: .media, right: .notice(meeting)),
+            "会议+音乐并排（media 左 meeting 右）"
         )
 
         var meetingFocus = meetingOverMedia

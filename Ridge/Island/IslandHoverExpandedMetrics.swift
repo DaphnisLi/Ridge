@@ -17,16 +17,20 @@ enum IslandHoverExpandedMetrics {
         var downloadCompleted: Bool
         var meetingShowJoin: Bool
         var meetingShowAuth: Bool
+        /// media 是否可悬停展开（有正在播放的有效歌名）。
+        var mediaHoverExpandable: Bool
 
         /// 从当前会话状态取一份（壳层 / 控制器镜像共用）。
         @MainActor
         static func current() -> Context {
-            Context(
+            let mediaTitle = NowPlayingService.shared.snapshot?.title ?? ""
+            return Context(
                 focusIsCountUp: FocusTimerSession.shared.snapshot.isCountUp,
                 extendStepMinutes: FocusTimerSettings.shared.extendStepMinutes,
                 downloadCompleted: DownloadCompleteSession.shared.pending?.phase == .completed,
                 meetingShowJoin: MeetingLeadSession.shared.snapshot?.showJoin ?? false,
-                meetingShowAuth: MeetingLeadSession.shared.snapshot?.showAuth ?? false
+                meetingShowAuth: MeetingLeadSession.shared.snapshot?.showAuth ?? false,
+                mediaHoverExpandable: !mediaTitle.isEmpty
             )
         }
     }
@@ -69,10 +73,9 @@ enum IslandHoverExpandedMetrics {
         case .notice(let payload):
             switch payload {
             case .meetingLead:
-                guard context.meetingShowJoin || context.meetingShowAuth else { return base }
+                // hover 半岛 meeting 右翼 → 内容覆盖为入会行，但**翼宽保持 base 不变**。
+                // 入会行文字压在 base 翼宽内（约 90pt），单行不溢出即可。
                 return base
-                    + actionsSpacing
-                    + meetingActionsWidth(showAuth: context.meetingShowAuth)
             case .ramPressure:
                 // 半翼内信息簇 + 免打扰钮 + 进程树钮（两侧各 28）。
                 return base + actionsSpacing + 28 + actionsSpacing + 28
@@ -80,6 +83,8 @@ enum IslandHoverExpandedMetrics {
                 return base
             }
         case .media:
+            // hover 半岛 media 左翼 → 直接切全岛 Media 面板（壳层由 openExpandedPanel 接管），
+            // 左翼本身保持封面+律动、不加宽（禁止再残留旧翼内展开态的 +48pt 加宽）。
             return base
         }
     }

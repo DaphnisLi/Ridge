@@ -226,6 +226,23 @@ final class IslandNoticeWidget: IslandWidget {
             // 与会议一致：延后一拍避开 applyPage 同步重入；但 expand 必须在切页之后。
             // 替换（尤其上一短条→「已复制」）依赖 expand 内 allowPanelShrink，否则尺寸卡死看不见。
             self.context.requestDisplay()
+            // 半岛（dual）：会议/D档 tip 与音乐/下载/计时常驻并排时，默认保持收起态，
+            // 等鼠标移入才触发展开。只有单独 tip（fullNotice）才自动 expand。
+            let slots = IslandNoticeCenter.shared.slots
+            let resolved = slots.resolvedLayout
+            if case .dual = resolved {
+                AppLog.warn("IslandNotice", "半岛场景：跳过自动展开，保持收起态", [
+                    "layout": String(describing: resolved),
+                    "id": payload.id,
+                    "source": payload.sourceTag
+                ])
+                return
+            }
+            AppLog.warn("IslandNotice", "非半岛，执行程序 expand", [
+                "layout": String(describing: resolved),
+                "id": payload.id,
+                "source": payload.sourceTag
+            ])
             IslandController.shared?.expand(
                 reason: alreadyShowing ? "islandNoticeReplace" : "islandNotice"
             )
@@ -363,13 +380,23 @@ private struct IslandNoticeCardView: View {
             )
         case .media:
             if let snap = NowPlayingService.shared.snapshot {
+                let remaining = max(0, snap.duration - snap.elapsed)
+                let durationText: String = {
+                    guard remaining > 0 else { return "0:00" }
+                    let m = Int(remaining) / 60
+                    let s = Int(remaining) % 60
+                    return String(format: "-%d:%02d", m, s)
+                }()
                 MediaCompactStandbyView(
                     title: snap.title,
                     artwork: snap.artwork,
                     elapsedText: MediaCompactStandbyView.formatElapsed(snap.elapsed),
                     isPlaying: snap.isPlaying,
+                    progress: snap.progress,
+                    durationText: durationText,
                     flushSide: flushSide,
-                    bareWingContent: true
+                    bareWingContent: true,
+                    onTogglePlay: { NowPlayingService.shared.togglePlayPause() }
                 )
             }
         case .download:
@@ -546,26 +573,34 @@ private struct ClipboardCaptureHintNoticeCard: View {
     }
 }
 
-/// 外设图标**来回摆动**（往复摇晃，非 360° 旋转）：展开态 / 收缩态、全部设备种类统一。
-/// 以底边为轴左右摆 ±`amplitude` 度，0.75s 一个来回。
-private struct PeripheralDeviceSwing: ViewModifier {
-    let active: Bool
-    var amplitude: Double = 12
-    @State private var phase = false
+/// 外设图标动画：
+/// - **苹果官方设备**（AirPods / Magic Mouse / Magic Keyboard 等）：绕垂直轴水平缓慢旋转 360°，一直转。
+/// - **第三方品牌**：静止，无动画。
+private struct PeripheralDeviceAnimation: ViewModifier {
+    let isAppleDevice: Bool
+    /// 一圈的时长（秒）。
+    var period: Double = 4
+    @State private var rotation: Double = 0
 
     func body(content: Content) -> some View {
         content
-            .rotationEffect(.degrees(phase ? amplitude : -amplitude), anchor: .bottom)
+            .rotation3DEffect(
+                .degrees(rotation),
+                axis: (x: 0, y: 1, z: 0),
+                perspective: 0.3
+            )
             .animation(
-                active ? .easeInOut(duration: 0.75).repeatForever(autoreverses: true) : nil,
-                value: phase
+                isAppleDevice
+                    ? .linear(duration: period).repeatForever(autoreverses: false)
+                    : nil,
+                value: rotation
             )
             .onAppear {
-                guard active else { return }
-                phase = true
+                guard isAppleDevice else { return }
+                rotation = 360
             }
-            .onChange(of: active) { _, nowActive in
-                phase = nowActive
+            .onChange(of: isAppleDevice) { _, nowApple in
+                rotation = nowApple ? 360 : 0
             }
     }
 }
@@ -593,6 +628,7 @@ struct PeripheralBatteryNoticeCard: View {
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+    @Environment(\.islandLibraryRowWidth) private var libraryRowWidth
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -607,9 +643,13 @@ struct PeripheralBatteryNoticeCard: View {
     /// 真岛满岛翼宽；须与 `IslandChrome.preparedPeripheralWingWidth` 同值（自动化锁）。
     static let liveWingWidth: CGFloat = IslandChrome.preparedPeripheralWingWidth
 
-    /// 库卡 compact 翼宽 90：中空由 `IslandNotchWingTipRow` 按库卡翼行宽（183）重算。
+    /// 库卡 compact 翼宽：按固定行宽自适应缩小，避免两翼+中缝溢出；默认 90。
     private var wingWidth: CGFloat {
-        compact ? 90 : Self.liveWingWidth
+        guard compact else { return Self.liveWingWidth }
+        if let row = libraryRowWidth {
+            return max(50, (row - IslandChrome.capsuleWingTipCenterGap) / 2)
+        }
+        return 90
     }
 
     private var centerClearWidth: CGFloat {
@@ -794,13 +834,29 @@ struct PeripheralBatteryNoticeCard: View {
         return AnyView(IslandFlushWingCapsule(side: side) { row })
     }
 
-    /// 设备图标：按种类 + 名称选苹果设备符号；入场后来回摆动。
+    /// 设备图标：按种类 + 名称选苹果设备符号；苹果官方设备入场后水平缓慢旋转，第三方静止。
     private func deviceIcon(size: CGFloat, side: CGFloat) -> some View {
-        Image(systemName: Self.deviceSymbol(kind: notice.kind, name: notice.deviceName))
+        let symbolName = Self.deviceSymbol(kind: notice.kind, name: notice.deviceName)
+        return Image(systemName: symbolName)
             .font(.system(size: size, weight: .medium))
             .foregroundStyle(Color.white.opacity(0.95))
             .frame(width: side, height: side, alignment: .center)
-            .modifier(PeripheralDeviceSwing(active: true))
+            .modifier(PeripheralDeviceAnimation(
+                isAppleDevice: Self.isAppleDeviceSymbol(symbolName)
+            ))
+    }
+
+    /// 判断一个 deviceSymbol 返回值是否是苹果官方设备专属符号（用于决定是否启用旋转动画）。
+    static func isAppleDeviceSymbol(_ symbol: String) -> Bool {
+        switch symbol {
+        case "airpodsmax", "airpodspro", "airpods.gen3",
+             "magicmouse", "keyboard.fill", "applewatch", "iphone", "ipad",
+             "touchpad.and.arrow.down",
+             "beats.headphones", "beats.powerbeatspro":
+            return true
+        default:
+            return false
+        }
     }
 
     /// 苹果设备符号（按种类 + 名称细分；无对应符号时退回通用图标）。

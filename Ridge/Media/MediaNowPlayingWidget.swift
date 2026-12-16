@@ -189,14 +189,33 @@ enum MediaCompactPresence {
 
     /// 收起态：正在播放即可悬停/点按展开（不卡在 slots 布局竞态）。
     /// 展开态停在其它页时仍要求画面上正露媒体翼，避免抢专注选时。
+    /// 半岛场景（dual）：会议/下载 tip 与媒体并排，current 可能非 nil；
+    /// 需跳过 current 守卫，但必须校验指针**命中媒体翼所在侧**——hover 会议右翼时禁止媒体抢展开。
     @MainActor
     static var canOpenExpandedFromPointer: Bool {
-        guard isActive, IslandNoticeCenter.shared.current == nil else { return false }
+        guard isActive else { return false }
         if MediaFocusPickingGate.shouldBlockMediaExpand(
             focusPhase: FocusTimerSession.shared.phase,
             activePageID: WidgetRuntime.shared.activeID
         ) {
             return false
+        }
+        switch IslandNoticeCenter.shared.slots.resolvedLayout {
+        case .dual(let left, let right):
+            // 半岛：先校验画面上有媒体翼；再校验指针命中媒体翼所在侧。
+            guard isVisiblyShowingCompact else { return false }
+            // 取当前 hover 的 wingSide
+            let hoverSide = IslandController.shared?.currentHoverWingSide
+            // media 在哪一侧？
+            let mediaSide: IslandFlushWingStyle.Side? = {
+                if case .media = left { return .leading }
+                if case .media = right { return .trailing }
+                return nil
+            }()
+            guard let mediaSide, hoverSide == mediaSide else { return false }
+        default:
+            // 非半岛：瞬时通知（D 档）或独占（A 档）时禁止媒体抢位。
+            guard IslandNoticeCenter.shared.current == nil else { return false }
         }
         if IslandController.shared?.viewModel.isExpanded == true {
             return isVisiblyShowingCompact

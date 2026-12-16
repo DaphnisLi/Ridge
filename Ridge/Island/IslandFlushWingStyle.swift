@@ -165,11 +165,16 @@ struct IslandNotchWingTipRow<Left: View, Right: View>: View {
                 .layoutPriority(1)
                 .accessibilityHidden(true)
         } else {
-            // 胶囊态：左右内容并成一颗，只留一道中缝。
+            // 胶囊态：只留一道中缝；库卡预览让中间吃掉余量（内容仍贴两侧）。
             Color.clear
                 .frame(width: sideGap, height: height)
                 .layoutPriority(1)
                 .accessibilityHidden(true)
+            if libraryRowWidth != nil {
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+            }
         }
     }
 

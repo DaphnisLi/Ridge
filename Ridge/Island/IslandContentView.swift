@@ -1430,12 +1430,28 @@ private struct IslandBody: View {
                             .allowsHitTesting(false)
                     }
                 }
+            } else if isNoticePageActive {
+                // 通知页（meetingLead + media 的 dual flush 等半岛场景）：
+                // 由 IslandNoticeWidget 通过 WidgetHostView 处理，禁止 showsMediaCompactStandby
+                // 路径画一份全岛 MediaCompactStandbyView 盖在右翼 meeting 上。
+                WidgetHostView(runtime: runtime)
+                    .fixedSize(horizontal: true, vertical: true)
             } else if showsMediaCompactStandby, let snap = nowPlaying.snapshot {
+                let remaining = max(0, snap.duration - snap.elapsed)
+                let durationText: String = {
+                    guard remaining > 0 else { return "0:00" }
+                    let m = Int(remaining) / 60
+                    let s = Int(remaining) % 60
+                    return String(format: "-%d:%02d", m, s)
+                }()
                 MediaCompactStandbyView(
                     title: snap.title,
                     artwork: snap.artwork,
                     elapsedText: MediaCompactStandbyView.formatElapsed(snap.elapsed),
-                    isPlaying: snap.isPlaying
+                    isPlaying: snap.isPlaying,
+                    progress: snap.progress,
+                    durationText: durationText,
+                    onTogglePlay: { NowPlayingService.shared.togglePlayPause() }
                 )
                 // 内容贴内容排布（行内已留刘海侧 2pt），外缘统一 `contentHorizontal`；壳宽同口径公式。
                 .padding(.horizontal, IslandChrome.contentHorizontal)
@@ -1537,13 +1553,23 @@ private struct IslandBody: View {
             )
         case .media:
             if let snap = nowPlaying.snapshot {
+                let remaining = max(0, snap.duration - snap.elapsed)
+                let durationText: String = {
+                    guard remaining > 0 else { return "0:00" }
+                    let m = Int(remaining) / 60
+                    let s = Int(remaining) % 60
+                    return String(format: "-%d:%02d", m, s)
+                }()
                 MediaCompactStandbyView(
                     title: snap.title,
                     artwork: snap.artwork,
                     elapsedText: MediaCompactStandbyView.formatElapsed(snap.elapsed),
                     isPlaying: snap.isPlaying,
+                    progress: snap.progress,
+                    durationText: durationText,
                     flushSide: flushSide,
-                    bareWingContent: true
+                    bareWingContent: true,
+                    onTogglePlay: { NowPlayingService.shared.togglePlayPause() }
                 )
                 .contentShape(Rectangle())
                 .onTapGesture {

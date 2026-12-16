@@ -30,10 +30,10 @@ enum MeetingLeadUrgency: String, CaseIterable, Identifiable, Hashable {
 
     var settingsTint: Color { accent }
 
-    /// 满岛 / 半岛左标：三档一律临近态视频（PRODUCT §5.1）；颜色仍跟紧迫度。
-    var symbolName: String { "video.fill" }
+    /// 满岛 / 半岛左标：一律 `calendar.badge.clock`（PRODUCT §5.1）；颜色仍跟紧迫度。
+    var symbolName: String { "calendar.badge.clock" }
 
-    /// 半岛半块与满岛同标 `video.fill`（禁再切 calendar / 电波）。
+    /// 半岛半块与满岛同标 `calendar.badge.clock`。
     var flushSymbolName: String { symbolName }
 
     /// 半岛半块强调色：充裕用 info 蓝，临近/紧急跟满岛琥珀/红。
@@ -232,8 +232,12 @@ struct MeetingIslandCardView: View {
         let spacer = bareWingContent
             ? IslandFlushWingStyle.bareContentSpacerMin
             : CGFloat(4)
-        let idleCluster = HStack(spacing: IslandFlushWingStyle.iconLabelSpacing) {
+        // 右翼布局：图标贴刘海侧 + Spacer + 倒计时贴外侧，镜像 Media 左翼
+        // "封面 + Spacer + 均衡器条"，确保两边边距对齐项目规范（内 2pt / 外 7pt）。
+        // spacing=0，间距完全由 Spacer(minLength=6) 控制，与 Media 左翼结构完全对称。
+        let idleCluster = HStack(spacing: 0) {
             meetingAppIcon
+            Spacer(minLength: IslandFlushWingStyle.bareContentSpacerMin)
             Text(Self.countdownText(secondsToStart: secondsToStart))
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
                 .foregroundStyle(urgency.timerColor)
@@ -248,25 +252,20 @@ struct MeetingIslandCardView: View {
                 .font(.system(size: 12, weight: .semibold))
         }
         .foregroundStyle(Color.white)
-
-        let row = HStack(spacing: 0) {
-            if showsFlushJoinMorph, side == .leading {
-                joinRow
-                    .padding(.trailing, IslandHoverExpandedMetrics.actionsSpacing)
-            }
-            idleCluster
-            if showsFlushJoinMorph {
-                if side == .trailing {
-                    joinRow
-                        .padding(.leading, IslandHoverExpandedMetrics.actionsSpacing)
-                }
-            } else if !bareWingContent {
-                // 真岛 bare：尾部不留占位，簇才贴得到刘海侧 2pt（`islandBareFlushWingContent` 按侧对齐）；
-                // 样张（非 bare）保留尾部占位，簇贴外缘。
-                Spacer(minLength: spacer)
-            }
-        }
+        // 居中：填满翼宽后 HStack 默认 center 对齐，"入会 →" 居中显示。
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+        // 悬停时覆盖 idleCluster（图标+倒计时）为入会行；否则原样显示。
+        let row: AnyView = {
+            if showsFlushJoinMorph {
+                return AnyView(joinRow)
+            }
+            // 图标贴刘海侧、倒计时贴外侧，中间 Spacer 撑满翼宽，镜像 Media 左翼布局。
+            return AnyView(
+                idleCluster
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            )
+        }()
 
         let stack = ZStack {
             if bareWingContent {
@@ -306,44 +305,49 @@ struct MeetingIslandCardView: View {
         )
     }
 
-    // MARK: - 会议图标（固定风格：黑底圆角 + 白 video.fill + 绿点）
+    // MARK: - 会议图标（SF Symbol: calendar.badge.clock，分层染色）
 
-    /// Apple 原生会议图标风格，三档紧迫度不染色（绿点恒绿）。
-    /// 收缩、展开、半岛半块统一用这一个。
+    /// `calendar.badge.clock` 在 SF Symbol 里分两层：
+    /// - primary：日历方块主体（保持系统默认渲染色，不额外染色）
+    /// - secondary：右下角 badge 圆圈 + 里面的小时钟 → 纯白色
+    /// 只有计时 badge 是白色，日历主体不带颜色。
     private var meetingAppIcon: some View {
         let size: CGFloat = compact ? 15 : 16
-        let videoSize: CGFloat = compact ? 8 : 9
-        let dotSize: CGFloat = compact ? 2.5 : 3
-        return ZStack(alignment: .bottomTrailing) {
-            RoundedRectangle(cornerRadius: compact ? 3.5 : 4, style: .continuous)
-                .fill(Color.black)
-            Image(systemName: "video.fill")
-                .font(.system(size: videoSize, weight: .semibold))
-                .foregroundStyle(Color.white)
-            Circle()
-                .fill(Color(red: 0x30/0xFF, green: 0xD1/0xFF, blue: 0x58/0xFF))
-                .frame(width: dotSize, height: dotSize)
-                .offset(x: compact ? -1 : -1.5, y: compact ? -1 : -1.5)
-        }
-        .frame(width: size, height: size)
-        .layoutPriority(1)
+        let symbolSize: CGFloat = compact ? 13 : 14
+        return Image(systemName: "calendar.badge.clock")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.primary, .white)
+            .font(.system(size: symbolSize, weight: .semibold))
+            .frame(width: size, height: size)
+            .layoutPriority(1)
     }
 
-    // MARK: - Idle Left（收缩态：单会议图标）
+    // MARK: - Idle Left / Right（收缩态：等宽，以倒计时宽为准）
 
+    /// 倒计时文本固有宽（NSFont 测量），作为 idle 态左右翼的共同最小宽度。
+    private var countdownLabelWidth: CGFloat {
+        let text = Self.countdownText(secondsToStart: secondsToStart)
+        let fontSize: CGFloat = compact ? 10.5 : 11
+        let font = NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .semibold)
+        let size = (text as NSString).size(withAttributes: [.font: font])
+        return ceil(size.width)
+    }
+
+    /// idle 态左：日历 icon 居中放在与倒计时同宽的容器里，确保左右对齐。
     private var idleLeftCluster: some View {
         meetingAppIcon
+            .frame(width: countdownLabelWidth, alignment: .center)
     }
 
-    // MARK: - Idle Right（收缩态：倒计时）
-
+    /// idle 态右：倒计时文本，显式 frame 到固有宽（避免 monospaced 数字宽度波动影响对齐）。
     private var idleRightCluster: some View {
         Text(Self.countdownText(secondsToStart: secondsToStart))
             .font(.system(size: compact ? 10.5 : 11, weight: .semibold, design: .monospaced))
-            .foregroundStyle(urgency.accent)
+            .foregroundStyle(urgency.timerColor)
             .lineLimit(1)
             .minimumScaleFactor(0.85)
             .monospacedDigit()
+            .frame(width: countdownLabelWidth, alignment: .center)
     }
 
     // MARK: - Hover Left（展开态：仅会议名）

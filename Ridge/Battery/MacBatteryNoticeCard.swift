@@ -17,6 +17,7 @@ struct MacBatteryNoticeCard: View {
     @Environment(\.islandNotchWidth) private var envNotchWidth
     @Environment(\.islandNotchHeight) private var envNotchHeight
     @Environment(\.islandUsesCapsulePresentation) private var usesCapsulePresentation
+    @Environment(\.islandLibraryRowWidth) private var libraryRowWidth
 
     private var notchWidth: CGFloat {
         compact ? previewNotchWidth : max(envNotchWidth, 110)
@@ -28,8 +29,14 @@ struct MacBatteryNoticeCard: View {
         return max(envNotchHeight, 32)
     }
 
-    /// 库卡 compact 翼宽 90：中空由 `IslandNotchWingTipRow` 按库卡翼行宽（183）重算。
-    private var wingWidth: CGFloat { compact ? 90 : Self.liveWingWidth }
+    /// 库卡 compact 翼宽：按固定行宽自适应缩小，避免两翼+中缝溢出；默认 90。
+    private var wingWidth: CGFloat {
+        guard compact else { return Self.liveWingWidth }
+        if let row = libraryRowWidth {
+            return max(50, (row - IslandChrome.capsuleWingTipCenterGap) / 2)
+        }
+        return 90
+    }
     private var totalWidth: CGFloat {
         IslandChrome.wingTipContentWidth(
             wingWidth: wingWidth,

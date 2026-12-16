@@ -12,6 +12,10 @@ final class IslandController: NSObject {
     private let settings = IslandSettings.shared
     /// 每块选中屏一座浮层；共享 `viewModel`。
     private var overlays: [IslandOverlaySession] = []
+    /// 当前指针悬停的双翼侧（取首个浮层）；非半岛或未悬停返回 nil。
+    var currentHoverWingSide: IslandFlushWingStyle.Side? {
+        overlays.first?.pointerWingSide
+    }
     /// 指针最近命中的屏（键盘/穿透优先跟此窗）。
     private var pointerFocusDisplayID: CGDirectDisplayID?
     private var geometry: NotchGeometry? {
@@ -1634,13 +1638,15 @@ final class IslandController: NSObject {
         geometry: NotchGeometry
     ) -> IslandFlushWingStyle.Side? {
         let notch = geometry.notchFrame
+        // 统一按刘海中心分左右：指针在左半归 leading，右半归 trailing。
+        // 旧 underlap=16 的边缘判定会导致刘海中间 145pt 区域恒返回 nil，
+        // wingSide 始终取不到值，会议入会行永远无法触发。
+        // （真正落在刘海投影区里的判断由上层 pointerOnVisibleShell 承担；
+        //  这里只管左右侧分配。）
         if geometry.isCapsulePresentation {
             return mouse.x < notch.midX ? .leading : .trailing
         }
-        let underlap = IslandChrome.dualFlushNotchUnderlap
-        if mouse.x <= notch.minX + underlap { return .leading }
-        if mouse.x >= notch.maxX - underlap { return .trailing }
-        return nil
+        return mouse.x < notch.midX ? .leading : .trailing
     }
 
     /// 待命小岛 / tip 的展开态判据（PRODUCT §2.1「按钮只属于展开态」）：

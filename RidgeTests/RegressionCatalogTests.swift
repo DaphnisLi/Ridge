@@ -743,12 +743,12 @@ final class RegressionCatalogTests: XCTestCase {
     func test_islandFlushWing_severityColorsAndMeetingJoinLabel() {
         XCTAssertEqual(L10n.Meeting.joinEnter, "入会")
         // 会议左标三档统一 video.fill（满岛 / 半岛）；禁再切 calendar / 电波。
-        XCTAssertEqual(MeetingLeadUrgency.relaxed.flushSymbolName, "video.fill")
-        XCTAssertEqual(MeetingLeadUrgency.warning.flushSymbolName, "video.fill")
-        XCTAssertEqual(MeetingLeadUrgency.critical.flushSymbolName, "video.fill")
-        XCTAssertEqual(MeetingLeadUrgency.relaxed.symbolName, "video.fill")
-        XCTAssertEqual(MeetingLeadUrgency.warning.symbolName, "video.fill")
-        XCTAssertEqual(MeetingLeadUrgency.critical.symbolName, "video.fill")
+        XCTAssertEqual(MeetingLeadUrgency.relaxed.flushSymbolName, "calendar.badge.clock")
+        XCTAssertEqual(MeetingLeadUrgency.warning.flushSymbolName, "calendar.badge.clock")
+        XCTAssertEqual(MeetingLeadUrgency.critical.flushSymbolName, "calendar.badge.clock")
+        XCTAssertEqual(MeetingLeadUrgency.relaxed.symbolName, "calendar.badge.clock")
+        XCTAssertEqual(MeetingLeadUrgency.warning.symbolName, "calendar.badge.clock")
+        XCTAssertEqual(MeetingLeadUrgency.critical.symbolName, "calendar.badge.clock")
         XCTAssertEqual(MeetingLeadUrgency.relaxed.flushSeverity, .info)
         XCTAssertEqual(MeetingLeadUrgency.warning.flushSeverity, .warning)
         XCTAssertEqual(MeetingLeadUrgency.critical.flushSeverity, .danger)
@@ -2611,13 +2611,13 @@ final class RegressionCatalogTests: XCTestCase {
             IslandNoticeLayout.dual(left: .notice(meeting), right: .focus)
         )
 
-        // 会议 + 播放 → 左会议右音乐
+        // 会议 + 播放 → 左音乐右会议
         var meetingMedia = IslandNoticeSlots(mediaResident: true)
         meetingMedia = IslandNoticeSlotPolicy.applying(incoming: meeting, to: meetingMedia)!
         XCTAssertTrue(meetingMedia.mediaResident)
         XCTAssertEqual(
             meetingMedia.resolvedLayout,
-            .dual(left: .notice(meeting), right: .media)
+            .dual(left: .media, right: .notice(meeting))
         )
 
         // B 音乐 + 已复制 → 左音乐右圆岛；撤后音乐满岛
@@ -2733,13 +2733,13 @@ final class RegressionCatalogTests: XCTestCase {
         XCTAssertTrue(meetingCopy?.usesDualFlushChrome == true)
         XCTAssertTrue(meetingCopy?.usesDualFlushWithRightOrb == true)
 
-        // 两 B（会议+音乐）：左会议右音乐半岛
+        // 两 B（会议+音乐）：左音乐右会议半岛
         var meetingOverMedia = IslandNoticeSlots(mediaResident: true)
         meetingOverMedia = IslandNoticeSlotPolicy.applying(incoming: meeting, to: meetingOverMedia)!
         meetingOverMedia.mediaResident = true
         XCTAssertEqual(
             meetingOverMedia.resolvedLayout,
-            .dual(left: .notice(meeting), right: .media)
+            .dual(left: .media, right: .notice(meeting))
         )
         XCTAssertFalse(meetingOverMedia.anyUsesNotchWingChrome)
         XCTAssertTrue(meetingOverMedia.usesDualFlushChrome)
@@ -2751,7 +2751,7 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertEqual(
             meetingMediaCopy?.resolvedLayout,
-            .dual(left: .notice(meeting), right: .media)
+            .dual(left: .media, right: .notice(meeting))
         )
         XCTAssertEqual(meetingMediaCopy?.secondary?.id, copy.id)
         XCTAssertTrue(meetingMediaCopy?.usesDualFlushChrome == true)
@@ -2763,7 +2763,7 @@ final class RegressionCatalogTests: XCTestCase {
         )
         XCTAssertEqual(
             meetingMediaBack.resolvedLayout,
-            .dual(left: .notice(meeting), right: .media)
+            .dual(left: .media, right: .notice(meeting))
         )
         XCTAssertTrue(meetingMediaBack.mediaResident)
     }

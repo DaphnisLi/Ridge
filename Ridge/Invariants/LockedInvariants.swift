@@ -574,7 +574,13 @@ enum LockedInvariants {
             case 1:
                 return soloLayout(for: candidates[0])
             default:
-                return .dual(left: candidates[0], right: candidates[1])
+                let left = candidates[0]
+                let right = candidates[1]
+                // 半岛 media + meeting：固定 media 在左、meeting 在右（视觉优先级：音乐 > 会议）。
+                if case (.notice(.meetingLead), .media) = (left, right) {
+                    return .dual(left: right, right: left)
+                }
+                return .dual(left: left, right: right)
             }
         }
     }
