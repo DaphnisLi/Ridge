@@ -124,16 +124,21 @@ final class PurchaseStore: ObservableObject {
         status = newStatus
     }
 
-    // TODO: 接入支付服务商后在此发起购买；成功时写入 `purchase.isPurchased` 并调用 `refresh()`。
+    /// 开发阶段：点击即直接授予资格，写入本机 `purchase.isPurchased` 后刷新状态。
+    /// 上线接入支付 SDK 时，在此替换为真实购买流程；成功回调内同样写入该标记。
     func purchase() -> Result {
-        AppLog.info("Purchase", "购买请求", ["result": "notConnected"])
-        return .notConnected
+        defaults.set(true, forKey: Self.isPurchasedKey)
+        refresh()
+        AppLog.warn("Purchase", "开发模式直接授予已购买", ["status": Self.describe(status)])
+        return .success
     }
 
-    // TODO: 接入支付服务商后在此查询已购记录；成功时写入 `purchase.isPurchased` 并调用 `refresh()`。
+    /// 开发阶段与购买同效：写入已购买标记。上线后替换为查询真实购买记录。
     func restorePurchases() -> Result {
-        AppLog.info("Purchase", "恢复购买请求", ["result": "notConnected"])
-        return .notConnected
+        defaults.set(true, forKey: Self.isPurchasedKey)
+        refresh()
+        AppLog.warn("Purchase", "开发模式恢复购买即授予已购买", ["status": Self.describe(status)])
+        return .success
     }
 
     private static func makeStatus(
